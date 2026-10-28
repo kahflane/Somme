@@ -183,14 +183,42 @@ pub trait Tools: Send + Sync {
         Vec::new()
     }
 
-    /// Tools the app adds to an agent's, like reading a skill.
-    fn more_tools(&self) -> Vec<somme_ai::llm::Tool> {
+    /// Tools the app adds to an agent's, like reading a skill or an MCP
+    /// server's tools.
+    async fn more_tools(&self) -> Vec<somme_ai::llm::Tool> {
         Vec::new()
     }
 
     /// Answers a call to one of `more_tools`.
     async fn more(&self, call: &somme_ai::llm::ToolCall) -> String {
         format!("Not done: there is no tool called {}.", call.name)
+    }
+
+    /// What a call to one of `more_tools` does past Somme, like posting a
+    /// message, for the guard to check and the user to OK. None when it only
+    /// reads, or stays in Somme.
+    fn acts(&self, _call: &somme_ai::llm::ToolCall) -> Option<String> {
+        None
+    }
+
+    /// The skills an agent may read with `read_skill`: each one's name and
+    /// what it is for, a line each. Empty when it has none.
+    fn skills(&self) -> String {
+        String::new()
+    }
+
+    /// Whether the user set up a web search service.
+    fn can_search(&self) -> bool {
+        false
+    }
+
+    async fn search(&self, _query: &str, _count: usize, _timeout: Duration) -> Result<Vec<crate::web::Found>, String> {
+        Err("No web search is set up. Add one in Settings \u{2192} AI.".into())
+    }
+
+    /// Reads a web page as text.
+    async fn page(&self, url: &str, timeout: Duration) -> Result<crate::web::Page, String> {
+        crate::web::page(url, timeout).await
     }
 
     /// Copies one file over SFTP. Gives the bytes copied.
@@ -203,8 +231,9 @@ pub trait Tools: Send + Sync {
         Err("Vault values need Somme.".into())
     }
 
-    async fn http(&self, method: &str, url: &str, headers: &str, body: &str, timeout: Duration) -> Result<HttpReply, String> {
-        crate::net::http(method, url, headers, body, timeout).await
+    /// Sends a request; see `net::http` for `one_site`.
+    async fn http(&self, method: &str, url: &str, headers: &str, body: &str, one_site: bool, timeout: Duration) -> Result<HttpReply, String> {
+        crate::net::http(method, url, headers, body, one_site, timeout).await
     }
 
     async fn tls(&self, host: &str, port: u16, timeout: Duration) -> Result<Certificate, String> {
@@ -472,7 +501,7 @@ pub async fn run(
             if let Err(stop) = allow_ai_text(tools, ai_text, &format!("{method} {}\n{headers}\n\n{body}", url.trim()), None).await {
                 return stop;
             }
-            match tools.http(method, url.trim(), &headers, &body, timeout).await {
+            match tools.http(method, url.trim(), &headers, &body, false, timeout).await {
                 Ok(reply) => from_reply(reply),
                 Err(err) => Finished::failed(err),
             }
@@ -553,6 +582,8 @@ pub async fn run(
                     }
                 }
                 agent::Event::Kept { .. } => note("What it deleted or changed is kept in the Somme bin for 7 days.".into()),
+                // Its Doing line says how far along the list is.
+                agent::Event::Todos(_) => {}
             };
             agent::run(job, tools, &lines).await
         }

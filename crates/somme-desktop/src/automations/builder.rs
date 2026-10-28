@@ -240,7 +240,8 @@ pub fn tools() -> Vec<Tool> {
                     "delete": { "type": "boolean", "description": "It deletes, inside `paths` only." },
                     "sends": { "type": "array", "items": { "type": "string" }, "description": "Hosts it sends data to." },
                     "services": { "type": "array", "items": { "type": "string" }, "description": "Services it may stop, start or restart." },
-                    "sudo": { "type": "boolean" }
+                    "sudo": { "type": "boolean" },
+                    "tools": { "type": "array", "items": { "type": "string" }, "description": "Tool server tools it may use that act, by their full names, like mcp__slack__post_message." }
                 }
             }),
         ),
@@ -522,6 +523,7 @@ fn set_scope(automation: &mut Automation, args: &Value) -> Result<Applied, Strin
         sends: texts(args, "sends"),
         services: texts(args, "services"),
         sudo: args.get("sudo").and_then(Value::as_bool).unwrap_or(false),
+        tools: texts(args, "tools").into_iter().filter(|name| name != "*").collect(),
     };
     if scope.delete && scope.paths.is_empty() {
         return Err("Deleting needs `paths` to delete in.".into());

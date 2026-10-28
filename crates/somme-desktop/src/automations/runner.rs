@@ -106,6 +106,7 @@ impl Runner {
                 chat: None,
                 cleared: Default::default(),
                 automation: (!automation.id.is_empty()).then(|| automation.id.clone()),
+                mcp: Default::default(),
             });
             let on_event = |event: Event| {
                 writer.write(&event);

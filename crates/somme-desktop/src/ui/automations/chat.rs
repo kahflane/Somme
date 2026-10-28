@@ -24,7 +24,7 @@ use gpui_kit::{
     SharedString, StatefulInteractiveElement as _, Styled as _, Subscription, Task, WeakEntity, Window, div, prelude::FluentBuilder as _, px,
 };
 use somme_ai::llm::{Effort, Message};
-use somme_automation::agent::{self, Event, Job, Session};
+use somme_automation::agent::{self, Event, Job, Session, TodoState};
 use somme_automation::fence::{self, Fence};
 use somme_automation::nodes::{Approval, Approved};
 use somme_automation::{Automation, HostRef, layout, nodes};
@@ -35,18 +35,19 @@ use crate::ai::{self, Clients, Feature, GuardAsk};
 use crate::automations::assistant::{self, ChatEvent, Link};
 use crate::automations::builder::Facts;
 use crate::automations::tools::AppTools;
-use crate::automations::{memory, skills};
+use crate::automations::{mcp_tools, memory, skills};
 use crate::runtime;
 use crate::services::Services;
 use crate::settings::Settings;
 use crate::store::Store;
 use crate::ui::attachments::{self, Attached};
 use crate::ui::common::{Lucide, ink_button};
+use crate::ui::model_picker::ModelPicker;
 
 /// Bytes read from each attached file.
 const FILE_LIMIT: u64 = 64 * 1024;
 /// Tool calls in one turn, at most.
-const MAX_STEPS: u32 = 80;
+const MAX_STEPS: u32 = 150;
 /// How long one turn may take, waits for the user included.
 const TURN_TIME: Duration = Duration::from_secs(60 * 60);
 /// Lines of a command's output shown when its row opens.
@@ -54,6 +55,8 @@ const OUTPUT_LINES: usize = 40;
 
 pub(super) struct Chat {
     input: Entity<TextareaState>,
+    /// The LLM the chat asks, picked under the box.
+    model: Entity<ModelPicker>,
     turns: Vec<Turn>,
     /// The talk with the assistant, from one message to the next. Empty
     /// until the first message.
@@ -109,6 +112,8 @@ enum Item {
     Change(String),
     /// Something it did that needs only a line: read a skill, remembered a fact.
     Line { icon: Lucide, text: String },
+    /// Its to-do list, as it stands now.
+    Plan(Vec<agent::Todo>),
 }
 
 impl Chat {
@@ -120,7 +125,8 @@ impl Chat {
                 editor.send_chat(window, cx);
             }
         });
-        Self { input, turns: Vec::new(), session: Session::default(), task: None, scroll: ScrollHandle::new(), _subscription: subscription }
+        let model = cx.new(|cx| ModelPicker::new(Feature::Builder, true, window, cx));
+        Self { input, model, turns: Vec::new(), session: Session::default(), task: None, scroll: ScrollHandle::new(), _subscription: subscription }
     }
 
     pub(super) fn is_working(&self) -> bool {
@@ -331,8 +337,10 @@ impl FlowEditor {
                 match event {
                     Event::Said(text) => turn.items.push(Item::Said { text, rev: 0 }),
                     Event::Doing { id, name, line } => match name.as_str() {
-                        "exec_command" | "read_file" | "apply_patch" | "http_request" => turn.items.push(Item::Run { id, line, result: None, open: false }),
+                        "exec_command" | "read_file" | "apply_patch" | "http_request" | "web_search" | "read_page" => turn.items.push(Item::Run { id, line, result: None, open: false }),
+                        name if name.starts_with(mcp_tools::PREFIX) => turn.items.push(Item::Run { id, line, result: None, open: false }),
                         "read_skill" => turn.items.push(Item::Line { icon: Lucide::BookOpen, text: line }),
+                        "save_skill" => turn.items.push(Item::Line { icon: Lucide::BookPlus, text: line }),
                         "remember" => turn.items.push(Item::Line { icon: Lucide::Brain, text: line }),
                         _ => {}
                     },
@@ -341,6 +349,13 @@ impl FlowEditor {
                             // What failed shows at once.
                             *open = result.starts_with("Not done");
                             *slot = Some(result);
+                        }
+                    }
+                    Event::Todos(todos) => {
+                        // One list a turn, kept where the newest work is.
+                        turn.items.retain(|item| !matches!(item, Item::Plan(_)));
+                        if !todos.is_empty() {
+                            turn.items.push(Item::Plan(todos));
                         }
                     }
                     Event::Kept { host, root, name } => {
@@ -593,24 +608,30 @@ impl FlowEditor {
                 .child("Say what you want done, like \u{201c}free up space on this Mac\u{201d} or \u{201c}find out why web-1 is slow\u{201d}.")
                 .child("The assistant looks around, asks before it changes anything, and checks its work. What it deletes or changes can be put back. When you want it to happen again, it makes the automation here.")
         });
-        let footer = h_flex()
+        let footer = v_flex()
             .flex_none()
             .p_2()
-            .gap_2()
-            .items_end()
+            .gap_1()
             .border_t_1()
             .border_color(theme.border)
-            .child(div().flex_1().min_w_0().child(Textarea::new(&self.chat.input).small()))
-            .child(if working {
-                Button::new("chat-stop").outline().small().icon(Icon::new(Lucide::Square)).tooltip("Stop").on_click(cx.listener(|editor, _, _, cx| editor.stop_chat(cx)))
-            } else {
-                Button::new("chat-send")
-                    .custom(ink_button(cx))
-                    .small()
-                    .icon(Icon::new(Lucide::ArrowUp))
-                    .tooltip("Send")
-                    .on_click(cx.listener(|editor, _, window, cx| editor.send_chat(window, cx)))
-            });
+            .child(
+                h_flex()
+                    .gap_2()
+                    .items_end()
+                    .child(div().flex_1().min_w_0().child(Textarea::new(&self.chat.input).small()))
+                    .child(if working {
+                        Button::new("chat-stop").outline().small().icon(Icon::new(Lucide::Square)).tooltip("Stop").on_click(cx.listener(|editor, _, _, cx| editor.stop_chat(cx)))
+                    } else {
+                        Button::new("chat-send")
+                            .custom(ink_button(cx))
+                            .small()
+                            .icon(Icon::new(Lucide::ArrowUp))
+                            .tooltip("Send")
+                            .on_click(cx.listener(|editor, _, window, cx| editor.send_chat(window, cx)))
+                    }),
+            )
+            // The model for the next message; a turn going on keeps its own.
+            .child(h_flex().child(self.chat.model.clone()));
         v_flex()
             .size_full()
             .child(
@@ -720,7 +741,8 @@ fn item_view(ix: usize, item_ix: usize, item: &Item, undone: bool, cx: &Context<
                         .whitespace_normal()
                         .child(words(format!("chat-detail-{key}"), last_lines(&approval.detail, 30))),
                 )
-                .child(div().text_xs().text_color(theme.muted_foreground).child(if approval.place.is_empty() { gone.to_owned() } else { format!("On {}. {gone}", approval.place) }))
+                // Only commands and file changes delete or change files.
+                .when(!approval.place.is_empty(), |el| el.child(div().text_xs().text_color(theme.muted_foreground).child(format!("On {}. {gone}", approval.place))))
                 .child(match (waiting, chose) {
                     (true, _) => h_flex()
                         .flex_wrap()
@@ -815,6 +837,37 @@ fn item_view(ix: usize, item_ix: usize, item: &Item, undone: bool, cx: &Context<
             .child(div().flex_1().min_w_0().child(words(format!("chat-change-{key}"), change.clone())))
             .into_any_element(),
         Item::Line { icon, text } => line(*icon, text.clone()).into_any_element(),
+        Item::Plan(todos) => {
+            let done = todos.iter().filter(|todo| todo.state == TodoState::Done).count();
+            card()
+                .gap_1()
+                .child(
+                    h_flex()
+                        .gap_1p5()
+                        .items_center()
+                        .text_xs()
+                        .text_color(theme.muted_foreground)
+                        .child(Icon::new(Lucide::ListTodo).size(px(12.)))
+                        .child(format!("To-do \u{b7} {done} of {} done", todos.len())),
+                )
+                .children(todos.iter().enumerate().map(|(todo_ix, todo)| {
+                    let (icon, faded) = match todo.state {
+                        TodoState::Open => (Lucide::Circle, false),
+                        TodoState::Doing => (Lucide::CircleDot, false),
+                        TodoState::Done => (Lucide::CircleCheck, true),
+                        TodoState::Dropped => (Lucide::CircleMinus, true),
+                    };
+                    h_flex()
+                        .gap_1p5()
+                        .items_start()
+                        .text_sm()
+                        .when(faded, |row| row.text_color(theme.muted_foreground))
+                        .when(todo.state == TodoState::Dropped, |row| row.line_through())
+                        .child(Icon::new(icon).size(px(13.)).mt_0p5())
+                        .child(div().flex_1().min_w_0().whitespace_normal().child(words(format!("chat-todo-{key}-{todo_ix}"), todo.task.clone())))
+                }))
+                .into_any_element()
+        }
     }
 }
 
@@ -858,6 +911,11 @@ fn tool_words(name: &str) -> &'static str {
         "read_skill" => "Reading a skill\u{2026}",
         "remember" => "Remembering\u{2026}",
         "make_automatic" => "Making it automatic\u{2026}",
+        "todo" => "Planning\u{2026}",
+        "web_search" => "Searching the web\u{2026}",
+        "read_page" => "Reading a page\u{2026}",
+        "save_skill" => "Saving a skill\u{2026}",
+        name if name.starts_with(mcp_tools::PREFIX) => "Using a tool server\u{2026}",
         "add_node" => "Adding a step\u{2026}",
         "update_node" => "Changing a step\u{2026}",
         "connect" => "Joining steps\u{2026}",
@@ -920,7 +978,7 @@ async fn converse(editor: &WeakEntity<FlowEditor>, ask: Ask, cx: &mut AsyncWindo
             talk.messages.push(Message::system(cleaner.clean(&assistant::rules(&facts, &skills, &remembered, &guard, &draft))));
         }
         talk.messages.push(Message::user(said));
-        let link = Arc::new(Link { events: events.clone(), llm, cleaner, data_dir, skills, facts, draft: parking_lot::Mutex::new(draft) });
+        let link = Arc::new(Link { events: events.clone(), llm, cleaner, data_dir, skills: parking_lot::Mutex::new(skills), facts, draft: parking_lot::Mutex::new(draft) });
         let tools = AppTools {
             services: services.clone(),
             who: "The assistant".into(),
@@ -933,6 +991,7 @@ async fn converse(editor: &WeakEntity<FlowEditor>, ask: Ask, cx: &mut AsyncWindo
             chat: Some(link),
             cleared: Default::default(),
             automation: None,
+            mcp: Default::default(),
         };
         let job = Job {
             hosts,

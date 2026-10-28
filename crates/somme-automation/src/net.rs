@@ -20,13 +20,28 @@ pub struct HttpReply {
     pub body: String,
 }
 
-/// Sends one request. `headers` holds one `Name: value` per line.
-pub async fn http(method: &str, url: &str, headers: &str, body: &str, timeout: Duration) -> Result<HttpReply, String> {
+/// Sends one request. `headers` holds one `Name: value` per line. With
+/// `one_site`, a request that moves to another site stops there, and gives
+/// back where it moved, so that site can be checked first.
+pub async fn http(method: &str, url: &str, headers: &str, body: &str, one_site: bool, timeout: Duration) -> Result<HttpReply, String> {
     let method = reqwest::Method::from_bytes(method.trim().to_uppercase().as_bytes()).map_err(|_| format!("\u{201c}{method}\u{201d} is not an HTTP method."))?;
-    let client = reqwest::Client::builder()
+    let mut client = reqwest::Client::builder()
         .timeout(timeout)
         .connect_timeout(Duration::from_secs(15).min(timeout))
-        .user_agent(concat!("Somme/", env!("CARGO_PKG_VERSION")))
+        .user_agent(concat!("Somme/", env!("CARGO_PKG_VERSION")));
+    if one_site {
+        client = client.redirect(reqwest::redirect::Policy::custom(|attempt| {
+            let first = attempt.previous().first().and_then(|url| url.host_str()).map(str::to_lowercase);
+            if attempt.previous().len() > 10 {
+                attempt.error("It moved too many times.")
+            } else if attempt.url().host_str().map(str::to_lowercase) == first {
+                attempt.follow()
+            } else {
+                attempt.stop()
+            }
+        }));
+    }
+    let client = client
         .build()
         .map_err(|err| format!("Could not start the request: {err}"))?;
     let mut request = client.request(method, url.trim());
@@ -58,7 +73,7 @@ pub async fn http(method: &str, url: &str, headers: &str, body: &str, timeout: D
 }
 
 /// The error and its causes, which reqwest keeps apart.
-fn plain_error(err: &dyn std::error::Error) -> String {
+pub(crate) fn plain_error(err: &dyn std::error::Error) -> String {
     let mut text = err.to_string();
     let mut cause = err.source();
     while let Some(next) = cause {
@@ -254,6 +269,31 @@ pub async fn dns(name: &str, record: &str, timeout: Duration) -> Result<Vec<Stri
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_request_kept_to_one_site_stops_where_it_moves_away() {
+        use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = listener.accept().await {
+                let mut asked = [0u8; 1024];
+                let read = socket.read(&mut asked).await.unwrap_or(0);
+                let reply = if String::from_utf8_lossy(&asked[..read]).starts_with("GET /away") {
+                    "HTTP/1.1 200 OK\r\nContent-Length: 4\r\nConnection: close\r\n\r\naway".to_owned()
+                } else {
+                    format!("HTTP/1.1 302 Found\r\nLocation: http://localhost:{port}/away\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
+                };
+                let _ = socket.write_all(reply.as_bytes()).await;
+            }
+        });
+        let url = format!("http://127.0.0.1:{port}/start");
+        let kept = http("GET", &url, "", "", true, Duration::from_secs(10)).await.unwrap();
+        assert_eq!(kept.status, 302);
+        assert!(kept.headers.iter().any(|(name, to)| name == "location" && to.ends_with("/away")), "{:?}", kept.headers);
+        let followed = http("GET", &url, "", "", false, Duration::from_secs(10)).await.unwrap();
+        assert_eq!((followed.status, followed.body.as_str()), (200, "away"));
+    }
 
     /// A DER item, for building a certificate's bytes by hand.
     fn der(tag: u8, content: &[u8]) -> Vec<u8> {

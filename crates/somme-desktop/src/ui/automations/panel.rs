@@ -1164,6 +1164,9 @@ impl FlowEditor {
         if scope.sudo {
             lines.push("Uses sudo".into());
         }
+        if !scope.tools.is_empty() {
+            lines.push(format!("Uses {}", scope.tools.iter().map(|name| tool_label(name)).collect::<Vec<_>>().join(", ")));
+        }
         let approved = self.draft.scope_approved();
         Some(
             field(
@@ -1252,6 +1255,7 @@ impl FlowEditor {
             "path" if !value.is_empty() && !scope.paths.contains(&value) => scope.paths.push(value),
             "send" if !value.is_empty() && !scope.sends.contains(&value) => scope.sends.push(value),
             "service" if !value.is_empty() && !scope.services.contains(&value) => scope.services.push(value),
+            "tool" if !value.is_empty() && !scope.tools.contains(&value) => scope.tools.push(value),
             "delete" => scope.delete = true,
             _ => return,
         }
@@ -1391,6 +1395,7 @@ impl FlowEditor {
                                 "path" => scope.paths.contains(value),
                                 "send" => scope.sends.contains(value),
                                 "service" => scope.services.contains(value),
+                                "tool" => scope.tools.contains(value),
                                 "delete" => scope.delete,
                                 _ => false,
                             });
@@ -1398,6 +1403,7 @@ impl FlowEditor {
                                 Some(("path", path)) => format!("change {path}"),
                                 Some(("send", to)) => format!("send to {to}"),
                                 Some(("service", name)) => format!("act on the service {name}"),
+                                Some(("tool", name)) => format!("use {}", tool_label(name)),
                                 Some(("delete", _)) => "delete things".to_owned(),
                                 _ => "go past what it may change".to_owned(),
                             };
@@ -1409,7 +1415,7 @@ impl FlowEditor {
                                         .flex_1()
                                         .min_w_0()
                                         .child(div().text_sm().whitespace_normal().child(format!("It wanted to {what}, past what it may change.")))
-                                        .child(div().text_xs().font_family(mono.clone()).text_color(theme.muted_foreground).truncate().child(format!("On {host}: {command}"))),
+                                        .child(div().text_xs().font_family(mono.clone()).text_color(theme.muted_foreground).truncate().child(if host.is_empty() { command } else { format!("On {host}: {command}") })),
                                 )
                                 .children(widen.filter(|_| !allowed).map(|(kind, value)| {
                                     Button::new(("allow-wanted", ix))
@@ -1597,5 +1603,13 @@ fn status_icon(status: RunStatus, cx: &gpui_kit::App) -> impl IntoElement {
         RunStatus::Ok => Icon::new(Lucide::CircleCheck).size(px(14.)).text_color(theme.muted_foreground),
         RunStatus::Failed => Icon::new(Lucide::CircleX).size(px(14.)).text_color(theme.foreground),
         RunStatus::Cancelled => Icon::new(Lucide::CircleMinus).size(px(14.)).text_color(theme.muted_foreground),
+    }
+}
+
+/// A tool server's tool as people read it: `github: create_issue`.
+fn tool_label(name: &str) -> String {
+    match name.strip_prefix(crate::automations::mcp_tools::PREFIX).and_then(|rest| rest.split_once("__")) {
+        Some((server, tool)) => format!("{server}: {tool}"),
+        None => name.to_owned(),
     }
 }

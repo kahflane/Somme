@@ -93,6 +93,7 @@ impl Fence {
                 sends: vec!["*".into()],
                 services: vec!["*".into()],
                 sudo: true,
+                tools: vec!["*".into()],
             },
             step: step.to_owned(),
             bin,
@@ -228,7 +229,11 @@ may_send() {
   case "$h" in \[*) h=${h#\[}; h=${h%%\]*} ;; *) h=${h%%:*} ;; esac
   h=$(printf '%s' "$h" | tr 'A-Z' 'a-z')
   [ -n "$h" ] || return 0
-  case "$h" in localhost|127.*|::1) return 0 ;; esac
+  case "$h" in
+    localhost|::1) return 0 ;;
+    # 127.0.0.1 and the like, not a name like 127.example.com.
+    127.*) case "$h" in *[!0-9.]*) ;; *) return 0 ;; esac ;;
+  esac
   inlist "$h" "$F/sends" || stop "it would send to $h, which this automation's scope doesn't list"
 }
 may_service() {
@@ -751,6 +756,23 @@ fn case_patterns(path: &str) -> Vec<String> {
         .collect()
 }
 
+/// Whether a scope lets a step send to `host`, as the fence checks it: its
+/// `sends` are hosts, or globs like `*.example.com`, and this computer is
+/// always allowed.
+pub fn may_send(scope: &Scope, host: &str) -> bool {
+    let host = host.trim().trim_start_matches('[').trim_end_matches(']').to_lowercase();
+    let here = match host.parse::<std::net::IpAddr>() {
+        Ok(ip) => ip.is_loopback(),
+        Err(_) => host.trim_end_matches('.') == "localhost",
+    };
+    if here {
+        return true;
+    }
+    scope.sends.iter().map(|entry| host_of(entry)).filter(|pattern| !pattern.is_empty()).any(|pattern| {
+        GlobBuilder::new(&pattern).case_insensitive(true).build().is_ok_and(|glob| glob.compile_matcher().is_match(&host))
+    })
+}
+
 /// The host in a scope's `sends` entry: no scheme, user, port or path.
 fn host_of(entry: &str) -> String {
     let entry = entry.trim();
@@ -1008,6 +1030,7 @@ pub fn widened(scope: &Scope, kind: &str, value: &str) -> Scope {
         "path" if !value.is_empty() => scope.paths.push(value),
         "send" if !value.is_empty() => scope.sends.push(value),
         "service" if !value.is_empty() => scope.services.push(value),
+        "tool" if !value.is_empty() => scope.tools.push(value),
         "delete" => scope.delete = true,
         _ => {}
     }
@@ -1102,6 +1125,11 @@ mod tests {
             Some(("path", "/opt/homebrew/var/homebrew/locks/go.formula.lock".to_owned()))
         );
         assert_eq!(widened(&Scope::default(), "send", "api.test").sends, ["api.test"]);
+        let scope = Scope { sends: vec!["https://Docs.rs/serde".into(), "*.github.com".into()], ..Scope::default() };
+        assert!(may_send(&scope, "docs.rs") && may_send(&scope, "api.github.com") && !may_send(&scope, "evil.example"));
+        assert!(may_send(&Fence::keep("run", true).scope, "anything.example"));
+        assert!(may_send(&Scope::default(), "127.0.0.1") && may_send(&Scope::default(), "[::1]") && may_send(&Scope::default(), "localhost"));
+        assert!(!may_send(&Scope::default(), "127.evil.example") && !may_send(&Scope::default(), "localhost.evil.example"));
         let scope = Scope { paths: vec!["~/Projects/**/node_modules".into()], ..Scope::default() };
         assert!(inside(&scope, "Projects/a/node_modules/x/index.js", "/h") && inside(&scope, "/h/Projects/node_modules", "/h"));
         assert!(!inside(&scope, "~/Projects/a/src/main.js", "/h") && !inside(&scope, "/etc/hosts", "/h"));
@@ -1326,6 +1354,9 @@ mod tests {
         assert!(code == 0 && said.contains("pkg") && said.contains("may not be removed"), "{said}");
         let (code, said) = run(dir.path(), scope(), true, "curl -s https://example.invalid/x");
         assert!(code == 126 && said.contains("send to example.invalid"), "{said}");
+        // A name that starts like this computer's address is still a site.
+        let (code, said) = run(dir.path(), scope(), true, "curl -s https://127.example.invalid/x");
+        assert!(code == 126 && said.contains("send to 127.example.invalid"), "{said}");
         let (code, said) = run(dir.path(), scope(), true, "systemctl restart nginx");
         assert!(code == 126 && said.contains("names no service"), "{said}");
     }

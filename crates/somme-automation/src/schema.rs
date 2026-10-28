@@ -144,6 +144,10 @@ pub struct Scope {
     pub services: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sudo: bool,
+    /// Tools that act past Somme it may use, by name, like an MCP server's
+    /// `mcp__slack__post_message`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub tools: Vec<String>,
 }
 
 impl Scope {
@@ -439,7 +443,7 @@ fn default_true() -> bool {
     true
 }
 
-pub const AGENT_STEPS: u32 = 40;
+pub const AGENT_STEPS: u32 = 100;
 pub const AGENT_TOKENS: u64 = 1_000_000;
 /// The most tool calls an Agent step may be given.
 pub const MOST_AGENT_STEPS: u32 = 200;

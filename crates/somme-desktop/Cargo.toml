@@ -54,6 +54,8 @@ rand.workspace = true
 regex = "1"
 # GitHub's API, for pull requests and issues.
 reqwest.workspace = true
+# MCP servers' tools, for agents: the official client.
+rmcp = { version = "3.8", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
 # The same version the editor kit uses, so its `Rope` is this one.
 # Reads web SVG images, to show animated ones as they end up.
 roxmltree = "0.21"

@@ -229,9 +229,12 @@ mod tests {
         let packages: BTreeMap<&str, &Value> =
             every_feature["packages"].as_array().unwrap().iter().map(|package| (package["id"].as_str().unwrap(), package)).collect();
         let root = packages.values().find(|package| package["name"] == ROOT).unwrap()["id"].as_str().unwrap();
-        // Our own crates have no source.
+        // Our own crates have no source; copies in vendor/ are still others' work.
         let from_registry = |ids: BTreeSet<String>| -> Vec<&Value> {
-            ids.iter().map(|id| packages[id.as_str()]).filter(|package| !package["source"].is_null()).collect()
+            ids.iter()
+                .map(|id| packages[id.as_str()])
+                .filter(|package| !package["source"].is_null() || vendored(package["name"].as_str().unwrap()))
+                .collect()
         };
         let shipped = reachable(&meta, root, &[None]);
         let everything = reachable(&every_feature, root, &[None, Some("build"), Some("dev")]);
@@ -272,7 +275,13 @@ mod tests {
         }
     }
 
-    /// Every `name version` from crates.io that `Cargo.lock` reaches from the app.
+    /// Whether a crate is someone else's, copied into vendor/ to change it.
+    fn vendored(name: &str) -> bool {
+        workspace().join("vendor").join(name).is_dir()
+    }
+
+    /// Every `name version` from crates.io, or copied from it into vendor/,
+    /// that `Cargo.lock` reaches from the app.
     fn locked() -> BTreeSet<String> {
         let lock = std::fs::read_to_string(workspace().join("Cargo.lock")).unwrap();
         struct Locked {
@@ -329,7 +338,7 @@ mod tests {
         }
         seen.into_iter()
             .map(|ix| &packages[ix])
-            .filter(|package| package.registry)
+            .filter(|package| package.registry || vendored(&package.name))
             .map(|package| format!("{} {}", package.name, package.version))
             .collect()
     }

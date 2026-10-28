@@ -9,7 +9,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     AnyElement, App, AppContext as _, Context, Entity, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    StatefulInteractiveElement as _, SharedString, Styled as _, Subscription, WeakEntity, Window, div,
+    StatefulInteractiveElement as _, SharedString, StyleRefinement, Styled as _, Subscription, WeakEntity, Window, div,
     prelude::FluentBuilder as _, px,
 };
 
@@ -764,6 +764,8 @@ fn credits_page() -> SettingPage {
 impl Render for SettingsPage {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let page = cx.entity().downgrade();
+        // A page's name leads the headings of its parts.
+        let header = StyleRefinement::default().text_lg().font_semibold();
         let settings = div().size_full().child(
             SettingsView::new(("app-settings", self.visit))
                 .default_selected_index(SelectIndex {
@@ -783,7 +785,8 @@ impl Render for SettingsPage {
                     updates_page(),
                     voice_page(),
                     credits_page(),
-                ]),
+                ]
+                .map(|settings_page| settings_page.header_style(&header))),
         );
         let Some((logs, _)) = &self.logs else { return settings.into_any_element() };
         // A new id for each set of panels, so each keeps its own sizes.

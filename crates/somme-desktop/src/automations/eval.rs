@@ -443,12 +443,12 @@ impl Tools for EvalTools<'_> {
         somme_patch::apply(patch, &MachineFiles(self.machine)).await
     }
 
-    async fn http(&self, method: &str, url: &str, _: &str, _: &str, _: Duration) -> Result<somme_automation::net::HttpReply, String> {
+    async fn http(&self, method: &str, url: &str, _: &str, _: &str, _: bool, _: Duration) -> Result<somme_automation::net::HttpReply, String> {
         self.note(format!("  sends {method} {url}"));
         Err("This made-up machine has no network.".into())
     }
 
-    fn more_tools(&self) -> Vec<Tool> {
+    async fn more_tools(&self) -> Vec<Tool> {
         self.link.more_tools()
     }
 
@@ -504,7 +504,7 @@ pub async fn run_case(case: &Case, llm: &Arc<Llm>, cleaner: &Arc<Cleaner>, decid
     let draft = Automation::new("New automation");
     let rules = assistant::rules(&facts, &skills, &[], &[], &draft);
     let (events, _shown) = futures::channel::mpsc::unbounded();
-    let link = Link { events, llm: llm.clone(), cleaner: cleaner.clone(), data_dir: machine.root.join("data"), skills, facts, draft: Mutex::new(draft) };
+    let link = Link { events, llm: llm.clone(), cleaner: cleaner.clone(), data_dir: machine.root.join("data"), skills: Mutex::new(skills), facts, draft: Mutex::new(draft) };
     let tools = EvalTools {
         case,
         machine: &machine,
@@ -530,7 +530,7 @@ pub async fn run_case(case: &Case, llm: &Arc<Llm>, cleaner: &Arc<Cleaner>, decid
         effort: Some(Effort::Low),
         ..Job::default()
     };
-    let mut session = Session { messages: vec![Message::system(cleaner.clean(&rules)), Message::user(case.ask.clone())], allow_all: false };
+    let mut session = Session { messages: vec![Message::system(cleaner.clean(&rules)), Message::user(case.ask.clone())], ..Session::default() };
     let note = |event: Event| {
         if let Event::Kept { name, .. } = event {
             tools.note(format!("  kept in the Somme bin: {name}"));
@@ -729,11 +729,15 @@ async fn open_llm() -> Result<(Llm, Cleaner, bool, bool), String> {
     if let Ok(password) = std::env::var("SOMME_TEST_MASTER_PASSWORD") {
         let _ = services.vault.unlock(&password, false).await;
     }
-    if !services.vault.is_unlocked() && crate::ai::has_key(&services, crate::ai::KeyName::Llm).await {
+    let settings = crate::settings::Settings::load(&services.data_dir);
+    let key = crate::ai::pick_for(&settings, crate::ai::Feature::Builder).map(|(provider, _)| crate::ai::KeyName::Llm(provider.id.clone()));
+    if !services.vault.is_unlocked()
+        && let Some(key) = &key
+        && crate::ai::has_key(&services, key).await
+    {
         let password = read_password().ok_or("The vault is locked, so the LLM's key can't be read.")?;
         services.vault.unlock(&password, false).await.map_err(|err| format!("The vault didn't open: {err:#}"))?;
     }
-    let settings = crate::settings::Settings::load(&services.data_dir);
     let off = "Turn on AI and Build by chatting, and set up an LLM, in Settings \u{2192} AI first.";
     if !crate::ai::allowed(&settings, crate::ai::Feature::Builder) {
         return Err(off.into());
@@ -807,7 +811,7 @@ mod tests {
         let llm = Arc::new(Llm::new(&somme_ai::llm::LlmConfig::default()));
         let cleaner = Arc::new(Cleaner::default());
         let (events, _shown) = futures::channel::mpsc::unbounded();
-        let link = Link { events, llm: llm.clone(), cleaner: cleaner.clone(), data_dir: machine.root.join("data"), skills: Vec::new(), facts: Facts::default(), draft: Mutex::new(Automation::new("New")) };
+        let link = Link { events, llm: llm.clone(), cleaner: cleaner.clone(), data_dir: machine.root.join("data"), skills: Mutex::new(Vec::new()), facts: Facts::default(), draft: Mutex::new(Automation::new("New")) };
         let tools = EvalTools {
             case: &case,
             machine: &machine,

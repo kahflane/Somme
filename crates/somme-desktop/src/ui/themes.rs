@@ -94,6 +94,32 @@ fn mix(a: u32, b: u32, t: f32) -> u32 {
     channel(16) | channel(8) | channel(0)
 }
 
+/// The contrast WCAG AA asks of normal text.
+const READABLE: f32 = 4.5;
+
+/// How far apart two colors are in light, as WCAG counts it: 1 to 21.
+fn contrast(a: u32, b: u32) -> f32 {
+    let light = |color: u32| {
+        let channel = |shift: u32| {
+            let value = ((color >> shift) & 0xff) as f32 / 255.;
+            if value <= 0.039_28 { value / 12.92 } else { ((value + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0)
+    };
+    let (a, b) = (light(a), light(b));
+    (a.max(b) + 0.05) / (a.min(b) + 0.05)
+}
+
+/// `color` moved toward `toward`, then on toward `last` if that is not
+/// enough, just far enough to read on each of `on`.
+fn readable(color: u32, toward: u32, last: u32, on: &[u32]) -> u32 {
+    let steps = |from: u32, to: u32| (0..=20).map(move |step| mix(from, to, step as f32 / 20.));
+    steps(color, toward)
+        .chain(steps(toward, last))
+        .find(|&moved| on.iter().all(|&back| contrast(moved, back) >= READABLE))
+        .unwrap_or(last)
+}
+
 impl AppTheme {
     fn is_builtin(&self) -> bool {
         self.name == DEFAULT_DARK || self.name == DEFAULT_LIGHT
@@ -105,6 +131,8 @@ impl AppTheme {
         let raised_hover = mix(self.raised, toward, 0.06);
         let primary_hover = mix(self.primary, toward, 0.12);
         let light = |color: u32| hex(mix(color, 0xffffff, 0.3));
+        // Quieter text, like captions, still reads where it sits.
+        let muted = readable(self.muted, self.foreground, toward, &[self.background, self.surface]);
         let pairs = [
             ("background", hex(self.background)),
             ("foreground", hex(self.foreground)),
@@ -116,7 +144,7 @@ impl AppTheme {
             ("accent.background", hex(self.raised)),
             ("accent.foreground", hex(self.foreground)),
             ("muted.background", hex(self.raised)),
-            ("muted.foreground", hex(self.muted)),
+            ("muted.foreground", hex(muted)),
             ("secondary.background", hex(self.raised)),
             ("secondary.hover.background", hex(raised_hover)),
             ("secondary.active.background", hex(raised_hover)),
@@ -138,7 +166,7 @@ impl AppTheme {
             ("list.even.background", with_alpha(self.surface, 0x66)),
             ("list.head.background", hex(self.surface)),
             ("table.background", hex(self.background)),
-            ("table.head.foreground", hex(self.muted)),
+            ("table.head.foreground", hex(muted)),
             ("table.row.border", hex(self.border)),
             ("sidebar.background", hex(self.surface)),
             ("sidebar.foreground", hex(self.foreground)),
@@ -154,7 +182,7 @@ impl AppTheme {
             ("tab_bar.background", hex(self.surface)),
             ("tab_bar.segmented.background", hex(self.surface)),
             ("tab.background", "#00000000".to_owned()),
-            ("tab.foreground", hex(self.muted)),
+            ("tab.foreground", hex(muted)),
             ("tab.active.background", hex(self.background)),
             ("tab.active.foreground", hex(self.foreground)),
             ("selection.background", with_alpha(self.primary, 0x55)),
@@ -347,6 +375,18 @@ mod tests {
     fn mix_moves_each_channel() {
         assert_eq!(mix(0x000000, 0xffffff, 0.5), 0x808080);
         assert_eq!(mix(0x102030, 0x102030, 0.7), 0x102030);
+    }
+
+    #[test]
+    fn quiet_text_reads_on_every_theme() {
+        assert!((contrast(0x000000, 0xffffff) - 21.).abs() < 0.01);
+        for theme in APP_THEMES {
+            let config = theme.config();
+            let muted = u32::from_str_radix(config["colors"]["muted.foreground"].as_str().unwrap().trim_start_matches('#'), 16).unwrap();
+            for back in [theme.background, theme.surface] {
+                assert!(contrast(muted, back) >= READABLE, "{}: {:.1}", theme.name, contrast(muted, back));
+            }
+        }
     }
 
     #[test]

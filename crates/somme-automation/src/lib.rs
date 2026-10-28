@@ -17,6 +17,7 @@ pub mod schema;
 pub mod shell;
 pub mod templates;
 pub mod values;
+pub mod web;
 
 pub use engine::{Event, RunStatus, run};
 pub use history::{History, RunHead, RunRecord, StartedBy};

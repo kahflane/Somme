@@ -5,7 +5,9 @@
 pub mod assistant;
 pub mod builder;
 pub mod eval;
+pub mod mcp_tools;
 pub mod memory;
+pub mod skill_install;
 pub mod skills;
 pub mod runner;
 pub mod scheduler;

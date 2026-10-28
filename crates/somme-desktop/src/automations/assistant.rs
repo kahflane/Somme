@@ -45,7 +45,8 @@ pub struct Link {
     pub llm: Arc<Llm>,
     pub cleaner: Arc<Cleaner>,
     pub data_dir: PathBuf,
-    pub skills: Vec<Skill>,
+    /// Read again when it saves one.
+    pub skills: parking_lot::Mutex<Vec<Skill>>,
     /// What the step tools may know, as for the builder.
     pub facts: Facts,
     /// The automation on the canvas, as the tools change it.
@@ -89,15 +90,8 @@ impl Link {
 
     pub fn more_tools(&self) -> Vec<Tool> {
         let mut tools = vec![
-            Tool {
-                name: "read_skill".into(),
-                description: "Reads a skill: know-how for a kind of job, like what is safe to delete or how to deploy. With `file`, reads one of the files beside it.".into(),
-                parameters: json!({
-                    "type": "object",
-                    "properties": { "name": { "type": "string" }, "file": { "type": "string", "description": "A file the skill lists." } },
-                    "required": ["name"]
-                }),
-            },
+            skills::tool(),
+            skills::save_tool(),
             Tool {
                 name: "remember".into(),
                 description: "Keeps a short fact about this user or their machines for later chats, like where their projects are or what they want kept. Only facts you saw or they said; never secrets.".into(),
@@ -132,7 +126,8 @@ impl Link {
                                 "delete": { "type": "boolean" },
                                 "services": { "type": "array", "items": { "type": "string" } },
                                 "sends": { "type": "array", "items": { "type": "string" }, "description": "Hosts it may send to." },
-                                "sudo": { "type": "boolean" }
+                                "sudo": { "type": "boolean" },
+                                "tools": { "type": "array", "items": { "type": "string" }, "description": "Tool server tools it may use that act, by their full names, like mcp__slack__post_message." }
                             }
                         },
                         "tell": { "type": "string", "enum": ["always", "failures"], "description": "When the user hears: after every run, or only when it fails. Default always." },
@@ -155,7 +150,18 @@ impl Link {
     pub async fn more(&self, call: &ToolCall) -> String {
         let args = call.args();
         match call.name.as_str() {
-            "read_skill" => skills::read(&self.skills, &args).1,
+            "read_skill" => skills::read(&self.skills.lock(), &args).1,
+            "save_skill" => {
+                let data_dir = self.data_dir.clone();
+                match tokio::task::spawn_blocking(move || skills::save(&data_dir, &args).map(|name| (name, skills::all(&data_dir)))).await {
+                    Ok(Ok((name, all))) => {
+                        *self.skills.lock() = all;
+                        format!("Saved the skill {name}. Agents read it from now on.")
+                    }
+                    Ok(Err(err)) => format!("Not done: {err}"),
+                    Err(_) => "Not done: it could not be saved.".into(),
+                }
+            }
             "remember" => {
                 let fact = args["fact"].as_str().unwrap_or_default().to_owned();
                 let data_dir = self.data_dir.clone();
@@ -215,6 +221,10 @@ How you work:\n\
 - What a change deletes goes to the Somme bin for 7 days, and files are copied before they change, so the user can put them back. Set rebuildable when all it deletes can be made again, so the space is freed.\n\
 - After a change, look again and say what changed, with numbers.\n\
 - Read the skill that fits the job before you start.\n\
+- For a job of three or more steps, write a to-do list with todo first and keep it up to date.\n\
+- When you don't know how to do something, look it up on the web: read_page reads a page, and web_search finds them when it is set up. Don't guess flags or install steps.\n\
+- Tools named mcp__… come from the user's tool servers, like GitHub or Slack. Use them for those services.\n\
+- After a hard job works, or when the user corrects how you did it, save what worked with save_skill so it goes right next time.\n\
 - When the user wants it to happen again, on a schedule or when something happens, do it once here first, then call make_automatic. Its task and what it may change come from what worked here.\n\
 - Change the steps on the canvas with the step tools only when the user asks for fixed steps.\n\
 - Use remember for facts about this user and their machines that will help next time, like where their projects are. Only what you saw or they said.\n\
@@ -288,7 +298,7 @@ fn make_automatic(draft: &Automation, args: &Value, facts: &Facts) -> Result<Aut
         after = Some(("needed", "yes"));
     }
     // Four hours, so it can wait for the user's OK to go past what it may change.
-    let mut work = json!({ "id": "work", "type": "agent", "label": name, "goal": task, "local": local, "ask_first": false, "max_steps": 40, "timeout_seconds": 14400 });
+    let mut work = json!({ "id": "work", "type": "agent", "label": name, "goal": task, "local": local, "ask_first": false, "max_steps": 100, "timeout_seconds": 14400 });
     if !servers.is_empty() {
         work["hosts"] = json!({ "names": servers });
     }

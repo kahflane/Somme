@@ -4,11 +4,13 @@
 //! description, then the text, and maybe more files beside it. The builder
 //! sees every skill's name and description, and reads the ones that fit.
 //! Somme comes with some; the user's own, in `<data dir>/skills`, come first
-//! and replace Somme's of the same name.
+//! and replace Somme's of the same name. The user adds them from a link, and
+//! the assistant saves what worked as one, with their OK.
 
 use std::path::{Path, PathBuf};
 
-use serde_json::Value;
+use serde_json::{Value, json};
+use somme_ai::llm::Tool;
 
 /// Characters of a skill's text read at once.
 const READ: usize = 12_000;
@@ -46,6 +48,8 @@ pub struct Skill {
     pub files: Vec<(String, String)>,
     /// The user's, not Somme's.
     pub own: bool,
+    /// Its folder, for the user's.
+    pub dir: Option<PathBuf>,
 }
 
 /// The skills Somme comes with.
@@ -85,6 +89,7 @@ fn gather(dir: &Path, depth: usize, found: &mut Vec<Skill>) {
             let name = dir.file_name().map(|name| name.to_string_lossy().into_owned()).unwrap_or_default();
             if let Some(mut skill) = parse(&text, &name, true) {
                 skill.files = beside(dir);
+                skill.dir = Some(dir.to_path_buf());
                 found.push(skill);
             }
         }
@@ -146,7 +151,7 @@ fn beside(dir: &Path) -> Vec<(String, String)> {
 
 /// A SKILL.md: the header's name and description, then the text. Without
 /// a header, the folder names it and its first line describes it.
-fn parse(text: &str, folder: &str, own: bool) -> Option<Skill> {
+pub(crate) fn parse(text: &str, folder: &str, own: bool) -> Option<Skill> {
     let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n");
     let (header, body) = match text.strip_prefix("---\n").and_then(|rest| rest.split_once("\n---")) {
         Some((header, body)) => (header.to_owned(), body.split_once('\n').map_or("", |(_, body)| body).to_owned()),
@@ -160,7 +165,7 @@ fn parse(text: &str, folder: &str, own: bool) -> Option<Skill> {
     if name.is_empty() || name.chars().count() > 64 {
         return None;
     }
-    Some(Skill { name, description: description.trim().to_owned(), text: body.trim().to_owned(), files: Vec::new(), own })
+    Some(Skill { name, description: description.trim().to_owned(), text: body.trim().to_owned(), files: Vec::new(), own, dir: None })
 }
 
 /// A top-level `key: value` from a YAML header, quoted or folded.
@@ -219,11 +224,105 @@ pub fn read(skills: &[Skill], args: &Value) -> (Option<String>, String) {
 }
 
 fn files_line(skill: &Skill) -> String {
-    if skill.files.is_empty() {
-        return String::new();
+    let mut line = String::new();
+    if !skill.files.is_empty() {
+        let paths: Vec<&str> = skill.files.iter().map(|(path, _)| path.as_str()).collect();
+        line.push_str(&format!("\n\nFiles beside it, read with read_skill and `file`: {}.", paths.join(", ")));
     }
-    let paths: Vec<&str> = skill.files.iter().map(|(path, _)| path.as_str()).collect();
-    format!("\n\nFiles beside it, read with read_skill and `file`: {}.", paths.join(", "))
+    // Its scripts run from there.
+    if let Some(dir) = &skill.dir
+        && has_other_files(dir, dir, &skill.files, DEPTH)
+    {
+        line.push_str(&format!("\n\nIts folder, with its scripts and other files: {}", dir.display()));
+    }
+    line
+}
+
+/// Whether a skill's folder holds files read_skill doesn't give, like scripts.
+fn has_other_files(root: &Path, dir: &Path, given: &[(String, String)], depth: usize) -> bool {
+    let Ok(entries) = std::fs::read_dir(dir) else { return false };
+    entries.filter_map(Result::ok).any(|entry| {
+        let path = entry.path();
+        if entry.file_type().is_ok_and(|kind| kind.is_dir()) {
+            return depth > 0 && has_other_files(root, &path, given, depth - 1);
+        }
+        let short = path.strip_prefix(root).map(|short| short.to_string_lossy().replace('\\', "/")).unwrap_or_default();
+        short != "SKILL.md" && !given.iter().any(|(file, _)| *file == short)
+    })
+}
+
+/// The tool that reads a skill.
+pub fn tool() -> Tool {
+    Tool {
+        name: "read_skill".into(),
+        description: "Reads a skill: know-how for a kind of job, like what is safe to delete or how to deploy. With `file`, reads one of the files beside it.".into(),
+        parameters: json!({
+            "type": "object",
+            "properties": { "name": { "type": "string" }, "file": { "type": "string", "description": "A file the skill lists." } },
+            "required": ["name"]
+        }),
+    }
+}
+
+/// The tool that saves what worked as a skill.
+pub fn save_tool() -> Tool {
+    Tool {
+        name: "save_skill".into(),
+        description: "Saves know-how for next time as a skill: how to do a kind of job on this user's machines, the commands that worked, the checks, and what to avoid. Use it after a hard job works, or when the user corrects how you did it. With the name of a skill that exists, it replaces it: read it first and keep what still holds. The user OKs it.".into(),
+        parameters: json!({
+            "type": "object",
+            "properties": {
+                "name": { "type": "string", "description": "Lowercase words with dashes, like restarting-the-api." },
+                "description": { "type": "string", "description": "What kind of job it is for, in one line, so it is found when it fits." },
+                "text": { "type": "string", "description": "The know-how, in Markdown: steps, commands, checks and pitfalls. General, not today's file list." }
+            },
+            "required": ["name", "description", "text"]
+        }),
+    }
+}
+
+/// A skill's name as a folder: lowercase letters, digits and dashes.
+pub fn folder_name(name: &str) -> String {
+    let mut clean = String::new();
+    for c in name.trim().to_lowercase().chars() {
+        if c.is_ascii_alphanumeric() {
+            clean.push(c);
+        } else if !clean.ends_with('-') {
+            clean.push('-');
+        }
+    }
+    clean.trim_matches('-').chars().take(64).collect()
+}
+
+/// The SKILL.md for a name, a description and the text.
+fn skill_file(name: &str, description: &str, text: &str) -> String {
+    let description = description.split_whitespace().collect::<Vec<_>>().join(" ").replace('"', "'");
+    format!("---\nname: {name}\ndescription: \"{description}\"\n---\n\n{}\n", text.trim())
+}
+
+/// What `save_skill` would save, for the user to OK.
+pub fn save_preview(args: &Value) -> String {
+    let text = |key: &str| args[key].as_str().unwrap_or_default().trim().to_owned();
+    format!("Save the skill \u{201c}{}\u{201d}: {}\n\n{}", folder_name(&text("name")), text("description"), text("text"))
+}
+
+/// Saves a skill of the user's from `save_skill`'s arguments, over theirs
+/// of the same name. Gives its name.
+pub fn save(data_dir: &Path, args: &Value) -> Result<String, String> {
+    let text = |key: &str| args[key].as_str().map(str::trim).filter(|text| !text.is_empty()).map(str::to_owned);
+    let name = text("name").map(|name| folder_name(&name)).filter(|name| !name.is_empty()).ok_or("give it a name")?;
+    let description = text("description").ok_or("give it a description")?;
+    let body = text("text").ok_or("give it its text")?;
+    let dir = own(data_dir).into_iter().find(|skill| skill.name.eq_ignore_ascii_case(&name)).and_then(|skill| skill.dir).unwrap_or_else(|| folder(data_dir).join(&name));
+    std::fs::create_dir_all(&dir).map_err(|err| format!("Could not make {}: {err}", dir.display()))?;
+    std::fs::write(dir.join("SKILL.md"), skill_file(&name, &description, &body)).map_err(|err| format!("Could not save it: {err}"))?;
+    Ok(name)
+}
+
+/// Moves one of the user's skills to the trash.
+pub fn remove(data_dir: &Path, name: &str) -> Result<(), String> {
+    let dir = own(data_dir).into_iter().find(|skill| skill.name == name).and_then(|skill| skill.dir).ok_or_else(|| format!("There is no skill of yours called {name}."))?;
+    trash::delete(&dir).map_err(|err| format!("Could not remove it: {err}"))
 }
 
 fn cut(text: &str) -> String {
@@ -238,6 +337,21 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn saved_skills_are_read_back_and_replace_by_name() {
+        let dir = tempfile::tempdir().unwrap();
+        let args = json!({ "name": "Restarting the API", "description": "Restart the API on web-1.\nSafely.", "text": "1. `systemctl restart api`\n2. Check `curl -sf localhost:8080/health`." });
+        assert_eq!(save(dir.path(), &args).unwrap(), "restarting-the-api");
+        let skills = own(dir.path());
+        assert_eq!((skills[0].name.as_str(), skills[0].description.as_str()), ("restarting-the-api", "Restart the API on web-1. Safely."));
+        assert!(skills[0].text.starts_with("1. `systemctl"));
+        save(dir.path(), &json!({ "name": "restarting-the-api", "description": "New.", "text": "Use the deploy script." })).unwrap();
+        let skills = own(dir.path());
+        assert_eq!((skills.len(), skills[0].text.as_str()), (1, "Use the deploy script."));
+        assert!(save(dir.path(), &json!({ "name": "!!", "description": "x", "text": "y" })).is_err());
+        assert!(save_preview(&args).starts_with("Save the skill \u{201c}restarting-the-api\u{201d}"));
+    }
 
     #[test]
     fn somme_skills_all_read() {

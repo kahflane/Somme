@@ -36,7 +36,62 @@ pub enum BellSetting {
     Off,
 }
 
-/// The master switch, one switch per feature, and the provider. API keys
+/// The id of the provider made from settings saved before there could be
+/// more than one. Its key keeps its old place.
+pub const FIRST_PROVIDER: &str = "llm";
+
+/// One LLM service the user set up. Its key is sealed apart, by its id.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct LlmProvider {
+    /// Stays when it is renamed, and names its key.
+    pub id: String,
+    /// What the user calls it, like "OpenAI" or "Ollama at work".
+    pub name: String,
+    /// An OpenAI-compatible server, up to the version, like `https://api.openai.com/v1`.
+    pub base_url: String,
+    /// The model it uses unless another is picked.
+    pub model: String,
+    /// The models it listed the last time it was asked, to pick from.
+    pub models: Vec<String>,
+}
+
+impl LlmProvider {
+    /// A new provider with an id no other has.
+    pub fn new(taken: &[LlmProvider]) -> Self {
+        let at = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |since| since.as_millis());
+        let mut id = format!("p{at}");
+        while taken.iter().any(|provider| provider.id == id) {
+            id.push('x');
+        }
+        Self { id, ..Self::default() }
+    }
+
+    /// Its name, or where it is when it has none.
+    pub fn label(&self) -> String {
+        if !self.name.trim().is_empty() {
+            return self.name.trim().to_owned();
+        }
+        if let Some(preset) = somme_ai::llm::preset_for(&self.base_url) {
+            return preset.name.to_owned();
+        }
+        let host = self.base_url.split_once("://").map_or(self.base_url.as_str(), |(_, rest)| rest).split('/').next().unwrap_or_default();
+        if host.is_empty() { "New provider".to_owned() } else { host.to_owned() }
+    }
+
+    /// Its own model first, then the others it listed.
+    pub fn all_models(&self) -> Vec<String> {
+        let mut models: Vec<String> = Vec::new();
+        for model in std::iter::once(&self.model).chain(&self.models).map(|model| model.trim()) {
+            if !model.is_empty() && !models.iter().any(|known| known == model) {
+                models.push(model.to_owned());
+            }
+        }
+        models
+    }
+}
+
+/// The master switch, one switch per feature, and the providers. API keys
 /// are not here: they are sealed with the vault (see `ai`).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -60,17 +115,66 @@ pub struct AiSettings {
     pub agent: bool,
     /// Agent steps may control this computer. Off until turned on by itself.
     pub computer: bool,
-    /// An OpenAI-compatible server, up to the version, like `https://api.openai.com/v1`.
-    pub llm_base_url: String,
-    pub llm_model: String,
+    /// The LLM services set up, each with its own key.
+    pub providers: Vec<LlmProvider>,
+    /// The provider everything uses unless a use picks another, by id.
+    /// Empty or gone: the first.
+    pub main_provider: String,
+    /// The one LLM saved before there could be more: read once, into `providers`.
+    #[serde(skip_serializing)]
+    llm_base_url: String,
+    #[serde(skip_serializing)]
+    llm_model: String,
     pub jev_model: String,
-    /// Models for one use each. Empty: `llm_model`.
+    /// A provider and model for one use each: the chat, Decide, Write and
+    /// Agent steps. An empty provider is the main one; an empty model is
+    /// the provider's own.
+    pub builder_provider: String,
     pub builder_model: String,
+    pub decide_provider: String,
     pub decide_model: String,
+    pub write_provider: String,
     pub write_model: String,
+    pub agent_provider: String,
     pub agent_model: String,
     /// AI calls one automation run may make.
     pub run_ai_calls: u32,
+    /// The web search service agents use, by its id, like `brave`. Empty: none.
+    pub search: String,
+    /// The SearXNG server's address, when that is the service.
+    pub search_address: String,
+}
+
+/// AI calls a run may make, unless the user picks another number. Agents
+/// that do whole jobs need many.
+const RUN_AI_CALLS: u32 = 200;
+/// What it was before, kept by settings saved then.
+const OLD_RUN_AI_CALLS: u32 = 80;
+
+impl AiSettings {
+    pub fn provider(&self, id: &str) -> Option<&LlmProvider> {
+        self.providers.iter().find(|provider| provider.id == id)
+    }
+
+    pub fn provider_mut(&mut self, id: &str) -> Option<&mut LlmProvider> {
+        self.providers.iter_mut().find(|provider| provider.id == id)
+    }
+
+    /// The main provider: the one picked, else the first.
+    pub fn main(&self) -> Option<&LlmProvider> {
+        self.provider(&self.main_provider).or(self.providers.first())
+    }
+
+    /// Turns the one LLM saved before into the first provider.
+    fn move_old_llm(&mut self) {
+        let base_url = std::mem::take(&mut self.llm_base_url);
+        let model = std::mem::take(&mut self.llm_model);
+        if !self.providers.is_empty() || base_url.trim().is_empty() {
+            return;
+        }
+        self.providers.push(LlmProvider { id: FIRST_PROVIDER.to_owned(), base_url, model, ..LlmProvider::default() });
+        self.main_provider = FIRST_PROVIDER.to_owned();
+    }
 }
 
 impl Default for AiSettings {
@@ -84,14 +188,22 @@ impl Default for AiSettings {
             builder_looks: true,
             agent: true,
             computer: false,
+            providers: Vec::new(),
+            main_provider: String::new(),
             llm_base_url: String::new(),
             llm_model: String::new(),
             jev_model: somme_ai::jev::DEFAULT_MODEL.to_owned(),
+            builder_provider: String::new(),
             builder_model: String::new(),
+            decide_provider: String::new(),
             decide_model: String::new(),
+            write_provider: String::new(),
             write_model: String::new(),
+            agent_provider: String::new(),
             agent_model: String::new(),
-            run_ai_calls: 80,
+            run_ai_calls: RUN_AI_CALLS,
+            search: String::new(),
+            search_address: String::new(),
         }
     }
 }
@@ -245,6 +357,10 @@ impl Settings {
             .and_then(|raw| serde_json::from_str(&raw).ok())
             .unwrap_or_default();
         settings.replace_retired_themes();
+        if settings.ai.run_ai_calls == OLD_RUN_AI_CALLS {
+            settings.ai.run_ai_calls = RUN_AI_CALLS;
+        }
+        settings.ai.move_old_llm();
         settings
     }
 
@@ -297,5 +413,29 @@ mod tests {
         settings.replace_retired_themes();
         assert_eq!((settings.dark_theme.as_str(), settings.terminal_theme.as_str()), ("Somme Dark", "Somme Dark"));
         assert_eq!(settings.light_theme, Settings::default().light_theme);
+    }
+
+    #[test]
+    fn the_one_llm_saved_before_becomes_the_first_provider() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join(FILE_NAME), r#"{"ai": {"llmBaseUrl": "https://api.openai.com/v1", "llmModel": "gpt-4o", "writeModel": "gpt-4o-mini"}}"#).unwrap();
+        let settings = Settings::load(dir.path());
+        let main = settings.ai.main().unwrap();
+        assert_eq!((main.id.as_str(), main.base_url.as_str(), main.model.as_str()), (FIRST_PROVIDER, "https://api.openai.com/v1", "gpt-4o"));
+        assert_eq!(main.label(), "OpenAI");
+        assert_eq!(settings.ai.write_model, "gpt-4o-mini");
+        // Saved again, it is a provider only, and stays one.
+        settings.save(dir.path());
+        let raw = std::fs::read_to_string(dir.path().join(FILE_NAME)).unwrap();
+        assert!(!raw.contains("llmBaseUrl"), "{raw}");
+        assert_eq!(Settings::load(dir.path()).ai.providers, settings.ai.providers);
+    }
+
+    #[test]
+    fn a_provider_lists_its_own_model_first_once() {
+        let provider = LlmProvider { model: "b".into(), models: vec!["a".into(), "b".into(), " ".into()], ..LlmProvider::default() };
+        assert_eq!(provider.all_models(), ["b", "a"]);
+        let taken = [LlmProvider { id: "p1".into(), ..LlmProvider::default() }];
+        assert_ne!(LlmProvider::new(&taken).id, "p1");
     }
 }

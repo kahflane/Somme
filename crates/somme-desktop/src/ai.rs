@@ -3,6 +3,7 @@
 //! master switch and its own switch first, so turning AI off stops all of it.
 //! Works in the app and in the background worker alike.
 
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use futures::channel::oneshot;
@@ -14,24 +15,31 @@ use somme_ai::llm::{Llm, LlmConfig};
 use somme_domain::Sealed;
 
 use crate::services::Services;
-use crate::settings::Settings;
+use crate::settings::{FIRST_PROVIDER, LlmProvider, Settings};
 
 /// Where the sealed keys are kept, in the synced preferences.
 const LLM_KEY: &str = "ai.llmKey";
 const JEV_KEY: &str = "ai.jevKey";
+const SEARCH_KEY: &str = "ai.searchKey";
 
 /// Which key.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum KeyName {
-    Llm,
+    /// An LLM provider's, by its id.
+    Llm(String),
     Jev,
+    /// The web search service's.
+    Search,
 }
 
 impl KeyName {
-    fn preference(self) -> &'static str {
+    fn preference(&self) -> String {
         match self {
-            Self::Llm => LLM_KEY,
-            Self::Jev => JEV_KEY,
+            // The first provider's key stays where the one LLM key was.
+            Self::Llm(id) if id == FIRST_PROVIDER => LLM_KEY.to_owned(),
+            Self::Llm(id) => format!("{LLM_KEY}.{id}"),
+            Self::Jev => JEV_KEY.to_owned(),
+            Self::Search => SEARCH_KEY.to_owned(),
         }
     }
 }
@@ -64,12 +72,15 @@ pub fn allowed(settings: &Settings, feature: Feature) -> bool {
 /// The keys, opened. A key is missing when it is not saved or the vault is locked.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Keys {
-    pub llm: Option<String>,
+    /// Each LLM provider's, by its id.
+    pub llm: BTreeMap<String, String>,
     pub jev: Option<String>,
+    pub search: Option<String>,
 }
 
-async fn key(services: &Services, name: KeyName) -> Option<String> {
-    let stored = services.preferences.get(name.preference()).await.ok().flatten()?;
+/// A key, opened.
+pub async fn key(services: &Services, name: &KeyName) -> Option<String> {
+    let stored = services.preferences.get(&name.preference()).await.ok().flatten()?;
     if stored.is_empty() {
         return None;
     }
@@ -77,27 +88,35 @@ async fn key(services: &Services, name: KeyName) -> Option<String> {
     Some(opened.to_string()).filter(|key| !key.trim().is_empty())
 }
 
-pub async fn keys(services: &Services) -> Keys {
-    Keys { llm: key(services, KeyName::Llm).await, jev: key(services, KeyName::Jev).await }
+/// Every key: Jev's, the search service's and each LLM provider's in `settings`.
+pub async fn keys(services: &Services, settings: &Settings) -> Keys {
+    let mut llm = BTreeMap::new();
+    for provider in &settings.ai.providers {
+        if let Some(opened) = key(services, &KeyName::Llm(provider.id.clone())).await {
+            llm.insert(provider.id.clone(), opened);
+        }
+    }
+    Keys { llm, jev: key(services, &KeyName::Jev).await, search: key(services, &KeyName::Search).await }
 }
 
 /// Whether a key is saved, without opening it.
-pub async fn has_key(services: &Services, name: KeyName) -> bool {
-    services.preferences.get(name.preference()).await.ok().flatten().is_some_and(|stored| !stored.is_empty())
+pub async fn has_key(services: &Services, name: &KeyName) -> bool {
+    services.preferences.get(&name.preference()).await.ok().flatten().is_some_and(|stored| !stored.is_empty())
 }
 
 /// Saves a key sealed with the vault, or removes it when `value` is empty.
-pub async fn save_key(services: &Services, name: KeyName, value: &str) -> anyhow::Result<()> {
+pub async fn save_key(services: &Services, name: &KeyName, value: &str) -> anyhow::Result<()> {
     let value = value.trim();
     let stored = if value.is_empty() { String::new() } else { services.vault.seal(value)?.into_inner() };
-    services.preferences.set(name.preference(), &stored).await?;
+    services.preferences.set(&name.preference(), &stored).await?;
     Ok(())
 }
 
 /// Which keys are saved, for screens that can't wait to ask.
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct SavedKeys {
-    pub llm: bool,
+    /// The LLM providers with a key, by id.
+    pub llm: BTreeSet<String>,
     pub jev: bool,
 }
 
@@ -105,9 +124,16 @@ impl gpui_kit::Global for SavedKeys {}
 
 /// Looks up which keys are saved, then redraws.
 pub fn check_saved_keys(services: std::sync::Arc<Services>, cx: &mut gpui_kit::App) {
+    let ids: Vec<String> = Settings::get(cx).ai.providers.iter().map(|provider| provider.id.clone()).collect();
     cx.spawn(async move |cx| {
         let saved = crate::runtime::io(async move {
-            SavedKeys { llm: has_key(&services, KeyName::Llm).await, jev: has_key(&services, KeyName::Jev).await }
+            let mut llm = BTreeSet::new();
+            for id in ids {
+                if has_key(&services, &KeyName::Llm(id.clone())).await {
+                    llm.insert(id);
+                }
+            }
+            SavedKeys { llm, jev: has_key(&services, &KeyName::Jev).await }
         })
         .await;
         cx.update(|cx| {
@@ -118,43 +144,52 @@ pub fn check_saved_keys(services: std::sync::Arc<Services>, cx: &mut gpui_kit::A
     .detach();
 }
 
-/// Whether AI is on with something to ask: an LLM with an address, a model
-/// and a key (none for one on this computer), or a Jev key.
+/// Whether a provider can be asked: it has an address, a model and a key,
+/// or needs none, being on this computer.
+pub fn is_ready(provider: &LlmProvider, saved: &SavedKeys) -> bool {
+    !provider.base_url.trim().is_empty()
+        && !provider.model.trim().is_empty()
+        && (saved.llm.contains(&provider.id) || somme_ai::llm::is_local(&provider.base_url))
+}
+
+/// Whether AI is on with something to ask: the main LLM provider, or Jev.
 pub fn is_configured(settings: &Settings, cx: &gpui_kit::App) -> bool {
-    let saved = cx.try_global::<SavedKeys>().copied().unwrap_or_default();
+    let saved = cx.try_global::<SavedKeys>().cloned().unwrap_or_default();
+    let llm = settings.ai.main().is_some_and(|provider| is_ready(provider, &saved));
+    settings.ai.on && (llm || saved.jev)
+}
+
+/// The provider and model picked for `feature`. A use with no provider of
+/// its own takes the main one, and a provider with no model picked uses its
+/// own. A provider since removed counts as none.
+pub fn pick_for(settings: &Settings, feature: Feature) -> Option<(&LlmProvider, String)> {
     let ai = &settings.ai;
-    let llm = !ai.llm_base_url.trim().is_empty()
-        && !ai.llm_model.trim().is_empty()
-        && (saved.llm || somme_ai::llm::is_local(&ai.llm_base_url));
-    ai.on && (llm || saved.jev)
-}
-
-/// The LLM settings with its key, when an address and model are set.
-pub fn llm_config(settings: &Settings, keys: &Keys) -> Option<LlmConfig> {
-    llm_config_for(settings, keys, Feature::Guard)
-}
-
-/// The model picked for `feature`, else the main one.
-pub fn model_for(settings: &Settings, feature: Feature) -> &str {
-    let ai = &settings.ai;
-    let own = match feature {
-        Feature::Builder => &ai.builder_model,
-        Feature::Decide => &ai.decide_model,
-        Feature::Write => &ai.write_model,
-        Feature::Agent | Feature::Computer => &ai.agent_model,
-        Feature::Guard => "",
+    let (provider, model) = match feature {
+        Feature::Builder => (&ai.builder_provider, &ai.builder_model),
+        Feature::Decide => (&ai.decide_provider, &ai.decide_model),
+        Feature::Write => (&ai.write_provider, &ai.write_model),
+        Feature::Agent | Feature::Computer => (&ai.agent_provider, &ai.agent_model),
+        Feature::Guard => return ai.main().map(|main| (main, main.model.trim().to_owned())),
     };
-    if own.trim().is_empty() { ai.llm_model.trim() } else { own.trim() }
+    let (provider, model) = match ai.provider(provider.trim()) {
+        Some(own) => (own, model.trim()),
+        // A model saved without a provider was the main provider's.
+        None if provider.trim().is_empty() => (ai.main()?, model.trim()),
+        None => (ai.main()?, ""),
+    };
+    Some((provider, if model.is_empty() { provider.model.trim().to_owned() } else { model.to_owned() }))
 }
 
-/// `llm_config` with the model picked for `feature`.
-pub fn llm_config_for(settings: &Settings, keys: &Keys, feature: Feature) -> Option<LlmConfig> {
-    let config = LlmConfig {
-        base_url: settings.ai.llm_base_url.trim().to_owned(),
-        api_key: keys.llm.clone(),
-        model: model_for(settings, feature).to_owned(),
-    };
+/// The LLM settings for one provider and model, with its key.
+pub fn config_of(provider: &LlmProvider, model: &str, keys: &Keys) -> Option<LlmConfig> {
+    let config = LlmConfig { base_url: provider.base_url.trim().to_owned(), api_key: keys.llm.get(&provider.id).cloned(), model: model.trim().to_owned() };
     config.is_set_up().then_some(config)
+}
+
+/// `llm_config` with the provider and model picked for `feature`.
+pub fn llm_config_for(settings: &Settings, keys: &Keys, feature: Feature) -> Option<LlmConfig> {
+    let (provider, model) = pick_for(settings, feature)?;
+    config_of(provider, &model, keys)
 }
 
 /// The clients for one use, built from the settings and keys.
@@ -168,7 +203,7 @@ pub struct Clients {
 impl Clients {
     /// The clients, with the LLM model picked for `feature`.
     pub async fn load(services: &Services, settings: &Settings, feature: Feature) -> Self {
-        let keys = keys(services).await;
+        let keys = keys(services, settings).await;
         let jev = keys.jev.clone().map(|key| Jev::new(key, settings.ai.jev_model.clone()));
         let config = llm_config_for(settings, &keys, feature);
         let llm = config.as_ref().map(Llm::new);
@@ -200,7 +235,7 @@ impl Clients {
 
 /// Saved passwords and the AI keys themselves, to hide them exactly.
 async fn saved_secrets(services: &Services, keys: &Keys) -> Vec<String> {
-    let mut secrets: Vec<String> = [keys.llm.clone(), keys.jev.clone()].into_iter().flatten().collect();
+    let mut secrets: Vec<String> = keys.llm.values().cloned().chain(keys.jev.clone()).chain(keys.search.clone()).collect();
     if let Ok(hosts) = services.hosts.all().await {
         for password in hosts.iter().filter_map(|host| host.password.as_ref()) {
             if let Ok(opened) = services.vault.open(password) {
@@ -322,13 +357,24 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_use_can_have_its_own_model() {
+    fn each_use_can_have_its_own_provider_and_model() {
         let mut settings = Settings::default();
-        settings.ai.llm_model = "big".into();
+        let provider = |id: &str, model: &str| LlmProvider { id: id.into(), base_url: format!("https://{id}.example/v1"), model: model.into(), ..LlmProvider::default() };
+        settings.ai.providers = vec![provider("a", "big"), provider("b", "other")];
         settings.ai.write_model = " small ".into();
-        assert_eq!(model_for(&settings, Feature::Write), "small");
-        assert_eq!(model_for(&settings, Feature::Decide), "big");
-        assert_eq!(model_for(&settings, Feature::Guard), "big");
+        settings.ai.agent_provider = "b".into();
+        settings.ai.decide_provider = "gone".into();
+        settings.ai.decide_model = "only-on-gone".into();
+        let picked = |settings: &Settings, feature| pick_for(settings, feature).map(|(provider, model)| (provider.id.clone(), model));
+        assert_eq!(picked(&settings, Feature::Write), Some(("a".into(), "small".into())));
+        assert_eq!(picked(&settings, Feature::Guard), Some(("a".into(), "big".into())));
+        assert_eq!(picked(&settings, Feature::Agent), Some(("b".into(), "other".into())));
+        assert_eq!(picked(&settings, Feature::Decide), Some(("a".into(), "big".into())));
+        settings.ai.main_provider = "b".into();
+        assert_eq!(picked(&settings, Feature::Builder), Some(("b".into(), "other".into())));
+        // Each provider's key is its own; the first keeps the old place.
+        assert_eq!(KeyName::Llm(FIRST_PROVIDER.into()).preference(), "ai.llmKey");
+        assert_eq!(KeyName::Llm("p1".into()).preference(), "ai.llmKey.p1");
     }
 
     #[test]

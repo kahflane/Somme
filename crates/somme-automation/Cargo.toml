@@ -13,6 +13,8 @@ futures = "0.3"
 # Paths in a scope, like ~/Projects/**/node_modules.
 globset = "0.4"
 hickory-resolver = "0.25"
+# Web pages as Markdown, for agents to read.
+htmd = "0.5"
 parking_lot = "0.12"
 regex = "1"
 reqwest.workspace = true

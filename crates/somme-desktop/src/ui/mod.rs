@@ -1,6 +1,7 @@
 pub mod agent_logs;
 pub mod agents;
 pub mod ai_settings;
+pub mod ai_tools;
 pub mod attachments;
 pub mod automations;
 pub mod common;
@@ -17,6 +18,7 @@ pub mod keychain;
 pub mod known_hosts;
 pub mod lock;
 pub mod menus;
+pub mod model_picker;
 pub mod native;
 pub mod palette;
 pub mod pinned;

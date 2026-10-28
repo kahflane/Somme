@@ -2604,9 +2604,18 @@
       "link": "https://github.com/rust-lang/cargo"
     },
     {
+      "name": "htmd",
+      "versions": [
+        "0.5.6"
+      ],
+      "license": "Apache-2.0",
+      "link": "https://github.com/letmutex/htmd"
+    },
+    {
       "name": "html5ever",
       "versions": [
-        "0.27.0"
+        "0.27.0",
+        "0.38.0"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/servo/html5ever"
@@ -3527,7 +3536,8 @@
     {
       "name": "markup5ever",
       "versions": [
-        "0.12.1"
+        "0.12.1",
+        "0.38.0"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/servo/html5ever"
@@ -3535,7 +3545,8 @@
     {
       "name": "markup5ever_rcdom",
       "versions": [
-        "0.3.0"
+        "0.3.0",
+        "0.38.0+unofficial"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/servo/html5ever"
@@ -4720,6 +4731,14 @@
       "link": "https://github.com/dtolnay/proc-macro2"
     },
     {
+      "name": "process-wrap",
+      "versions": [
+        "10.0.1"
+      ],
+      "license": "Apache-2.0 OR MIT",
+      "link": "https://github.com/watchexec/process-wrap"
+    },
+    {
       "name": "profiling",
       "versions": [
         "1.0.18"
@@ -5120,6 +5139,14 @@
       ],
       "license": "Apache-2.0 AND ISC",
       "link": "https://github.com/briansmith/ring"
+    },
+    {
+      "name": "rmcp",
+      "versions": [
+        "3.8.0"
+      ],
+      "license": "Apache-2.0",
+      "link": "https://github.com/modelcontextprotocol/rust-sdk/"
     },
     {
       "name": "roaring",
@@ -5891,6 +5918,14 @@
       "link": "https://github.com/RustCrypto/utils"
     },
     {
+      "name": "sse-stream",
+      "versions": [
+        "0.2.6"
+      ],
+      "license": "MIT OR Apache-2.0",
+      "link": "https://github.com/4t145/sse-stream/"
+    },
+    {
       "name": "ssh-cipher",
       "versions": [
         "0.3.0"
@@ -5965,7 +6000,8 @@
     {
       "name": "string_cache",
       "versions": [
-        "0.8.9"
+        "0.8.9",
+        "0.9.0"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/servo/string-cache"
@@ -6217,10 +6253,11 @@
     {
       "name": "tendril",
       "versions": [
-        "0.4.3"
+        "0.4.3",
+        "0.5.1"
       ],
-      "license": "MIT/Apache-2.0",
-      "link": "https://github.com/servo/tendril"
+      "license": "MIT OR Apache-2.0",
+      "link": "https://github.com/servo/html5ever"
     },
     {
       "name": "termcolor",
@@ -7360,6 +7397,14 @@
       "link": "https://github.com/daxpedda/web-time"
     },
     {
+      "name": "web_atoms",
+      "versions": [
+        "0.2.6"
+      ],
+      "license": "MIT OR Apache-2.0",
+      "link": "https://github.com/servo/html5ever"
+    },
+    {
       "name": "webpki-root-certs",
       "versions": [
         "1.0.9"
@@ -7912,7 +7957,8 @@
     {
       "name": "xml5ever",
       "versions": [
-        "0.18.1"
+        "0.18.1",
+        "0.38.0"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/servo/html5ever"
@@ -8266,6 +8312,7 @@
     "khronos_api 3.1.0",
     "lazycell 1.3.0",
     "phf_codegen 0.11.3",
+    "phf_codegen 0.13.1",
     "phf_generator 0.11.3",
     "pkg-config 0.3.34",
     "pollster 0.2.5",
@@ -8280,6 +8327,7 @@
     "shlex 1.3.0",
     "shlex 2.0.1",
     "string_cache_codegen 0.5.4",
+    "string_cache_codegen 0.6.1",
     "system-deps 7.0.8",
     "taffy 0.14.0",
     "target-lexicon 0.13.5",

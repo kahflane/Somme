@@ -730,7 +730,7 @@ fn read_message(reader: &mut impl std::io::BufRead) -> Option<Value> {
 
 /// Folders to look for servers in: the shell's PATH, then the app's, then common
 /// install places a GUI app does not get on its PATH.
-fn search_path(shell_path: Option<&str>) -> String {
+pub(crate) fn search_path(shell_path: Option<&str>) -> String {
     let mut dirs: Vec<PathBuf> = Vec::new();
     if let Some(path) = shell_path {
         dirs.extend(std::env::split_paths(path));
