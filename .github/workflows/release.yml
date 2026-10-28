@@ -1,6 +1,9 @@
 # Builds Somme for macOS, Windows and Linux. The Apple chip and Intel Mac
 # builds are joined into one app that runs on both.
 #
+# Only macOS is built and released unless the repository variable
+# RELEASE_WINDOWS_LINUX is true.
+#
 # Push a tag like v0.2.0 (matching `version` in Cargo.toml) to publish a
 # GitHub release with every build, SHA256SUMS and, when the signing key is
 # set, SHA256SUMS.sig. Somme's updater reads that release.
@@ -49,15 +52,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: macos-aarch64
-            os: macos-15
-          - name: macos-x86_64
-            os: macos-15-intel
-          - name: linux-x86_64
-            os: ubuntu-22.04
-          - name: windows-x86_64
-            os: windows-2022
+        include: ${{ fromJSON(vars.RELEASE_WINDOWS_LINUX == 'true' && '[{"name":"macos-aarch64","os":"macos-15"},{"name":"macos-x86_64","os":"macos-15-intel"},{"name":"linux-x86_64","os":"ubuntu-22.04"},{"name":"windows-x86_64","os":"windows-2022"}]' || '[{"name":"macos-aarch64","os":"macos-15"},{"name":"macos-x86_64","os":"macos-15-intel"}]') }}
     runs-on: ${{ matrix.os }}
     # Windows may wait hours for a person to approve its signing.
     timeout-minutes: ${{ matrix.os == 'windows-2022' && 360 || 120 }}
@@ -327,7 +322,7 @@ jobs:
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' }}
+          SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && vars.RELEASE_WINDOWS_LINUX == 'true' }}
         run: |
           notes=""
           if [ "$SIGNPATH" = true ]; then
