@@ -15,7 +15,7 @@ members = [
 exclude = ["vendor/gpui-component"]
 
 [workspace.package]
-version = "0.2.3"
+version = "0.3.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 rust-version = "1.88"
