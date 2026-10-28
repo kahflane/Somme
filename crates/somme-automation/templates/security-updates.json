@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Security updates",
-  "description": "Every Monday: lists upgradable packages, has your LLM pick the security ones, and upgrades one server at a time once you allow it.",
+  "description": "Every Monday: lists the security updates your web servers have and, once you allow it, installs them one server at a time, then checks for failed services.",
   "start": {
     "schedule": "0 9 * * 1",
     "missed": "run_once"
@@ -13,18 +13,22 @@
       "hosts": {
         "tag": "web"
       },
-      "command": "apt list --upgradable 2>/dev/null | tail -n +2"
+      "sudo": true,
+      "command": "apt-get update -q >/dev/null 2>&1\nu=$(apt list --upgradable 2>/dev/null | grep -- '-security' | cut -d/ -f1)\n[ -n \"$u\" ] && printf 'Security updates:\\n%s\\n' \"$u\"\ntrue"
     },
     {
-      "id": "pick",
-      "type": "write",
-      "prompt": "Which of these packages have security updates? Reply with only their names, one a line, and nothing else:\n{{nodes.list.output}}"
+      "id": "any",
+      "type": "if",
+      "label": "Any?",
+      "value": "{{nodes.list.output}}",
+      "test": "contains",
+      "against": "Security updates:"
     },
     {
       "id": "ok",
       "type": "ask",
-      "title": "Upgrade these packages on your web servers?",
-      "message": "{{nodes.pick.text}}"
+      "title": "Install these security updates on your web servers?",
+      "message": "{{nodes.list.output}}"
     },
     {
       "id": "upgrade",
@@ -34,7 +38,7 @@
       },
       "one_by_one": true,
       "sudo": true,
-      "command": "apt-get update -q && DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade $(cat <<'NAMES'\n{{nodes.pick.text}}\nNAMES\n)",
+      "command": "set -e\nu=$(apt list --upgradable 2>/dev/null | grep -- '-security' | cut -d/ -f1)\n[ -z \"$u\" ] || DEBIAN_FRONTEND=noninteractive apt-get install -y --only-upgrade $u",
       "timeout_seconds": 1800
     },
     {
@@ -50,16 +54,23 @@
       "type": "notify",
       "title": "Security updates done",
       "body": "{{nodes.health.output}}"
+    },
+    {
+      "id": "oops",
+      "type": "notify",
+      "title": "Security updates failed",
+      "body": "{{nodes.list.error}}{{nodes.upgrade.error}}"
     }
   ],
   "edges": [
     {
       "from": "list",
-      "to": "pick"
+      "to": "any"
     },
     {
-      "from": "pick",
-      "to": "ok"
+      "from": "any",
+      "to": "ok",
+      "port": "yes"
     },
     {
       "from": "ok",
@@ -73,6 +84,16 @@
     {
       "from": "health",
       "to": "tell"
+    },
+    {
+      "from": "list",
+      "to": "oops",
+      "port": "failed"
+    },
+    {
+      "from": "upgrade",
+      "to": "oops",
+      "port": "failed"
     }
   ]
 }

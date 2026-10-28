@@ -144,7 +144,7 @@ pub struct Scope {
     pub services: Vec<String>,
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub sudo: bool,
-    /// Tools that act past Somme it may use, by name, like an MCP server's
+    /// Tool server tools it may use, even ones said to only read, by name, like an MCP server's
     /// `mcp__slack__post_message`.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub tools: Vec<String>,

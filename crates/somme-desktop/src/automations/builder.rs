@@ -241,7 +241,7 @@ pub fn tools() -> Vec<Tool> {
                     "sends": { "type": "array", "items": { "type": "string" }, "description": "Hosts it sends data to." },
                     "services": { "type": "array", "items": { "type": "string" }, "description": "Services it may stop, start or restart." },
                     "sudo": { "type": "boolean" },
-                    "tools": { "type": "array", "items": { "type": "string" }, "description": "Tool server tools it may use that act, by their full names, like mcp__slack__post_message." }
+                    "tools": { "type": "array", "items": { "type": "string" }, "description": "Tool server tools it may use, by their full names, like mcp__slack__post_message. Name each one the job uses, even ones that only read." }
                 }
             }),
         ),

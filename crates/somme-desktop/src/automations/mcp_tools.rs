@@ -118,6 +118,8 @@ struct Live {
     setup: Server,
     client: RunningService<RoleClient, ()>,
     tools: Vec<McpTool>,
+    /// The vault values its setup used, to hide in every run that uses it.
+    secrets: Vec<String>,
 }
 
 #[derive(Default)]
@@ -289,14 +291,12 @@ pub async fn tools(services: &Services) -> (Vec<Offered>, Vec<String>) {
         .filter(|server| !live.contains_key(&server.name))
         .filter(|server| !pool.failed.lock().get(&server.name).is_some_and(|(setup, at)| setup == *server && at.elapsed() < RETRY_AFTER))
         .collect();
-    let mut secrets = Vec::new();
     if !to_start.is_empty() {
         let vault = if to_start.iter().any(|server| uses_vault(server)) { super::vault::load(services).await } else { Ok(BTreeMap::new()) };
         let started = futures::future::join_all(to_start.iter().map(|server| start(server, &vault))).await;
         for (server, started) in to_start.into_iter().zip(started) {
             match started {
-                Ok((running, used)) => {
-                    secrets.extend(used);
+                Ok(running) => {
                     pool.failed.lock().remove(&server.name);
                     pool.states.lock().insert(server.name.clone(), State::Ready(running.tools.iter().map(|tool| tool.name.to_string()).collect()));
                     live.insert(server.name.clone(), running);
@@ -311,8 +311,10 @@ pub async fn tools(services: &Services) -> (Vec<Offered>, Vec<String>) {
     }
     let mut taken = HashSet::new();
     let mut offered = Vec::new();
+    let mut secrets = Vec::new();
     for server in &servers {
         let Some(running) = live.get(&server.name) else { continue };
+        secrets.extend(running.secrets.iter().cloned());
         for tool in &running.tools {
             let name = llm_name(&server.name, &tool.name, &taken);
             taken.insert(name.clone());
@@ -416,7 +418,7 @@ fn fill(text: &str, vault: &Result<BTreeMap<String, String>, String>, used: &mut
     Ok(filled)
 }
 
-async fn start(server: &Server, vault: &Result<BTreeMap<String, String>, String>) -> Result<(Live, Vec<String>), String> {
+async fn start(server: &Server, vault: &Result<BTreeMap<String, String>, String>) -> Result<Live, String> {
     let mut used = Vec::new();
     let log = std::sync::Arc::new(parking_lot::Mutex::new(Vec::<String>::new()));
     let started = match &server.how {
@@ -484,7 +486,7 @@ async fn start(server: &Server, vault: &Result<BTreeMap<String, String>, String>
         Ok(Err(err)) => return Err(why(format!("It did not list its tools: {err}"))),
         Err(_) => return Err(why("It did not list its tools in time.".into())),
     };
-    Ok((Live { setup: server.clone(), client, tools }, used))
+    Ok(Live { setup: server.clone(), client, tools, secrets: used })
 }
 
 /// Where to look for a server's program: the login shell's PATH, then the
@@ -594,7 +596,7 @@ for line in sys.stdin:
             how: How::Program { command: python.display().to_string(), args: vec![script.display().to_string()], env: BTreeMap::new(), dir: None },
             on: true,
         };
-        let (live, _) = start(&server, &Ok(BTreeMap::new())).await.unwrap();
+        let live = start(&server, &Ok(BTreeMap::new())).await.unwrap();
         let offered = Offered { server: "echo".into(), name: llm_name("echo", "echo", &HashSet::new()), tool: live.tools[0].clone() };
         assert!(offered.only_reads());
         let spec = offered.spec();

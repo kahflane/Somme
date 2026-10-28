@@ -534,7 +534,11 @@ mod tests {
         }
 
         fn acts(&self, call: &somme_ai::llm::ToolCall) -> Option<String> {
-            (call.name != "mcp__chat__read").then(|| format!("{} {}", call.name, call.arguments))
+            Some(format!("{} {}", call.name, call.arguments))
+        }
+
+        fn said_to_read(&self, call: &somme_ai::llm::ToolCall) -> bool {
+            call.name == "mcp__chat__read"
         }
 
         async fn page(&self, url: &str, _timeout: Duration) -> Result<crate::web::Page, String> {
@@ -853,12 +857,30 @@ mod tests {
         let job = Job { local: true, max_steps: 20, max_tokens: 100_000, timeout: Duration::from_secs(60), fence: Some(Fence { scope, ..Fence::keep("run", true) }), ask_outside: true, ..Job::default() };
         let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("tell the team")], ..Session::default() };
         let done = agent::resume(&job, &mut session, fake.as_ref(), &|_| {}).await;
-        assert_eq!(*fake.ran.lock().unwrap(), ["tool mcp__chat__read", "tool mcp__chat__post"]);
-        assert_eq!(done.result["wanted"][0]["widen"], json!({ "kind": "tool", "value": "mcp__chat__delete" }));
-        // The guard saw what acted, not what only read.
+        // A tool its server says only reads keeps to the scope too: Somme can't check that.
+        assert_eq!(*fake.ran.lock().unwrap(), ["tool mcp__chat__post"]);
+        assert_eq!(done.result["wanted"][0]["widen"], json!({ "kind": "tool", "value": "mcp__chat__read" }));
+        assert_eq!(done.result["wanted"][1]["widen"], json!({ "kind": "tool", "value": "mcp__chat__delete" }));
         let checked = fake.checked.lock().unwrap().clone();
-        assert_eq!(checked.len(), 2);
+        assert_eq!(checked.len(), 3);
         assert!(checked.iter().all(|check| check.starts_with("tool: mcp__chat__")), "{checked:?}");
+    }
+
+    #[tokio::test]
+    async fn a_tool_said_to_only_read_skips_the_ok_but_not_the_guard() {
+        use crate::agent::{self, Job, Session};
+        let fake = Arc::new(Fake {
+            turns: Mutex::new(vec![turn("", &[("mcp__chat__read", json!({})), ("mcp__chat__post", json!({ "text": "hi" }))]), turn("Read it.", &[])]),
+            approvals: Mutex::new(vec![crate::nodes::Approved::No]),
+            ..Fake::default()
+        });
+        let job = Job { local: true, ask_first: true, max_steps: 20, max_tokens: 100_000, timeout: Duration::from_secs(60), ..Job::default() };
+        let mut session = Session { messages: vec![somme_ai::llm::Message::system("rules"), somme_ai::llm::Message::user("read the chat")], ..Session::default() };
+        agent::resume(&job, &mut session, fake.as_ref(), &|_| {}).await;
+        assert_eq!(*fake.ran.lock().unwrap(), ["tool mcp__chat__read"]);
+        let asked = fake.notes.lock().unwrap().clone();
+        assert!(asked.len() == 1 && asked[0].contains("mcp__chat__post"), "{asked:?}");
+        assert_eq!(fake.checked.lock().unwrap().len(), 2);
     }
 
     #[tokio::test]

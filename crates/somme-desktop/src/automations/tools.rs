@@ -462,11 +462,16 @@ impl Tools for AppTools {
     }
 
     fn acts(&self, call: &ToolCall) -> Option<String> {
+        // A tool server's tools all act as far as Somme can tell.
         if let Some(offered) = self.offered_now(&call.name) {
-            return (!offered.only_reads()).then(|| self.hide(&offered.describe(call)));
+            return Some(self.hide(&offered.describe(call)));
         }
         // A skill steers every agent after, so the user reads it first.
         (call.name == "save_skill").then(|| skills::save_preview(&call.args()))
+    }
+
+    fn said_to_read(&self, call: &ToolCall) -> bool {
+        self.offered_now(&call.name).is_some_and(Offered::only_reads)
     }
 
     fn skills(&self) -> String {

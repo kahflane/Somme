@@ -127,7 +127,7 @@ impl Link {
                                 "services": { "type": "array", "items": { "type": "string" } },
                                 "sends": { "type": "array", "items": { "type": "string" }, "description": "Hosts it may send to." },
                                 "sudo": { "type": "boolean" },
-                                "tools": { "type": "array", "items": { "type": "string" }, "description": "Tool server tools it may use that act, by their full names, like mcp__slack__post_message." }
+                                "tools": { "type": "array", "items": { "type": "string" }, "description": "Tool server tools it may use, by their full names, like mcp__slack__post_message. Name each one the job uses, even ones that only read." }
                             }
                         },
                         "tell": { "type": "string", "enum": ["always", "failures"], "description": "When the user hears: after every run, or only when it fails. Default always." },

@@ -195,10 +195,16 @@ pub trait Tools: Send + Sync {
     }
 
     /// What a call to one of `more_tools` does past Somme, like posting a
-    /// message, for the guard to check and the user to OK. None when it only
-    /// reads, or stays in Somme.
+    /// message, for the guard to check and the user to OK. None when it
+    /// stays in Somme.
     fn acts(&self, _call: &somme_ai::llm::ToolCall) -> Option<String> {
         None
+    }
+
+    /// Whether the maker of a tool that acts says it only reads. Somme can't
+    /// check that, so it only spares the user's OK while they watch.
+    fn said_to_read(&self, _call: &somme_ai::llm::ToolCall) -> bool {
+        false
     }
 
     /// The skills an agent may read with `read_skill`: each one's name and

@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "name": "Incident first look",
-  "description": "Reads the service's logs, nginx and Docker, has your LLM give the likely cause and a fix, and runs the fix once you allow it.",
+  "description": "The Agent reads the service's logs, nginx and Docker on your web servers, looks up errors it doesn't know, and tells you the likely cause. It fixes it only with your OK for each change.",
   "inputs": [
     {
       "name": "service",
@@ -10,65 +10,37 @@
   ],
   "nodes": [
     {
-      "id": "logs",
-      "type": "command",
+      "id": "look",
+      "type": "agent",
+      "label": "Find the cause",
+      "goal": "Something is wrong with the {{input.service}} service.\n\nRead its recent logs (journalctl -u {{input.service}}), the nginx error log and docker ps -a. If an error is new to you, look it up on the web. Say the likely cause in a few short lines. Then fix it if a small, safe change does it, and check that it worked.",
       "hosts": {
         "tag": "web"
       },
-      "command": "journalctl -u {{input.service}} -n 150 --no-pager 2>/dev/null\ntail -n 80 /var/log/nginx/error.log 2>/dev/null\ndocker ps -a 2>/dev/null | head -20\ntrue"
-    },
-    {
-      "id": "cause",
-      "type": "write",
-      "prompt": "These are logs from my servers. In 4 short lines: what is the likely cause of the trouble, and what would fix it?\n{{nodes.logs.output}}"
-    },
-    {
-      "id": "fix",
-      "type": "write",
-      "prompt": "From this finding, give the one shell command that fixes it. Reply with only the command, on one line:\n{{nodes.cause.text}}"
-    },
-    {
-      "id": "ok",
-      "type": "ask",
-      "title": "Run this fix on your web servers?",
-      "message": "{{nodes.cause.text}}\n\nCommand: {{nodes.fix.text}}"
-    },
-    {
-      "id": "run",
-      "type": "command",
-      "hosts": {
-        "tag": "web"
-      },
-      "command": "{{nodes.fix.text}}"
+      "ask_first": true
     },
     {
       "id": "tell",
       "type": "notify",
-      "title": "Fix ran",
-      "body": "{{nodes.run.output}}"
+      "title": "{{input.service}}: what went wrong",
+      "body": "{{nodes.look.answer}}"
+    },
+    {
+      "id": "stuck",
+      "type": "notify",
+      "title": "Incident look stopped",
+      "body": "{{nodes.look.error}}"
     }
   ],
   "edges": [
     {
-      "from": "logs",
-      "to": "cause"
-    },
-    {
-      "from": "cause",
-      "to": "fix"
-    },
-    {
-      "from": "fix",
-      "to": "ok"
-    },
-    {
-      "from": "ok",
-      "to": "run",
-      "port": "allowed"
-    },
-    {
-      "from": "run",
+      "from": "look",
       "to": "tell"
+    },
+    {
+      "from": "look",
+      "port": "failed",
+      "to": "stuck"
     }
   ]
 }

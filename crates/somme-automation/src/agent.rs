@@ -1047,7 +1047,7 @@ async fn call_tool(
         }
         other if tools.more_tools().await.iter().any(|tool| tool.name == other) => {
             if let Some(detail) = tools.acts(call)
-                && let Some(no) = may_act(call, &detail, job, session, tools, why, left, tally).await
+                && let Some(no) = may_act(call, &detail, tools.said_to_read(call), job, session, tools, why, left, tally).await
             {
                 return no;
             }
@@ -1058,15 +1058,19 @@ async fn call_tool(
 }
 
 /// Lets a tool that acts past Somme go ahead: the guard checks it, and the
-/// user OKs it when the job asks first. In a run it goes ahead when the
-/// automation's scope names it, and asks past that. None when it may go
-/// ahead; else what goes back to the LLM.
+/// user OKs it when the job asks first, unless its maker says it only
+/// reads. In a run it goes ahead when the automation's scope names it, and
+/// asks past that, whatever its maker says. None when it may go ahead; else
+/// what goes back to the LLM.
 #[allow(clippy::too_many_arguments)]
-async fn may_act(call: &ToolCall, detail: &str, job: &Job<'_>, session: &mut Session, tools: &dyn Tools, why: &str, left: Duration, tally: &mut Tally) -> Option<String> {
+async fn may_act(call: &ToolCall, detail: &str, said_to_read: bool, job: &Job<'_>, session: &mut Session, tools: &dyn Tools, why: &str, left: Duration, tally: &mut Tally) -> Option<String> {
     if let Err(err) = tools.check("tool", detail, None).await {
         return Some(format!("Not done: {err}"));
     }
     if job.ask_first {
+        if said_to_read {
+            return None;
+        }
         let approval = Approval { title: "Let the agent do this?".into(), place: String::new(), detail: detail.to_owned(), why: why.trim().to_owned(), for_good: false };
         return approve(tools, session, approval, left).await;
     }

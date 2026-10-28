@@ -41,4 +41,15 @@ mod tests {
             assert!(!automation.description.is_empty(), "{}", automation.name);
         }
     }
+
+    /// Jobs that need judgment go to an Agent, which asks before it acts; no
+    /// template runs a command an LLM wrote.
+    #[test]
+    fn no_template_runs_what_an_ai_wrote() {
+        for automation in all() {
+            for node in &automation.nodes {
+                assert!(!crate::schema::runs_ai_text(&automation, node), "{}: {}", automation.name, node.id);
+            }
+        }
+    }
 }
