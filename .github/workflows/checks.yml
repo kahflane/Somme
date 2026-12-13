@@ -79,4 +79,10 @@ jobs:
 
       - name: Test the app
         working-directory: app
-        run: flutter test integration_test/app_test.dart -d macos
+        # The runner's own shell is bash. Somme marks commands in zsh, the
+        # Mac's shell for users, so the test's terminals use that.
+        env:
+          SHELL: /bin/zsh
+        run: |
+          echo "SHELL=$SHELL"
+          flutter test integration_test/app_test.dart -d macos

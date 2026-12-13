@@ -161,6 +161,9 @@ jobs:
             echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate."
             exit 1
           fi
+          # The installer is signed with it too, in a later step.
+          echo "MAC_KEYCHAIN=$keychain" >> "$GITHUB_ENV"
+          echo "MAC_IDENTITY=$identity" >> "$GITHUB_ENV"
           # Each library inside is signed before the app that holds it.
           find "$app/Contents/Frameworks" "$app/Contents/MacOS" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 |
             while IFS= read -r -d '' inside; do
@@ -217,6 +220,52 @@ jobs:
           mkdir -p dist
           # The updater unpacks this with `ditto -x -k` and wants Somme.app at the top.
           ditto -c -k --keepParent "$app" "dist/Somme-$VERSION-macos-universal.zip"
+
+      # The installer people download: open it, drag Somme to Applications.
+      # The updater keeps using the zip.
+      - name: Make the Mac installer
+        if: runner.os == 'macOS'
+        env:
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
+        run: |
+          app=app/build/macos/Build/Products/Release/Somme.app
+          dmg="dist/Somme-$VERSION-macos-universal.dmg"
+          scripts/make-dmg.sh "$app" "$dmg"
+          if [ -z "${MAC_IDENTITY:-}" ] || [ -z "$NOTARY_KEY" ]; then
+            echo "::warning::The installer isn't signed: the Mac app wasn't signed with a Developer ID."
+            exit 0
+          fi
+          codesign --force --timestamp --keychain "$MAC_KEYCHAIN" --sign "$MAC_IDENTITY" "$dmg"
+          codesign --verify --verbose=2 "$dmg"
+          # Apple checks the image as well, so macOS opens it with no warning.
+          NOTARY_KEY_ID=$(printf '%s' "$NOTARY_KEY_ID" | tr -d '[:space:]')
+          NOTARY_ISSUER=$(printf '%s' "$NOTARY_ISSUER" | tr -d '[:space:]')
+          key="$RUNNER_TEMP/notary.p8"
+          printf '%s\n' "$NOTARY_KEY" > "$key"
+          result=$(xcrun notarytool submit "$dmg" \
+            --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --output-format json)
+          echo "$result"
+          if [ "$(echo "$result" | jq -r .status)" != "Accepted" ]; then
+            xcrun notarytool log "$(echo "$result" | jq -r .id)" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" || true
+            rm -f "$key"
+            echo "::error::Apple didn't accept the installer."
+            exit 1
+          fi
+          rm -f "$key"
+          # The app inside already has its ticket, so an image without one
+          # still opens with no warning when online. Not worth a lost release.
+          for try in 1 2 3 4 5; do
+            if xcrun stapler staple "$dmg"; then
+              break
+            fi
+            if [ "$try" = 5 ]; then
+              echo "::warning::The notarization ticket could not be stapled to the installer."
+            fi
+            sleep $((try * 20))
+          done
+          spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
 
       - name: Pack for Linux
         if: runner.os == 'Linux'

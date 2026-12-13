@@ -129,7 +129,7 @@ Download the latest build from [**Releases**](https://github.com/kahflane/Somme/
 
 | System | File | How |
 |---|---|---|
-| macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.zip` | Unzip, then drag `Somme.app` to Applications. |
+| macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.dmg` | Open it, then drag Somme to Applications. |
 
 Windows and Linux builds of the new app are not out yet. Until they are, the last ones are in [0.2.3](https://github.com/kahflane/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
 
