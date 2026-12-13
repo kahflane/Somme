@@ -23,7 +23,7 @@ tower-http.workspace = true
 tower_governor.workspace = true
 tracing.workspace = true
 tracing-subscriber.workspace = true
-turso = { version = "0.8" }
+turso = { workspace = true }
 uuid.workspace = true
 
 [dev-dependencies]

@@ -59,7 +59,9 @@ tokio = { version = "1", features = ["full"] }
 tokio-util = "0.7"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
-turso = { version = "0.8", features = ["sync"] }
+# Without "fts" (full-text search), which Somme does not use and which does
+# not build on Rust 1.100.
+turso = { version = "0.8", default-features = false, features = ["mimalloc", "sync"] }
 uuid = { version = "1", features = ["v4", "v7", "serde"] }
 zeroize = { version = "1", features = ["derive"] }
 
