@@ -412,23 +412,48 @@ fn now() -> i64 {
 }
 
 /// This computer's own key, made the first time and kept in the data folder,
-/// readable by this user only.
+/// readable by this user only. Whoever reads it can be this computer.
 fn load_or_make_key(dir: &Path) -> Result<SecretKey> {
     let path = dir.join("device.key");
-    if let Ok(bytes) = std::fs::read(&path)
-        && let Ok(bytes) = <[u8; 32]>::try_from(bytes.as_slice())
-    {
-        return Ok(SecretKey::from_bytes(&bytes));
+    if let Ok(bytes) = std::fs::read(&path) {
+        if let Ok(bytes) = <[u8; 32]>::try_from(bytes.as_slice()) {
+            owner_only(&path)?;
+            return Ok(SecretKey::from_bytes(&bytes));
+        }
+        // Not a key: a new one takes its place.
+        std::fs::remove_file(&path).with_context(|| format!("could not replace {}", path.display()))?;
     }
     let key = SecretKey::generate();
     std::fs::create_dir_all(dir)?;
-    std::fs::write(&path, key.to_bytes()).with_context(|| format!("could not save {}", path.display()))?;
+    let mut options = std::fs::OpenOptions::new();
+    // Made readable by this user only from the start, and never over a file
+    // that is already there.
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let mut file = options.open(&path).with_context(|| format!("could not save {}", path.display()))?;
+    std::io::Write::write_all(&mut file, &key.to_bytes())?;
+    file.sync_all()?;
+    Ok(key)
+}
+
+/// Makes a file readable by this user only, if it was made looser since.
+/// On Windows the user's own app data folder already is.
+fn owner_only(path: &Path) -> Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
+        let mode = std::fs::metadata(path)?.permissions().mode();
+        if mode & 0o077 != 0 {
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        }
     }
-    Ok(key)
+    #[cfg(not(unix))]
+    let _ = path;
+    Ok(())
 }
 
 /// The computer's name, as people know it.

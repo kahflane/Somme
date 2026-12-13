@@ -230,3 +230,21 @@ async fn a_seal_holds_for_its_own_computer_only() {
     assert!(!here.opens("someone-else", &entry));
     assert!(!here.opens(&me, &Entry { name: "Renamed".into(), ..entry.clone() }));
 }
+
+#[cfg(unix)]
+#[test]
+fn the_key_is_this_users_only() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let key = load_or_make_key(dir.path()).unwrap();
+    let path = dir.path().join("device.key");
+    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    // Loosened since: tightened again, and the same key.
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+    assert_eq!(load_or_make_key(dir.path()).unwrap().public(), key.public());
+    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+    // Not a key: replaced by a new one.
+    std::fs::write(&path, b"short").unwrap();
+    assert_ne!(load_or_make_key(dir.path()).unwrap().public(), key.public());
+    assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
+}
