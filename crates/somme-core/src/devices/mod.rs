@@ -456,8 +456,12 @@ fn owner_only(path: &Path) -> Result<()> {
     Ok(())
 }
 
-/// The computer's name, as people know it.
+/// The computer's name, as people know it. `SOMME_DEVICE_NAME` names it
+/// otherwise, for a second copy run on the same computer to try things.
 fn computer_name() -> String {
+    if let Some(name) = std::env::var("SOMME_DEVICE_NAME").ok().map(|name| name.trim().to_owned()).filter(|name| !name.is_empty()) {
+        return name.chars().take(64).collect();
+    }
     let name = gethostname::gethostname().to_string_lossy().into_owned();
     let name = name.strip_suffix(".local").unwrap_or(&name).trim();
     if name.is_empty() { "Computer".to_owned() } else { name.chars().take(64).collect() }
