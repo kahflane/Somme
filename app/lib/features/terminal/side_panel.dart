@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/core.dart';
-import '../../platform/platform_info.dart' as os;
 import '../../shell/app_shell.dart' show confirm;
 import '../../src/rust/api/data.dart' as data;
 import '../../src/rust/api/terminal.dart' as rs;
@@ -136,14 +135,6 @@ class _SidePanelState extends State<SidePanel> {
                   tab(LucideIcons.clock, 'Logs', SidePart.logs),
                   const SizedBox(width: 2),
                   tab(LucideIcons.palette, 'Appearance', SidePart.look),
-                  const Spacer(),
-                  WIconButton(
-                    icon: LucideIcons.panelRightClose,
-                    label: 'Hide panel (${os.appShortcutLabel('S', shift: true)})',
-                    size: 28,
-                    iconSize: 14,
-                    onTap: () => core.settings.set({'sidePanel': false}),
-                  ),
                 ],
               ),
             ),

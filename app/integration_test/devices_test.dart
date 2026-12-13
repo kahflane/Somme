@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:somme/core/core.dart';
@@ -84,8 +83,7 @@ void main() {
     core.devices.value = known(
       visits: [dv.VisitDto(id: 1, device: 'Office Mac', since: now)],
     );
-    await waitFor(tester, find.text('In a terminal'));
-    expect(find.widgetWithText(GestureDetector, 'End').evaluate().isNotEmpty || find.text('End').evaluate().isNotEmpty, isTrue);
+    await waitFor(tester, rail('Office Mac is in a terminal here'));
     await settle(tester, 600);
     await shot(tester, 'd4-visit');
 

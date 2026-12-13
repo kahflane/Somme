@@ -76,6 +76,7 @@ class _SommeAppState extends State<SommeApp> with WidgetsBindingObserver {
       _syncLook();
       if (mounted) setState(() => _ready = true);
       // The terminal colours are set by now, so the first tabs can open.
+      watchFullScreen();
       unawaited(core.begin());
     } on Object catch (e) {
       if (mounted) setState(() => _error = sayError(e));

@@ -39,6 +39,9 @@ import '../widgets/menu.dart';
 import '../widgets/motion.dart';
 import '../widgets/pressable.dart';
 import '../widgets/surfaces.dart';
+import 'rail_item.dart';
+
+export 'rail_item.dart' show SidebarRow;
 
 extension SectionLook on Section {
   String get label => switch (this) {
@@ -235,120 +238,109 @@ class _Sidebar extends StatelessWidget {
 
   static const _pages = [Section.hosts, Section.files, Section.keychain, Section.forwards, Section.snippets, Section.knownHosts, Section.automations];
 
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tk;
-    return Padding(
-      padding: const EdgeInsets.all(8),
-      child: SizedBox(
-        width: 208,
-        child: GlassPanel(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: ListenableBuilder(
-            listenable: Listenable.merge([core.work, core.library, core.vault]),
-            builder: (context, _) {
-              final work = core.work;
-              final lib = core.library;
-              String? count(Section s) {
-                final n = switch (s) {
-                  Section.hosts => lib.hosts.length,
-                  Section.files => 0,
-                  Section.keychain => lib.keys.length + lib.identities.length,
-                  Section.forwards => lib.forwards.where((f) => f.active).length,
-                  Section.snippets => lib.snippets.length,
-                  Section.knownHosts => lib.knownHosts.length,
-                  Section.automations => 0,
-                  Section.settings => 0,
-                };
-                return n == 0 ? null : '$n';
-              }
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // Room for the window buttons. Dragging here moves the window.
-                  DragToMoveArea(child: SizedBox(height: os.isMac ? 40 : 10)),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
-                    child: Text('Somme', style: t.captionStrong),
-                  ),
-                  SidebarRow(
-                    icon: LucideIcons.search,
-                    label: 'Search',
-                    quiet: true,
-                    onTap: () => core.palette.value = true,
-                    trailing: Text(os.appShortcutLabel('P'), style: t.caption.copyWith(color: t.t3)),
-                  ),
-                  const SizedBox(height: 6),
-                  for (final s in _pages)
-                    SidebarRow(
-                      icon: s.icon,
-                      label: s.label,
-                      selected: work.active == null && work.section == s,
-                      onTap: () => work.go(s),
-                      trailing: count(s) == null ? null : Text(count(s)!, style: t.caption.copyWith(color: t.t3)),
-                    ),
-                  const Spacer(),
-                  const _VisitRows(),
-                  const UpdateRow(),
-                  const _SyncRow(),
-                  const _AccountRow(),
-                  SidebarRow(
-                    icon: Section.settings.icon,
-                    label: 'Settings',
-                    quiet: true,
-                    selected: work.active == null && work.section == Section.settings,
-                    onTap: () => work.go(Section.settings),
-                  ),
-                  // There is nothing to lock while the vault is shut.
-                  if (core.vault.unlocked)
-                    SidebarRow(
-                      icon: LucideIcons.lock,
-                      label: 'Lock',
-                      quiet: true,
-                      onTap: lockVault,
-                      trailing: Text(os.appShortcutLabel('L', shift: true), style: t.caption.copyWith(color: t.t3)),
-                    ),
-                ],
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class SidebarRow extends StatelessWidget {
-  const SidebarRow({super.key, required this.icon, required this.label, this.selected = false, this.quiet = false, this.onTap, this.trailing});
-
-  final IconData icon;
-  final String label;
-  final bool selected, quiet;
-  final VoidCallback? onTap;
-  final Widget? trailing;
+  /// What each page is for, on the card beside its icon.
+  static String _hint(Section s) => switch (s) {
+    Section.hosts => 'Servers you saved. Click one to connect.',
+    Section.files => 'Files on this computer and on your servers, side by side.',
+    Section.keychain => 'SSH keys and saved logins.',
+    Section.forwards => 'Reach ports on a server through SSH.',
+    Section.snippets => 'Commands you saved, to run again.',
+    Section.knownHosts => 'Server keys Somme has seen and trusts.',
+    Section.automations => 'Steps Somme runs for you, by hand or on a schedule.',
+    Section.settings => 'Look, terminals, AI, agents and your account.',
+  };
 
   @override
   Widget build(BuildContext context) {
     final t = context.tk;
-    return Pressable(
-      onTap: onTap,
-      radius: 8,
-      selected: selected,
-      builder: (context, s) => AnimatedContainer(
-        duration: Motion.fast,
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
-        decoration: BoxDecoration(color: selected ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
-        child: Row(
+    return ValueListenableBuilder(
+      valueListenable: fullScreen,
+      builder: (context, full, _) => SizedBox(
+        width: 68,
+        child: Column(
           children: [
-            Icon(icon, size: 16, color: quiet ? t.t2 : t.accentText),
-            const SizedBox(width: 9),
-            Expanded(
-              // Same weight when selected: only the row fill changes.
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
+            // On the Mac the window buttons sit here, above the rail, at the
+            // left of the row of tabs. Dragging here moves the window.
+            DragToMoveArea(
+              child: SizedBox(height: os.isMac && !full ? 46 : 8, width: double.infinity),
             ),
-            ?trailing,
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: GlassPanel(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: ListenableBuilder(
+                    listenable: Listenable.merge([core.work, core.library, core.vault]),
+                    builder: (context, _) {
+                      final work = core.work;
+                      final lib = core.library;
+                      String label(Section s) {
+                        final n = switch (s) {
+                          Section.hosts => lib.hosts.length,
+                          Section.keychain => lib.keys.length + lib.identities.length,
+                          Section.forwards => lib.forwards.where((f) => f.active).length,
+                          Section.snippets => lib.snippets.length,
+                          Section.knownHosts => lib.knownHosts.length,
+                          _ => 0,
+                        };
+                        return n == 0 ? s.label : '${s.label} · $n';
+                      }
+
+                      return Column(
+                        children: [
+                          SidebarRow(
+                            icon: LucideIcons.search,
+                            label: 'Search',
+                            hint: 'Hosts, files, commands, snippets and settings.',
+                            shortcut: os.appShortcutLabel('P'),
+                            quiet: true,
+                            onTap: () => core.palette.value = true,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Container(width: 20, height: 1, color: t.line),
+                          ),
+                          for (final s in _pages)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: SidebarRow(
+                                icon: s.icon,
+                                label: label(s),
+                                hint: _hint(s),
+                                selected: work.active == null && work.section == s,
+                                onTap: () => work.go(s),
+                              ),
+                            ),
+                          const Spacer(),
+                          const _VisitRows(),
+                          const UpdateRow(),
+                          const _SyncRow(),
+                          const _AccountRow(),
+                          SidebarRow(
+                            icon: Section.settings.icon,
+                            label: 'Settings',
+                            hint: _hint(Section.settings),
+                            quiet: true,
+                            selected: work.active == null && work.section == Section.settings,
+                            onTap: () => work.go(Section.settings),
+                          ),
+                          // There is nothing to lock while the vault is shut.
+                          if (core.vault.unlocked)
+                            SidebarRow(
+                              icon: LucideIcons.lock,
+                              label: 'Lock',
+                              hint: 'Closes the vault. Terminals keep running.',
+                              shortcut: os.appShortcutLabel('L', shift: true),
+                              quiet: true,
+                              onTap: lockVault,
+                            ),
+                        ],
+                      );
+                    },
+                  ),
+                ),
+              ),
+            ),
           ],
         ),
       ),
@@ -356,8 +348,30 @@ class SidebarRow extends StatelessWidget {
   }
 }
 
-/// Terminals the user's other computers have open on this one, each with
-/// a way to end it. They show for as long as they are open.
+/// Whether the window fills the screen. macOS then shows the window buttons
+/// only when the pointer is at the top, so no room is kept for them.
+final fullScreen = ValueNotifier<bool>(false);
+
+class _FullScreenWatch with WindowListener {
+  @override
+  void onWindowEnterFullScreen() => fullScreen.value = true;
+
+  @override
+  void onWindowLeaveFullScreen() => fullScreen.value = false;
+}
+
+bool _watching = false;
+
+/// Starts following whether the window fills the screen. Once.
+void watchFullScreen() {
+  if (_watching) return;
+  _watching = true;
+  windowManager.addListener(_FullScreenWatch());
+  unawaited(windowManager.isFullScreen().then((full) => fullScreen.value = full, onError: (_) {}));
+}
+
+/// Terminals the user's other computers have open on this one: an icon
+/// for each on the rail, for as long as it is open. Clicking one ends it.
 class _VisitRows extends StatelessWidget {
   const _VisitRows();
 
@@ -374,33 +388,20 @@ class _VisitRows extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             for (final visit in core.devices.visits)
-              Tooltip(
-                message: 'A terminal on this computer, opened from ${visit.device}. It can run any command here.',
-                waitDuration: const Duration(milliseconds: 500),
-                child: SizedBox(
-                  height: 40,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.monitorSmartphone, size: 16, color: t.accentText),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(visit.device, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
-                              Text('In a terminal', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
-                            ],
-                          ),
-                        ),
-                        WButton(label: 'End', height: 22, onTap: () => core.devices.endVisit(visit.id)),
-                      ],
-                    ),
+              Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: SidebarRow(
+                  icon: LucideIcons.monitorSmartphone,
+                  label: '${visit.device} is in a terminal here',
+                  hint: 'It can run any command on this computer, as you. Click to end it.',
+                  onTap: () => core.devices.endVisit(visit.id),
+                  badge: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
                   ),
-                ),
-              ).rise(),
+                ).rise(),
+              ),
           ],
         ),
       ),
@@ -415,39 +416,26 @@ class _AccountRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tk;
     return ListenableBuilder(
       listenable: Listenable.merge([core.account, github]),
       builder: (context, _) {
         final account = core.account.value;
         final signedIn = account != null && account.signedIn;
         final login = (signedIn ? account.login : null) ?? (github.fake ? GitHubHub.fakeLogin : null);
-        return Pressable(
+        return SidebarRow(
+          icon: LucideIcons.circleUser,
+          label: login == null ? 'Sign in' : '@$login',
+          hint: login == null ? 'Sign in with GitHub to keep hosts, keys and themes the same on your computers.' : 'Your GitHub profile.',
+          quiet: true,
+          leading: login == null ? null : GhAvatar(signedIn ? account.avatarUrl : null, size: 20),
           onTap: () => login == null ? core.openSettings('Account') : showProfile(context, login),
-          radius: 8,
-          label: login == null ? 'Sign in with GitHub' : 'Your GitHub profile',
-          builder: (context, s) => AnimatedContainer(
-            duration: Motion.fast,
-            height: 30,
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(8)),
-            child: Row(
-              children: [
-                if (login == null) Icon(LucideIcons.circleUser, size: 16, color: t.t2) else GhAvatar(signedIn ? account.avatarUrl : null, size: 16),
-                const SizedBox(width: 9),
-                Expanded(
-                  child: Text(login == null ? 'Sign in' : '@$login', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
-                ),
-              ],
-            ),
-          ),
         );
       },
     );
   }
 }
 
-/// Says how sync is going, when an account is signed in.
+/// How sync is going, when the user is signed in.
 class _SyncRow extends StatelessWidget {
   const _SyncRow();
 
@@ -461,17 +449,14 @@ class _SyncRow extends StatelessWidget {
         final account = core.account.value;
         if (account == null || !account.signedIn || sync == null || !sync.enabled) return const SizedBox.shrink();
         final bad = sync.lastError != null;
-        return Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-          child: Row(
-            children: [
-              if (sync.syncing) const PulseDot(size: 6) else Icon(bad ? LucideIcons.cloudOff : LucideIcons.cloud, size: 12, color: bad ? t.warn : t.t2),
-              const SizedBox(width: 7),
-              Flexible(
-                child: Text(sync.syncing ? 'Syncing' : (bad ? 'Sync has a problem' : 'Synced'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
-              ),
-            ],
-          ),
+        return SidebarRow(
+          icon: bad ? LucideIcons.cloudOff : LucideIcons.cloud,
+          label: sync.syncing ? 'Syncing' : (bad ? 'Sync has a problem' : 'Synced'),
+          hint: bad ? sync.lastError : 'Hosts, keys, snippets and themes are the same on your computers.',
+          quiet: true,
+          color: bad ? t.warn : null,
+          leading: sync.syncing ? const PulseDot(size: 7) : null,
+          onTap: () => core.openSettings('Account'),
         );
       },
     );
@@ -547,72 +532,80 @@ class _TabStripState extends State<_TabStrip> {
         fit: StackFit.expand,
         children: [
           const DragToMoveArea(child: SizedBox.expand()),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(0, 8, 8, 6),
-            child: ListenableBuilder(
-              listenable: core.work,
-              builder: (context, _) {
-                final work = core.work;
-                return LayoutBuilder(
-                  builder: (context, box) {
-                    // Room is kept for the buttons after the tabs.
-                    final room = box.maxWidth - 110;
-                    final n = work.tabs.length;
-                    final width = n == 0 ? 0.0 : (room / n).clamp(72.0, 190.0);
-                    _width = width;
-                    return Row(
-                      children: [
-                        // The tabs take the room they need. What is left stays
-                        // empty, so the last button sits at the window's edge.
-                        Expanded(
-                          child: Row(
-                            children: [
-                              Flexible(
-                                child: SingleChildScrollView(
-                                  controller: _scroll,
-                                  scrollDirection: Axis.horizontal,
-                                  child: Row(
-                                    key: _row,
-                                    children: [
-                                      for (final tab in work.tabs)
-                                        _Grow(
-                                          key: ValueKey(tab.id),
-                                          child: AnimatedContainer(
-                                            duration: Motion.medium,
-                                            curve: Motion.easeOut,
-                                            width: width,
-                                            padding: const EdgeInsets.only(right: 3),
-                                            child: _TabChip(tab: tab, active: tab == work.active, onDrag: (at) => _drag(tab, at)),
+          ValueListenableBuilder(
+            valueListenable: fullScreen,
+            builder: (context, full, child) => AnimatedPadding(
+              duration: Motion.medium,
+              curve: Motion.easeOut,
+              padding: EdgeInsets.only(left: os.isMac && !full ? 14 : 0),
+              child: child,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(0, 8, 8, 6),
+              child: ListenableBuilder(
+                listenable: core.work,
+                builder: (context, _) {
+                  final work = core.work;
+                  return LayoutBuilder(
+                    builder: (context, box) {
+                      // Room is kept for the buttons after the tabs.
+                      final room = box.maxWidth - 110;
+                      final n = work.tabs.length;
+                      final width = n == 0 ? 0.0 : (room / n).clamp(72.0, 190.0);
+                      _width = width;
+                      return Row(
+                        children: [
+                          // The tabs take the room they need. What is left stays
+                          // empty, so the last button sits at the window's edge.
+                          Expanded(
+                            child: Row(
+                              children: [
+                                Flexible(
+                                  child: SingleChildScrollView(
+                                    controller: _scroll,
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      key: _row,
+                                      children: [
+                                        for (final tab in work.tabs)
+                                          _Grow(
+                                            key: ValueKey(tab.id),
+                                            child: AnimatedContainer(
+                                              duration: Motion.medium,
+                                              curve: Motion.easeOut,
+                                              width: width,
+                                              padding: const EdgeInsets.only(right: 3),
+                                              child: _TabChip(tab: tab, active: tab == work.active, onDrag: (at) => _drag(tab, at)),
+                                            ),
                                           ),
-                                        ),
-                                    ],
+                                      ],
+                                    ),
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 2),
-                              const _NewTabButton(),
-                              if (work.termTab != null) const _PanesButton(),
-                            ],
-                          ),
-                        ),
-                        if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms)],
-                        if (work.pane != null && !work.pane!.replay)
-                          ListenableBuilder(
-                            listenable: core.settings,
-                            builder: (context, _) => WIconButton(
-                              icon: LucideIcons.panelRight,
-                              label: 'Side panel (${os.appShortcutLabel('S', shift: true)})',
-                              size: 30,
-                              iconSize: 14,
-                              active: core.settings.flag('sidePanel'),
-                              onTap: toggleSidePanel,
+                                const SizedBox(width: 2),
+                                const _NewTabButton(),
+                              ],
                             ),
                           ),
-                      ],
-                    );
-                  },
-                );
-              },
+                          if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms), const _PanesButton()],
+                          if (work.pane != null && !work.pane!.replay)
+                            ListenableBuilder(
+                              listenable: core.settings,
+                              builder: (context, _) => WIconButton(
+                                icon: LucideIcons.panelRight,
+                                label: 'Side panel (${os.appShortcutLabel('S', shift: true)})',
+                                size: 30,
+                                iconSize: 14,
+                                active: core.settings.flag('sidePanel'),
+                                onTap: toggleSidePanel,
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  );
+                },
+              ),
             ),
           ),
         ],
@@ -1168,9 +1161,21 @@ class _TabChipState extends State<_TabChip> {
             duration: Motion.fast,
             height: 30,
             padding: EdgeInsets.only(left: 9, right: tab.pinned ? 8 : 4),
+            // Every tab has a shape of its own, so the row reads as tabs; the
+            // one in front is lifted off the window.
             decoration: BoxDecoration(
-              color: active || _dragging ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)),
+              color: active || _dragging ? t.card : (s.hovered ? t.f2 : t.f1),
               borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: active || _dragging ? t.cardRim : t.line),
+              boxShadow: active || _dragging
+                  ? [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: t.dark ? .32 : .08),
+                        blurRadius: 6,
+                        offset: const Offset(0, 1.5),
+                      ),
+                    ]
+                  : const [],
             ),
             child: ListenableBuilder(
               listenable: tab,

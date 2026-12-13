@@ -153,7 +153,7 @@ void main() {
     await shot(tester, '05-hosts');
 
     step('keychain');
-    await tester.tap(find.text('Keychain'));
+    await tester.tap(rail('Keychain'));
     await waitFor(tester, find.text('No keys yet'));
     await shot(tester, '06-keychain-empty');
     await tester.tap(find.text('New key').first);
@@ -176,7 +176,7 @@ void main() {
     step('snippets and forwards');
     await data.snippetSave(label: 'Disk space', script: 'df -h');
     await data.snippetSave(label: 'Restart nginx', script: 'sudo systemctl restart nginx\nsudo systemctl status nginx');
-    await tester.tap(find.text('Snippets'));
+    await tester.tap(rail('Snippets'));
     await waitFor(tester, find.text('Restart nginx'));
     await shot(tester, '09-snippets');
 
@@ -192,7 +192,7 @@ void main() {
         targetPort: 5432,
       ),
     );
-    await tester.tap(find.text('Port Forwarding'));
+    await tester.tap(rail('Port Forwarding'));
     await waitFor(tester, find.textContaining('Postgres'));
     await shot(tester, '10-forwards');
     await tester.tap(find.text('New forward'));
@@ -201,12 +201,12 @@ void main() {
     await tester.tap(find.text('Cancel'));
     await settle(tester);
 
-    await tester.tap(find.text('Known Hosts'));
+    await tester.tap(rail('Known Hosts'));
     await waitFor(tester, find.text('No known hosts yet'));
     await shot(tester, '12-known-hosts');
 
     step('settings');
-    await tester.tap(find.text('Settings'));
+    await tester.tap(rail('Settings'));
     await waitFor(tester, find.text('Appearance'));
     await shot(tester, '13-settings');
     await tester.tap(find.text('Light'));
@@ -247,7 +247,7 @@ void main() {
     expect(find.text('0 of $libraries libraries'), findsOneWidget);
     await tester.tap(find.text('General'));
     await waitFor(tester, find.text('Appearance'));
-    await tester.tap(find.text('Hosts'));
+    await tester.tap(rail('Hosts'));
     // Hosts in a group show inside its folder card; this one has none.
     await waitFor(tester, find.text('raspberry'));
     await shot(tester, '15-hosts-light');
@@ -265,14 +265,14 @@ void main() {
       request.response.write(jsonEncode({'tag_name': 'v99.1.0', 'body': "## What's new\n- Faster starts\n- A **new** look", 'assets': <Object>[]}));
       await request.response.close();
     });
-    expect(find.textContaining('Update to'), findsNothing);
+    expect(find.byWidgetPredicate((w) => w is SidebarRow && w.label.startsWith('Update to')), findsNothing);
     up.updateUseFake(base: 'http://127.0.0.1:${releases.port}');
     expect(await up.updateCheck(), isTrue);
-    await waitFor(tester, find.text('Update to 99.1.0'));
+    await waitFor(tester, rail('Update to 99.1.0'));
     expect(releaseAsks, ['/repos/kahflane/Somme/releases/latest']);
     await settle(tester, 400);
     await shot(tester, '14c-update-row');
-    await tester.tap(find.text('Update to 99.1.0'));
+    await tester.tap(rail('Update to 99.1.0'));
     await waitFor(tester, find.text('Somme 99.1.0 is out'));
     expect(find.text('You have ${core.info.version}.'), findsOneWidget);
     expect(find.text('• Faster starts\n• A new look'), findsOneWidget);
@@ -283,16 +283,16 @@ void main() {
     await shot(tester, '14d-update-sheet');
     // Later hides it until a newer one is out.
     await tester.tap(find.text('Later'));
-    await waitUntil(tester, () => find.text('Update to 99.1.0').evaluate().isEmpty && find.text('Later').evaluate().isEmpty, why: 'the update to be put off');
+    await waitUntil(tester, () => rail('Update to 99.1.0').evaluate().isEmpty && find.text('Later').evaluate().isEmpty, why: 'the update to be put off');
     expect(core.settings['updateLater'], '99.1.0');
     // Turning checks off hides it too.
     core.settings.set({'updateLater': null});
-    await waitFor(tester, find.text('Update to 99.1.0'));
+    await waitFor(tester, rail('Update to 99.1.0'));
     core.settings.set({'checkUpdates': false});
-    await waitUntil(tester, () => find.text('Update to 99.1.0').evaluate().isEmpty, why: 'the update to hide with checks off');
+    await waitUntil(tester, () => rail('Update to 99.1.0').evaluate().isEmpty, why: 'the update to hide with checks off');
     core.settings.set({'checkUpdates': true, 'updateLater': '99.1.0'});
     await settle(tester, 300);
-    expect(find.text('Update to 99.1.0'), findsNothing);
+    expect(rail('Update to 99.1.0'), findsNothing);
     // A test installs nothing.
     await expectLater(up.updateInstall(), throwsA(anything));
 
@@ -324,7 +324,7 @@ void main() {
         {'at': 2, 'text': 'The staging server is db-primary.'},
       ]),
     );
-    await tester.tap(find.text('Settings'));
+    await tester.tap(rail('Settings'));
     await waitFor(tester, find.text('Appearance'));
     await tester.tap(find.text('AI'));
     await waitFor(tester, find.text('Use AI'));
@@ -2745,7 +2745,7 @@ void main() {
       );
     };
     addTearDown(() => pictureSource = null);
-    await tester.tap(find.text('@octocat'));
+    await tester.tap(rail('@octocat'));
     final inProfile = find.byType(ProfileView);
     Finder profileText(String text) => find.descendant(of: inProfile, matching: find.textContaining(text, findRichText: true));
     await waitFor(tester, profileText('The Octocat'));
@@ -2981,7 +2981,7 @@ void main() {
     await settle(tester, 400);
     // Locking closes the vault only: the terminals stay as they are.
     final tabsLocked = core.work.tabs.length;
-    await tester.tap(find.descendant(of: find.byType(SidebarRow), matching: find.text('Lock')));
+    await tester.tap(find.byWidgetPredicate((w) => w is SidebarRow && w.label == 'Lock'));
     await waitUntil(tester, () => core.vault.status?.unlocked == false, why: 'the vault to lock');
     expect(core.work.tabs.length, tabsLocked);
     expect(first.frame?.status, rs.StatusKind.connected);

@@ -238,7 +238,7 @@ void main() {
     await shot(tester, 'markdown');
 
     step('themes');
-    await tester.tap(find.text('Settings'));
+    await tester.tap(rail('Settings'));
     await waitFor(tester, find.text('Appearance'));
     await settle(tester, 600);
     await shot(tester, 'themes');

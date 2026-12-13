@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../shell/rail_item.dart';
 import '../../core/core.dart';
 import '../../shell/app_shell.dart' show confirm;
 import '../../src/rust/api/app.dart' as api;
@@ -11,7 +12,6 @@ import '../../src/rust/api/update.dart' as up;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/menu.dart';
-import '../../widgets/pressable.dart';
 import '../files/files_page.dart' show sizeText;
 import '../settings/parts.dart' show Dim;
 
@@ -92,31 +92,19 @@ class UpdateRow extends StatelessWidget {
           curve: Motion.easeOut,
           alignment: Alignment.bottomCenter,
           child: shown == null
-              ? const SizedBox(width: double.infinity)
-              : Pressable(
-                  onTap: () => showUpdate(context),
-                  radius: 8,
-                  label: 'Update to ${shown.version}',
-                  builder: (context, s) => AnimatedContainer(
-                    duration: Motion.fast,
-                    height: 30,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                    decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(8)),
-                    child: Row(
-                      children: [
-                        Icon(LucideIcons.circleArrowDown, size: 16, color: t.accentText),
-                        const SizedBox(width: 9),
-                        Expanded(
-                          child: Text('Update to ${shown.version}', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
-                        ),
-                        // A dot to catch the eye.
-                        Container(
-                          width: 7,
-                          height: 7,
-                          decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
-                        ),
-                        const SizedBox(width: 2),
-                      ],
+              ? const SizedBox(width: 36)
+              : Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: SidebarRow(
+                    icon: LucideIcons.circleArrowDown,
+                    label: 'Update to ${shown.version}',
+                    hint: 'A new version of Somme is ready. Click to see what is new.',
+                    onTap: () => showUpdate(context),
+                    // A dot to catch the eye.
+                    badge: Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(color: t.accent, shape: BoxShape.circle),
                     ),
                   ),
                 ),
