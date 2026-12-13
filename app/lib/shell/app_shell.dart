@@ -381,6 +381,8 @@ class _TabListState extends State<_TabList> {
       if (hostId != null) {
         return (key: 'host $hostId', name: core.library.host(hostId)?.label ?? pane.label, icon: LucideIcons.server);
       }
+      // A terminal on another of your computers groups under that computer.
+      if (pane.deviceId != null) return (key: 'device ${pane.deviceId}', name: pane.label, icon: LucideIcons.laptop);
       if (!pane.local) return (key: 'other ${pane.label}', name: pane.label, icon: LucideIcons.laptop);
       final frame = pane.frame;
       return (key: 'dir ${frame?.cwd}', name: _shortFolder(frame?.cwdShort ?? frame?.cwd ?? '~'), icon: LucideIcons.folder);
