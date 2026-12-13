@@ -105,14 +105,14 @@ class _SidebarRowState extends State<SidebarRow> {
                     _leave();
                     w.onTap!();
                   },
-            radius: 9,
+            radius: 8,
             selected: w.selected,
             label: w.label,
             builder: (context, s) => AnimatedContainer(
               duration: Motion.fast,
               height: 36,
               width: 36,
-              decoration: BoxDecoration(color: w.selected ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(9)),
+              decoration: BoxDecoration(color: w.selected ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
               child: Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,

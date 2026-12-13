@@ -83,6 +83,10 @@ class Tokens extends ThemeExtension<Tokens> {
   final String mono;
 
   factory Tokens.from(AppTheme theme, {double uiScale = 1, String mono = 'JetBrains Mono'}) {
+    // Somme's own two themes look as Wren does, value for value. The other
+    // themes make the same shapes from their own palettes.
+    if (theme.name == defaultDark) return Tokens._wrenDark(theme, uiScale, mono);
+    if (theme.name == defaultLight) return Tokens._wrenLight(theme, uiScale, mono);
     final dark = theme.dark;
     final bg = theme.background;
     final fg = theme.foreground;
@@ -132,6 +136,81 @@ class Tokens extends ThemeExtension<Tokens> {
       mono: mono,
     );
   }
+
+  /// Wren's blue.
+  static const wrenBlue = Color(0xFF0A6CF0);
+
+  factory Tokens._wrenDark(AppTheme theme, double uiScale, String mono) => Tokens(
+    theme: theme,
+    dark: true,
+    accent: wrenBlue,
+    onAccent: Colors.white,
+    tx: const Color(0xFFF5F5F7),
+    t2: const Color(0xFFA8A8AE),
+    t3: const Color(0xFF8E8E93),
+    accentText: Color.lerp(wrenBlue, Colors.white, .42)!,
+    ok: const Color(0xFF30D158),
+    warn: const Color(0xFFFFB340),
+    bad: const Color(0xFFFF8A82),
+    f1: const Color(0x0FFFFFFF),
+    f2: const Color(0x1AFFFFFF),
+    f3: const Color(0x26FFFFFF),
+    f4: const Color(0x33FFFFFF),
+    line: const Color(0x17FFFFFF),
+    line2: const Color(0x29FFFFFF),
+    window: const [Color(0xFF18181A), Color(0xFF212225), Color(0xFF2B2D32)],
+    windowBase: const Color(0xFF222326),
+    glass: const Color(0x0EFFFFFF),
+    glassRim: const Color(0x24FFFFFF),
+    glassShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 32, offset: Offset(0, 12))],
+    card: const Color(0x0FFFFFFF),
+    cardRim: const Color(0x1AFFFFFF),
+    bubble: const Color(0xFF3A3A3D),
+    segOn: const Color(0x33FFFFFF),
+    pop: const Color(0xF22C2C2F),
+    popRim: const Color(0x3DFFFFFF),
+    popShadow: const [BoxShadow(color: Color(0x8C000000), blurRadius: 64, offset: Offset(0, 24))],
+    scrim: const Color(0x6B000000),
+    ring: const Color(0x806FB0FF),
+    uiScale: uiScale,
+    mono: mono,
+  );
+
+  factory Tokens._wrenLight(AppTheme theme, double uiScale, String mono) => Tokens(
+    theme: theme,
+    dark: false,
+    accent: wrenBlue,
+    onAccent: Colors.white,
+    tx: const Color(0xFF1D1D1F),
+    t2: const Color(0xFF5B5B60),
+    t3: const Color(0xFF6E6E73),
+    accentText: Color.lerp(wrenBlue, Colors.black, .2)!,
+    ok: const Color(0xFF1E9E4A),
+    warn: const Color(0xFFA86200),
+    bad: const Color(0xFFB3261E),
+    f1: const Color(0x0A000000),
+    f2: const Color(0x11000000),
+    f3: const Color(0x1A000000),
+    f4: const Color(0x24000000),
+    line: const Color(0x17000000),
+    line2: const Color(0x26000000),
+    window: const [Color(0xFFF7F7F9), Color(0xFFEFEFF2), Color(0xFFE5E6EB)],
+    windowBase: const Color(0xFFF0F0F3),
+    glass: const Color(0xA8FFFFFF),
+    glassRim: const Color(0x1A000000),
+    glassShadow: const [BoxShadow(color: Color(0x14000000), blurRadius: 28, offset: Offset(0, 10))],
+    card: const Color(0xB8FFFFFF),
+    cardRim: const Color(0x17000000),
+    bubble: const Color(0xFFE6E6EA),
+    segOn: Colors.white,
+    pop: const Color(0xF5FAFAFC),
+    popRim: const Color(0x33000000),
+    popShadow: const [BoxShadow(color: Color(0x42000000), blurRadius: 64, offset: Offset(0, 24))],
+    scrim: const Color(0x33000000),
+    ring: const Color(0x660A6CF0),
+    uiScale: uiScale,
+    mono: mono,
+  );
 
   static Tokens of(BuildContext context) => Theme.of(context).extension<Tokens>()!;
 
