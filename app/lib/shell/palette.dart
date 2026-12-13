@@ -512,6 +512,14 @@ class _PaletteState extends State<_Palette> {
       _Entry(title: 'New Local Terminal', detail: os.appShortcutLabel('T'), kind: 'Command', icon: LucideIcons.squareTerminal, run: work.openLocal),
       _Entry(title: 'New Text Editor', detail: os.appShortcutLabel('N'), kind: 'Command', icon: LucideIcons.filePen, run: work.newEditor),
       _Entry(
+        title: 'New Board',
+        detail: os.appShortcutMoreLabel('N'),
+        kind: 'Command',
+        icon: LucideIcons.presentation,
+        text: 'New Board whiteboard mind map',
+        run: work.newBoard,
+      ),
+      _Entry(
         title: 'Show or Hide Sidebar',
         detail: os.isMac ? '⌃⌘S' : os.appShortcutLabel('B'),
         kind: 'Command',

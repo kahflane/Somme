@@ -35,7 +35,7 @@ pub const EXTENSIONS: &[&str] = &[
     "mjs", "cjs", "jsx", "ts", "mts", "cts", "tsx", "vue", "svelte", "py", "pyi", "rb", "php", "pl", "lua", "go",
     "rs", "c", "h", "cpp", "cc", "cxx", "hpp", "hh", "cs", "java", "kt", "kts", "swift", "scala", "dart", "zig",
     "sh", "bash", "zsh", "fish", "ps1", "bat", "cmd", "sql", "graphql", "gql", "proto", "tf", "hcl", "nix",
-    "dockerfile", "gitignore", "editorconfig", "diff", "patch", "lock",
+    "dockerfile", "gitignore", "editorconfig", "diff", "patch", "lock", "board",
 ];
 
 /// The same for Linux file managers, by MIME type. Most text types count as

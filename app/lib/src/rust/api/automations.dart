@@ -14,96 +14,163 @@ part 'automations.freezed.dart';
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `start`, `stop`
 
 /// Runs and notes from automations, as they happen.
-Stream<AutosEvent> autosEvents() => RustLib.instance.api.crateApiAutomationsAutosEvents();
+Stream<AutosEvent> autosEvents() =>
+    RustLib.instance.api.crateApiAutomationsAutosEvents();
 
 /// Takes the screen back from the agent that uses it.
-void autoScreenStop() => RustLib.instance.api.crateApiAutomationsAutoScreenStop();
+void autoScreenStop() =>
+    RustLib.instance.api.crateApiAutomationsAutoScreenStop();
 
-Future<AutosDto> autosList() => RustLib.instance.api.crateApiAutomationsAutosList();
+Future<AutosDto> autosList() =>
+    RustLib.instance.api.crateApiAutomationsAutosList();
 
 /// Saves a flow, new or changed, and gives back its id.
-Future<String> autoSave({required String document}) => RustLib.instance.api.crateApiAutomationsAutoSave(document: document);
+Future<String> autoSave({required String document}) =>
+    RustLib.instance.api.crateApiAutomationsAutoSave(document: document);
 
 /// Deletes a flow and its run history.
-Future<void> autoDelete({required String id}) => RustLib.instance.api.crateApiAutomationsAutoDelete(id: id);
+Future<void> autoDelete({required String id}) =>
+    RustLib.instance.api.crateApiAutomationsAutoDelete(id: id);
 
 /// An empty flow with this name.
-String autoNew({required String name}) => RustLib.instance.api.crateApiAutomationsAutoNew(name: name);
+String autoNew({required String name}) =>
+    RustLib.instance.api.crateApiAutomationsAutoNew(name: name);
 
 /// What stops a flow from running, most important first.
-List<String> autoProblems({required String document}) => RustLib.instance.api.crateApiAutomationsAutoProblems(document: document);
+List<String> autoProblems({required String document}) =>
+    RustLib.instance.api.crateApiAutomationsAutoProblems(document: document);
 
 /// The vault values a flow names, like `DB_PASSWORD` for `{{vault.DB_PASSWORD}}`.
-List<String> autoVaultUsed({required String document}) => RustLib.instance.api.crateApiAutomationsAutoVaultUsed(document: document);
+List<String> autoVaultUsed({required String document}) =>
+    RustLib.instance.api.crateApiAutomationsAutoVaultUsed(document: document);
 
-List<AutoKindDto> autoKinds() => RustLib.instance.api.crateApiAutomationsAutoKinds();
+List<AutoKindDto> autoKinds() =>
+    RustLib.instance.api.crateApiAutomationsAutoKinds();
 
-List<AutoTestDto> autoTests() => RustLib.instance.api.crateApiAutomationsAutoTests();
+List<AutoTestDto> autoTests() =>
+    RustLib.instance.api.crateApiAutomationsAutoTests();
 
 /// Adds a step of this kind, placed under the step `after` and joined to it.
-AutoChangedDto autoAddStep({required String document, required String kind, String? after}) =>
-    RustLib.instance.api.crateApiAutomationsAutoAddStep(document: document, kind: kind, after: after);
+AutoChangedDto autoAddStep({
+  required String document,
+  required String kind,
+  String? after,
+}) => RustLib.instance.api.crateApiAutomationsAutoAddStep(
+  document: document,
+  kind: kind,
+  after: after,
+);
 
 /// Joins the way out `port` of the step `from` to the step `to`.
-String autoConnect({required String document, required String from, required String port, required String to}) =>
-    RustLib.instance.api.crateApiAutomationsAutoConnect(document: document, from: from, port: port, to: to);
+String autoConnect({
+  required String document,
+  required String from,
+  required String port,
+  required String to,
+}) => RustLib.instance.api.crateApiAutomationsAutoConnect(
+  document: document,
+  from: from,
+  port: port,
+  to: to,
+);
 
 /// Lines the steps up.
-String autoTidy({required String document}) => RustLib.instance.api.crateApiAutomationsAutoTidy(document: document);
+String autoTidy({required String document}) =>
+    RustLib.instance.api.crateApiAutomationsAutoTidy(document: document);
 
 /// A schedule in words, like `Every day at 9:00`.
-String autoScheduleWords({required String schedule}) => RustLib.instance.api.crateApiAutomationsAutoScheduleWords(schedule: schedule);
+String autoScheduleWords({required String schedule}) => RustLib.instance.api
+    .crateApiAutomationsAutoScheduleWords(schedule: schedule);
 
 /// Why a schedule can't be used, if it can't.
-String? autoScheduleProblem({required String schedule}) => RustLib.instance.api.crateApiAutomationsAutoScheduleProblem(schedule: schedule);
+String? autoScheduleProblem({required String schedule}) => RustLib.instance.api
+    .crateApiAutomationsAutoScheduleProblem(schedule: schedule);
 
-List<AutoTemplateDto> autoTemplates() => RustLib.instance.api.crateApiAutomationsAutoTemplates();
+List<AutoTemplateDto> autoTemplates() =>
+    RustLib.instance.api.crateApiAutomationsAutoTemplates();
 
 /// None when a flow has no schedule.
-AutoNextDto? autoNextRun({required String document}) => RustLib.instance.api.crateApiAutomationsAutoNextRun(document: document);
+AutoNextDto? autoNextRun({required String document}) =>
+    RustLib.instance.api.crateApiAutomationsAutoNextRun(document: document);
 
 /// None when a flow says nothing about what it may change.
-AutoScopeDto? autoScope({required String document}) => RustLib.instance.api.crateApiAutomationsAutoScope(document: document);
+AutoScopeDto? autoScope({required String document}) =>
+    RustLib.instance.api.crateApiAutomationsAutoScope(document: document);
 
 /// The user's yes to what a flow may change, as it is now.
-String autoScopeApprove({required String document}) => RustLib.instance.api.crateApiAutomationsAutoScopeApprove(document: document);
+String autoScopeApprove({required String document}) => RustLib.instance.api
+    .crateApiAutomationsAutoScopeApprove(document: document);
 
 /// `kind` is `path`, `send`, `service`, `tool` or `delete`.
-AutoWantedDto autoWanted({required String document, required String kind, required String value}) =>
-    RustLib.instance.api.crateApiAutomationsAutoWanted(document: document, kind: kind, value: value);
+AutoWantedDto autoWanted({
+  required String document,
+  required String kind,
+  required String value,
+}) => RustLib.instance.api.crateApiAutomationsAutoWanted(
+  document: document,
+  kind: kind,
+  value: value,
+);
 
 /// Lets a flow change what one of its runs wanted to, from now on. Asking
 /// for it is the user's yes to the wider scope.
-String autoScopeWiden({required String document, required String kind, required String value}) =>
-    RustLib.instance.api.crateApiAutomationsAutoScopeWiden(document: document, kind: kind, value: value);
+String autoScopeWiden({
+  required String document,
+  required String kind,
+  required String value,
+}) => RustLib.instance.api.crateApiAutomationsAutoScopeWiden(
+  document: document,
+  kind: kind,
+  value: value,
+);
 
 /// Whether a command only looks and changes nothing.
-bool autoOnlyLooks({required String command}) => RustLib.instance.api.crateApiAutomationsAutoOnlyLooks(command: command);
+bool autoOnlyLooks({required String command}) =>
+    RustLib.instance.api.crateApiAutomationsAutoOnlyLooks(command: command);
 
 /// Every step with its values filled in. Runs nothing.
-List<AutoDryDto> autoDryRun({required String document, required Map<String, String> inputs}) =>
-    RustLib.instance.api.crateApiAutomationsAutoDryRun(document: document, inputs: inputs);
+List<AutoDryDto> autoDryRun({
+  required String document,
+  required Map<String, String> inputs,
+}) => RustLib.instance.api.crateApiAutomationsAutoDryRun(
+  document: document,
+  inputs: inputs,
+);
 
 /// Starts a run by hand and gives its id.
-String autoRun({required String document, required Map<String, String> inputs}) =>
-    RustLib.instance.api.crateApiAutomationsAutoRun(document: document, inputs: inputs);
+String autoRun({
+  required String document,
+  required Map<String, String> inputs,
+}) => RustLib.instance.api.crateApiAutomationsAutoRun(
+  document: document,
+  inputs: inputs,
+);
 
-void autoCancel({required String run}) => RustLib.instance.api.crateApiAutomationsAutoCancel(run: run);
+void autoCancel({required String run}) =>
+    RustLib.instance.api.crateApiAutomationsAutoCancel(run: run);
 
 /// The newest run of each automation, as JSON: a map from automation id.
 String autosLatest() => RustLib.instance.api.crateApiAutomationsAutosLatest();
 
 /// Past runs of one automation, newest first, with the live ones, as a JSON list.
-String autoRuns({required String id}) => RustLib.instance.api.crateApiAutomationsAutoRuns(id: id);
+String autoRuns({required String id}) =>
+    RustLib.instance.api.crateApiAutomationsAutoRuns(id: id);
 
 /// The vault values' names. The values themselves never leave the core.
-Future<List<String>> autoVaultNames() => RustLib.instance.api.crateApiAutomationsAutoVaultNames();
+Future<List<String>> autoVaultNames() =>
+    RustLib.instance.api.crateApiAutomationsAutoVaultNames();
 
 /// Keeps a value under a name. A name that is already there gets the new value.
-Future<List<String>> autoVaultSet({required String name, required String value}) =>
-    RustLib.instance.api.crateApiAutomationsAutoVaultSet(name: name, value: value);
+Future<List<String>> autoVaultSet({
+  required String name,
+  required String value,
+}) => RustLib.instance.api.crateApiAutomationsAutoVaultSet(
+  name: name,
+  value: value,
+);
 
-Future<List<String>> autoVaultRemove({required String name}) => RustLib.instance.api.crateApiAutomationsAutoVaultRemove(name: name);
+Future<List<String>> autoVaultRemove({required String name}) =>
+    RustLib.instance.api.crateApiAutomationsAutoVaultRemove(name: name);
 
 /// A flow after a change, and the step the change made or picked.
 class AutoChangedDto {
@@ -117,7 +184,11 @@ class AutoChangedDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AutoChangedDto && runtimeType == other.runtimeType && document == other.document && step == other.step;
+      identical(this, other) ||
+      other is AutoChangedDto &&
+          runtimeType == other.runtimeType &&
+          document == other.document &&
+          step == other.step;
 }
 
 /// One step of a dry run.
@@ -134,7 +205,11 @@ class AutoDryDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AutoDryDto && runtimeType == other.runtimeType && title == other.title && does == other.does;
+      identical(this, other) ||
+      other is AutoDryDto &&
+          runtimeType == other.runtimeType &&
+          title == other.title &&
+          does == other.does;
 }
 
 class AutoDto {
@@ -144,7 +219,11 @@ class AutoDto {
   final String document;
   final int updatedAt;
 
-  const AutoDto({required this.id, required this.document, required this.updatedAt});
+  const AutoDto({
+    required this.id,
+    required this.document,
+    required this.updatedAt,
+  });
 
   @override
   int get hashCode => id.hashCode ^ document.hashCode ^ updatedAt.hashCode;
@@ -152,7 +231,11 @@ class AutoDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AutoDto && runtimeType == other.runtimeType && id == other.id && document == other.document && updatedAt == other.updatedAt;
+      other is AutoDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          document == other.document &&
+          updatedAt == other.updatedAt;
 }
 
 /// One kind of step.
@@ -187,7 +270,14 @@ class AutoKindDto {
   });
 
   @override
-  int get hashCode => kind.hashCode ^ name.hashCode ^ ports.hashCode ^ usesAi.hashCode ^ acts.hashCode ^ defaultTimeout.hashCode ^ offered.hashCode;
+  int get hashCode =>
+      kind.hashCode ^
+      name.hashCode ^
+      ports.hashCode ^
+      usesAi.hashCode ^
+      acts.hashCode ^
+      defaultTimeout.hashCode ^
+      offered.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -217,7 +307,11 @@ class AutoNextDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AutoNextDto && runtimeType == other.runtimeType && text == other.text && bad == other.bad;
+      identical(this, other) ||
+      other is AutoNextDto &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          bad == other.bad;
 }
 
 /// What a flow may change while it runs.
@@ -234,7 +328,11 @@ class AutoScopeDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AutoScopeDto && runtimeType == other.runtimeType && lines == other.lines && approved == other.approved;
+      identical(this, other) ||
+      other is AutoScopeDto &&
+          runtimeType == other.runtimeType &&
+          lines == other.lines &&
+          approved == other.approved;
 }
 
 /// A flow to start from.
@@ -246,10 +344,16 @@ class AutoTemplateDto {
   final String meta;
   final String document;
 
-  const AutoTemplateDto({required this.name, required this.description, required this.meta, required this.document});
+  const AutoTemplateDto({
+    required this.name,
+    required this.description,
+    required this.meta,
+    required this.document,
+  });
 
   @override
-  int get hashCode => name.hashCode ^ description.hashCode ^ meta.hashCode ^ document.hashCode;
+  int get hashCode =>
+      name.hashCode ^ description.hashCode ^ meta.hashCode ^ document.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -273,7 +377,11 @@ class AutoTestDto {
   /// It compares with a second value.
   final bool needsAgainst;
 
-  const AutoTestDto({required this.value, required this.words, required this.needsAgainst});
+  const AutoTestDto({
+    required this.value,
+    required this.words,
+    required this.needsAgainst,
+  });
 
   @override
   int get hashCode => value.hashCode ^ words.hashCode ^ needsAgainst.hashCode;
@@ -281,7 +389,11 @@ class AutoTestDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AutoTestDto && runtimeType == other.runtimeType && value == other.value && words == other.words && needsAgainst == other.needsAgainst;
+      other is AutoTestDto &&
+          runtimeType == other.runtimeType &&
+          value == other.value &&
+          words == other.words &&
+          needsAgainst == other.needsAgainst;
 }
 
 /// What a run wanted to do past what its flow may change.
@@ -299,7 +411,11 @@ class AutoWantedDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AutoWantedDto && runtimeType == other.runtimeType && what == other.what && allowed == other.allowed;
+      identical(this, other) ||
+      other is AutoWantedDto &&
+          runtimeType == other.runtimeType &&
+          what == other.what &&
+          allowed == other.allowed;
 }
 
 class AutosDto {
@@ -315,7 +431,11 @@ class AutosDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is AutosDto && runtimeType == other.runtimeType && saved == other.saved && unreadable == other.unreadable;
+      identical(this, other) ||
+      other is AutosDto &&
+          runtimeType == other.runtimeType &&
+          saved == other.saved &&
+          unreadable == other.unreadable;
 }
 
 @freezed
@@ -326,7 +446,8 @@ sealed class AutosEvent with _$AutosEvent {
   const factory AutosEvent.runs() = AutosEvent_Runs;
 
   /// An automation has something to tell the user, as a notification.
-  const factory AutosEvent.note({required String title, required String body}) = AutosEvent_Note;
+  const factory AutosEvent.note({required String title, required String body}) =
+      AutosEvent_Note;
 
   /// An agent uses the screen now, or stopped. `who` is None when it stopped.
   const factory AutosEvent.screen({String? who}) = AutosEvent_Screen;

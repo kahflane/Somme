@@ -14,16 +14,20 @@ DevicesDto devicesNow() => RustLib.instance.api.crateApiDevicesDevicesNow();
 
 /// Reads the account's list of computers again (it needs the vault open),
 /// and writes this one down there.
-Future<DevicesDto> devicesRefresh() => RustLib.instance.api.crateApiDevicesDevicesRefresh();
+Future<DevicesDto> devicesRefresh() =>
+    RustLib.instance.api.crateApiDevicesDevicesRefresh();
 
 /// Lets the user's other computers open terminals here, or stops that.
-Future<void> devicesAllow({required bool allow}) => RustLib.instance.api.crateApiDevicesDevicesAllow(allow: allow);
+Future<void> devicesAllow({required bool allow}) =>
+    RustLib.instance.api.crateApiDevicesDevicesAllow(allow: allow);
 
 /// Makes a computer ask again next time it opens a terminal here.
-void devicesForget({required String id}) => RustLib.instance.api.crateApiDevicesDevicesForget(id: id);
+void devicesForget({required String id}) =>
+    RustLib.instance.api.crateApiDevicesDevicesForget(id: id);
 
 /// Ends a terminal another computer has open here.
-void devicesEndVisit({required int id}) => RustLib.instance.api.crateApiDevicesDevicesEndVisit(id: id);
+void devicesEndVisit({required int id}) =>
+    RustLib.instance.api.crateApiDevicesDevicesEndVisit(id: id);
 
 /// One of the user's other computers.
 class DeviceDto {
@@ -36,7 +40,12 @@ class DeviceDto {
   /// When Somme last ran there, in seconds since 1970.
   final int seen;
 
-  const DeviceDto({required this.id, required this.name, required this.os, required this.seen});
+  const DeviceDto({
+    required this.id,
+    required this.name,
+    required this.os,
+    required this.seen,
+  });
 
   @override
   int get hashCode => id.hashCode ^ name.hashCode ^ os.hashCode ^ seen.hashCode;
@@ -44,7 +53,12 @@ class DeviceDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is DeviceDto && runtimeType == other.runtimeType && id == other.id && name == other.name && os == other.os && seen == other.seen;
+      other is DeviceDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          os == other.os &&
+          seen == other.seen;
 }
 
 /// Everything about this computer and the others, to show at once.
@@ -62,10 +76,21 @@ class DevicesDto {
   final List<DeviceDto> approved;
   final List<VisitDto> visits;
 
-  const DevicesDto({required this.thisName, required this.allowed, required this.others, required this.approved, required this.visits});
+  const DevicesDto({
+    required this.thisName,
+    required this.allowed,
+    required this.others,
+    required this.approved,
+    required this.visits,
+  });
 
   @override
-  int get hashCode => thisName.hashCode ^ allowed.hashCode ^ others.hashCode ^ approved.hashCode ^ visits.hashCode;
+  int get hashCode =>
+      thisName.hashCode ^
+      allowed.hashCode ^
+      others.hashCode ^
+      approved.hashCode ^
+      visits.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -94,5 +119,10 @@ class VisitDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is VisitDto && runtimeType == other.runtimeType && id == other.id && device == other.device && since == other.since;
+      identical(this, other) ||
+      other is VisitDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          device == other.device &&
+          since == other.since;
 }

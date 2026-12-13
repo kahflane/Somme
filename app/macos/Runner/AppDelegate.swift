@@ -107,11 +107,34 @@ class NativeBits: NSObject {
           self?.hideBar()
         }
         result(nil)
+      case "pasteImage":
+        result(self?.pastedImage())
       default:
         result(FlutterMethodNotImplemented)
       }
     }
     self.channel = channel
+  }
+
+  /// The picture on the clipboard, for a board: an image file copied in
+  /// Finder as its own bytes, or a copied picture as PNG. Nil when there is
+  /// none.
+  private func pastedImage() -> FlutterStandardTypedData? {
+    let board = NSPasteboard.general
+    let kinds = ["png", "jpg", "jpeg", "gif", "webp", "bmp", "heic", "tiff", "tif"]
+    if let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
+       let url = urls.first(where: { kinds.contains($0.pathExtension.lowercased()) }),
+       let data = try? Data(contentsOf: url) {
+      let ext = url.pathExtension.lowercased()
+      // What Flutter draws as it is goes as it is; the rest as PNG.
+      if ["png", "jpg", "jpeg", "gif", "webp", "bmp"].contains(ext) { return FlutterStandardTypedData(bytes: data) }
+      if let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) { return FlutterStandardTypedData(bytes: png) }
+    }
+    if let png = board.data(forType: .png) { return FlutterStandardTypedData(bytes: png) }
+    if let tiff = board.data(forType: .tiff), let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
+      return FlutterStandardTypedData(bytes: png)
+    }
+    return nil
   }
 
   /// Posts a note to the notification center. A newer note with the same

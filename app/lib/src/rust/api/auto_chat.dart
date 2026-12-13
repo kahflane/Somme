@@ -13,43 +13,65 @@ part 'auto_chat.freezed.dart';
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Ask`, `Chat`, `Out`, `Wait`
 
 /// Whether the chat can be used: AI and building by chatting are on.
-bool autoChatAllowed() => RustLib.instance.api.crateApiAutoChatAutoChatAllowed();
+bool autoChatAllowed() =>
+    RustLib.instance.api.crateApiAutoChatAutoChatAllowed();
 
 /// Keeps a file to send with the next message. It is on the disk the shell
 /// of terminal `term` runs on: this computer or a server.
-Future<void> autoChatAttach({required int term, required String path}) => RustLib.instance.api.crateApiAutoChatAutoChatAttach(term: term, path: path);
+Future<void> autoChatAttach({required int term, required String path}) =>
+    RustLib.instance.api.crateApiAutoChatAutoChatAttach(term: term, path: path);
 
 /// The names of the files that go with the next message.
-List<String> autoChatAttached() => RustLib.instance.api.crateApiAutoChatAutoChatAttached();
+List<String> autoChatAttached() =>
+    RustLib.instance.api.crateApiAutoChatAutoChatAttached();
 
 /// Sends the user's words to the assistant, as turn number `turn` of the
 /// chat called `chat`, with the automation as it is now and the files that
 /// were attached. What it does comes as events, the last one `Ended`. With
 /// `retry` the talk first goes back to how it was before that turn, and no
 /// files go with it.
-Stream<ChatEventDto> autoChatSend({required String chat, required int turn, required String text, required String document, required bool retry}) =>
-    RustLib.instance.api.crateApiAutoChatAutoChatSend(chat: chat, turn: turn, text: text, document: document, retry: retry);
+Stream<ChatEventDto> autoChatSend({
+  required String chat,
+  required int turn,
+  required String text,
+  required String document,
+  required bool retry,
+}) => RustLib.instance.api.crateApiAutoChatAutoChatSend(
+  chat: chat,
+  turn: turn,
+  text: text,
+  document: document,
+  retry: retry,
+);
 
 /// Stops the turn going on. The talk goes back to before it; what it
 /// changed stays.
-void autoChatStop({required String chat}) => RustLib.instance.api.crateApiAutoChatAutoChatStop(chat: chat);
+void autoChatStop({required String chat}) =>
+    RustLib.instance.api.crateApiAutoChatAutoChatStop(chat: chat);
 
 /// Forgets a chat, when its automation is closed.
-void autoChatClose({required String chat}) => RustLib.instance.api.crateApiAutoChatAutoChatClose(chat: chat);
+void autoChatClose({required String chat}) =>
+    RustLib.instance.api.crateApiAutoChatAutoChatClose(chat: chat);
 
 /// Answers a change that waits for an OK: `once`, `rest` for this and every
 /// change until the task is done, or `no`.
-void autoChatApprove({required int id, required String choice}) => RustLib.instance.api.crateApiAutoChatAutoChatApprove(id: id, choice: choice);
+void autoChatApprove({required int id, required String choice}) => RustLib
+    .instance
+    .api
+    .crateApiAutoChatAutoChatApprove(id: id, choice: choice);
 
 /// Answers the guard.
-void autoChatGuard({required int id, required bool allow}) => RustLib.instance.api.crateApiAutoChatAutoChatGuard(id: id, allow: allow);
+void autoChatGuard({required int id, required bool allow}) =>
+    RustLib.instance.api.crateApiAutoChatAutoChatGuard(id: id, allow: allow);
 
 /// Answers a question the assistant asked.
-void autoChatReply({required int id, required String text}) => RustLib.instance.api.crateApiAutoChatAutoChatReply(id: id, text: text);
+void autoChatReply({required int id, required String text}) =>
+    RustLib.instance.api.crateApiAutoChatAutoChatReply(id: id, text: text);
 
 /// Puts back what a turn's changes deleted or changed, from the Somme bin.
 /// Gives what each place said.
-Future<String> autoChatPutBack({required List<ChatKeptDto> kept}) => RustLib.instance.api.crateApiAutoChatAutoChatPutBack(kept: kept);
+Future<String> autoChatPutBack({required List<ChatKeptDto> kept}) =>
+    RustLib.instance.api.crateApiAutoChatAutoChatPutBack(kept: kept);
 
 @freezed
 sealed class ChatEventDto with _$ChatEventDto {
@@ -65,13 +87,21 @@ sealed class ChatEventDto with _$ChatEventDto {
   const factory ChatEventDto.said(String field0) = ChatEventDto_Said;
 
   /// It calls a tool: the call's id, the tool and a line about it.
-  const factory ChatEventDto.doing({required String id, required String name, required String line}) = ChatEventDto_Doing;
+  const factory ChatEventDto.doing({
+    required String id,
+    required String name,
+    required String line,
+  }) = ChatEventDto_Doing;
 
   /// What the call gave back.
-  const factory ChatEventDto.done({required String id, required String result}) = ChatEventDto_Done;
+  const factory ChatEventDto.done({
+    required String id,
+    required String result,
+  }) = ChatEventDto_Done;
 
   /// Its to-do list, after it changed it.
-  const factory ChatEventDto.todos(List<ChatTodoDto> field0) = ChatEventDto_Todos;
+  const factory ChatEventDto.todos(List<ChatTodoDto> field0) =
+      ChatEventDto_Todos;
   const factory ChatEventDto.kept(ChatKeptDto field0) = ChatEventDto_Kept;
 
   /// A change waiting for the user's OK. Answered with `auto_chat_approve`.
@@ -85,14 +115,27 @@ sealed class ChatEventDto with _$ChatEventDto {
   }) = ChatEventDto_Approve;
 
   /// The guard wants the user's OK. Answered with `auto_chat_guard`.
-  const factory ChatEventDto.guard({required int id, required String host, required String script, required String reason}) = ChatEventDto_Guard;
+  const factory ChatEventDto.guard({
+    required int id,
+    required String host,
+    required String script,
+    required String reason,
+  }) = ChatEventDto_Guard;
 
   /// A question waiting for the user's answer. Answered with `auto_chat_reply`.
-  const factory ChatEventDto.question({required int id, required String question, required String details, required List<String> choices}) =
-      ChatEventDto_Question;
+  const factory ChatEventDto.question({
+    required int id,
+    required String question,
+    required String details,
+    required List<String> choices,
+  }) = ChatEventDto_Question;
 
   /// The automation on the canvas changed.
-  const factory ChatEventDto.draft({required String document, required String change, required bool reshaped}) = ChatEventDto_Draft;
+  const factory ChatEventDto.draft({
+    required String document,
+    required String change,
+    required bool reshaped,
+  }) = ChatEventDto_Draft;
 
   /// The turn is over. `error` says why it stopped early.
   const factory ChatEventDto.ended({String? error}) = ChatEventDto_Ended;
@@ -112,7 +155,12 @@ class ChatKeptDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is ChatKeptDto && runtimeType == other.runtimeType && host == other.host && root == other.root && name == other.name;
+      identical(this, other) ||
+      other is ChatKeptDto &&
+          runtimeType == other.runtimeType &&
+          host == other.host &&
+          root == other.root &&
+          name == other.name;
 }
 
 /// One thing on the assistant's to-do list.
@@ -129,5 +177,9 @@ class ChatTodoDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is ChatTodoDto && runtimeType == other.runtimeType && task == other.task && state == other.state;
+      identical(this, other) ||
+      other is ChatTodoDto &&
+          runtimeType == other.runtimeType &&
+          task == other.task &&
+          state == other.state;
 }

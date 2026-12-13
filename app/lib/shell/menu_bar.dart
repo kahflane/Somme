@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../core/core.dart';
+import '../features/board/board_tab.dart';
 import '../features/editor/big_model.dart';
 import '../features/editor/editor_actions.dart';
 import '../features/editor/editor_model.dart';
@@ -141,6 +142,7 @@ class AppMenuBar extends StatelessWidget {
                   members: [
                     item('New Tab', when(open, work.openLocal), key: cmd(LogicalKeyboardKey.keyT)),
                     item('New Text Editor', when(open, work.newEditor), key: cmd(LogicalKeyboardKey.keyN)),
+                    item('New Board', when(open, work.newBoard), key: cmd(LogicalKeyboardKey.keyN, shift: true)),
                     item('Open File…', when(open, work.pickFiles), key: cmd(LogicalKeyboardKey.keyO)),
                   ],
                 ),
@@ -148,12 +150,18 @@ class AppMenuBar extends StatelessWidget {
                   members: [
                     item(
                       'Save',
-                      when(files?.active != null, () {
+                      when(files?.active != null || work.active is BoardTab, () {
+                        if (core.work.active case final BoardTab board) {
+                          board.save();
+                          return;
+                        }
                         final file = core.work.editor?.active;
                         if (file != null) saveFile(file);
                       }),
                       key: cmd(LogicalKeyboardKey.keyS),
                     ),
+                    if (work.active is BoardTab)
+                      item('Save As…', () => (core.work.active as BoardTab).save(askWhere: true), key: cmd(LogicalKeyboardKey.keyS, shift: true)),
                   ],
                 ),
                 PlatformMenuItemGroup(

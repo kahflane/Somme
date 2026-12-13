@@ -14,11 +14,13 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// Somme opens the database. Asked before the core starts.
 ///
 /// `dir` is for tests: the data folder of the Somme to reach.
-bool openHandOver({required List<String> paths, String? dir}) => RustLib.instance.api.crateApiOpenWithOpenHandOver(paths: paths, dir: dir);
+bool openHandOver({required List<String> paths, String? dir}) =>
+    RustLib.instance.api.crateApiOpenWithOpenHandOver(paths: paths, dir: dir);
 
 /// What copies of Somme started later are asked to open: one list of paths
 /// each time, which may be empty when a copy only wants this one in front.
-Stream<List<String>> openListen() => RustLib.instance.api.crateApiOpenWithOpenListen();
+Stream<List<String>> openListen() =>
+    RustLib.instance.api.crateApiOpenWithOpenListen();
 
 /// Whether Somme asks before it goes in the system's "Open With". The Mac
 /// app says by itself what it opens, so there is nothing to set up there.
@@ -26,4 +28,5 @@ bool openWithAsks() => RustLib.instance.api.crateApiOpenWithOpenWithAsks();
 
 /// Puts Somme in the system's "Open With" for text files and folders, or
 /// takes it out. A test only writes down what it would do.
-Future<void> openWithApply({required bool on_}) => RustLib.instance.api.crateApiOpenWithOpenWithApply(on_: on_);
+Future<void> openWithApply({required bool on_}) =>
+    RustLib.instance.api.crateApiOpenWithOpenWithApply(on_: on_);

@@ -12,6 +12,7 @@ import 'api/app.dart';
 import 'api/auto_chat.dart';
 import 'api/automations.dart';
 import 'api/big.dart';
+import 'api/board.dart';
 import 'api/credits.dart';
 import 'api/data.dart';
 import 'api/devices.dart';
@@ -32,7 +33,12 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_web.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
-  RustLibApiImplPlatform({required super.handler, required super.wire, required super.generalizedFrbRustBinding, required super.portManager});
+  RustLibApiImplPlatform({
+    required super.handler,
+    required super.wire,
+    required super.generalizedFrbRustBinding,
+    required super.portManager,
+  });
 
   @protected
   AnyhowException dco_decode_AnyhowException(dynamic raw);
@@ -47,7 +53,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Map<String, String> dco_decode_Map_String_String_None(dynamic raw);
 
   @protected
-  RustStreamSink<AgentsEvent> dco_decode_StreamSink_agents_event_Sse(dynamic raw);
+  RustStreamSink<AgentsEvent> dco_decode_StreamSink_agents_event_Sse(
+    dynamic raw,
+  );
 
   @protected
   RustStreamSink<AppEvent> dco_decode_StreamSink_app_event_Sse(dynamic raw);
@@ -56,16 +64,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustStreamSink<AutosEvent> dco_decode_StreamSink_autos_event_Sse(dynamic raw);
 
   @protected
-  RustStreamSink<ChatEventDto> dco_decode_StreamSink_chat_event_dto_Sse(dynamic raw);
+  RustStreamSink<BoardAiEvent> dco_decode_StreamSink_board_ai_event_Sse(
+    dynamic raw,
+  );
 
   @protected
-  RustStreamSink<List<String>> dco_decode_StreamSink_list_String_Sse(dynamic raw);
+  RustStreamSink<ChatEventDto> dco_decode_StreamSink_chat_event_dto_Sse(
+    dynamic raw,
+  );
+
+  @protected
+  RustStreamSink<List<String>> dco_decode_StreamSink_list_String_Sse(
+    dynamic raw,
+  );
 
   @protected
   RustStreamSink<LspEvent> dco_decode_StreamSink_lsp_event_Sse(dynamic raw);
 
   @protected
-  RustStreamSink<SearchEvent> dco_decode_StreamSink_search_event_Sse(dynamic raw);
+  RustStreamSink<SearchEvent> dco_decode_StreamSink_search_event_Sse(
+    dynamic raw,
+  );
 
   @protected
   String dco_decode_String(dynamic raw);
@@ -183,6 +202,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   BlockPhase dco_decode_block_phase(dynamic raw);
+
+  @protected
+  BoardAiEvent dco_decode_board_ai_event(dynamic raw);
 
   @protected
   bool dco_decode_bool(dynamic raw);
@@ -1028,28 +1050,49 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_CastedPrimitive_u_64(SseDeserializer deserializer);
 
   @protected
-  Map<String, String> sse_decode_Map_String_String_None(SseDeserializer deserializer);
+  Map<String, String> sse_decode_Map_String_String_None(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<AgentsEvent> sse_decode_StreamSink_agents_event_Sse(SseDeserializer deserializer);
+  RustStreamSink<AgentsEvent> sse_decode_StreamSink_agents_event_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<AppEvent> sse_decode_StreamSink_app_event_Sse(SseDeserializer deserializer);
+  RustStreamSink<AppEvent> sse_decode_StreamSink_app_event_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<AutosEvent> sse_decode_StreamSink_autos_event_Sse(SseDeserializer deserializer);
+  RustStreamSink<AutosEvent> sse_decode_StreamSink_autos_event_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<ChatEventDto> sse_decode_StreamSink_chat_event_dto_Sse(SseDeserializer deserializer);
+  RustStreamSink<BoardAiEvent> sse_decode_StreamSink_board_ai_event_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<List<String>> sse_decode_StreamSink_list_String_Sse(SseDeserializer deserializer);
+  RustStreamSink<ChatEventDto> sse_decode_StreamSink_chat_event_dto_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<LspEvent> sse_decode_StreamSink_lsp_event_Sse(SseDeserializer deserializer);
+  RustStreamSink<List<String>> sse_decode_StreamSink_list_String_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  RustStreamSink<SearchEvent> sse_decode_StreamSink_search_event_Sse(SseDeserializer deserializer);
+  RustStreamSink<LspEvent> sse_decode_StreamSink_lsp_event_Sse(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  RustStreamSink<SearchEvent> sse_decode_StreamSink_search_event_Sse(
+    SseDeserializer deserializer,
+  );
 
   @protected
   String sse_decode_String(SseDeserializer deserializer);
@@ -1169,13 +1212,20 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   BlockPhase sse_decode_block_phase(SseDeserializer deserializer);
 
   @protected
+  BoardAiEvent sse_decode_board_ai_event(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
-  AutoNextDto sse_decode_box_autoadd_auto_next_dto(SseDeserializer deserializer);
+  AutoNextDto sse_decode_box_autoadd_auto_next_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  AutoScopeDto sse_decode_box_autoadd_auto_scope_dto(SseDeserializer deserializer);
+  AutoScopeDto sse_decode_box_autoadd_auto_scope_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BigState sse_decode_box_autoadd_big_state(SseDeserializer deserializer);
@@ -1187,10 +1237,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
-  ChatKeptDto sse_decode_box_autoadd_chat_kept_dto(SseDeserializer deserializer);
+  ChatKeptDto sse_decode_box_autoadd_chat_kept_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  CompletionDto sse_decode_box_autoadd_completion_dto(SseDeserializer deserializer);
+  CompletionDto sse_decode_box_autoadd_completion_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   CursorView sse_decode_box_autoadd_cursor_view(SseDeserializer deserializer);
@@ -1199,7 +1253,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FileEntry sse_decode_box_autoadd_file_entry(SseDeserializer deserializer);
 
   @protected
-  ForwardDraft sse_decode_box_autoadd_forward_draft(SseDeserializer deserializer);
+  ForwardDraft sse_decode_box_autoadd_forward_draft(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Frame sse_decode_box_autoadd_frame(SseDeserializer deserializer);
@@ -1220,7 +1276,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   GitView sse_decode_box_autoadd_git_view(SseDeserializer deserializer);
 
   @protected
-  GuardAskDto sse_decode_box_autoadd_guard_ask_dto(SseDeserializer deserializer);
+  GuardAskDto sse_decode_box_autoadd_guard_ask_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   HostDraft sse_decode_box_autoadd_host_draft(SseDeserializer deserializer);
@@ -1244,7 +1302,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Place sse_decode_box_autoadd_place(SseDeserializer deserializer);
 
   @protected
-  PromptKindDto sse_decode_box_autoadd_prompt_kind_dto(SseDeserializer deserializer);
+  PromptKindDto sse_decode_box_autoadd_prompt_kind_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   PromptReply sse_decode_box_autoadd_prompt_reply(SseDeserializer deserializer);
@@ -1256,13 +1316,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchPlace sse_decode_box_autoadd_search_place(SseDeserializer deserializer);
 
   @protected
-  SecretChange sse_decode_box_autoadd_secret_change(SseDeserializer deserializer);
+  SecretChange sse_decode_box_autoadd_secret_change(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  SelectionView sse_decode_box_autoadd_selection_view(SseDeserializer deserializer);
+  SelectionView sse_decode_box_autoadd_selection_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  SyncStatusDto sse_decode_box_autoadd_sync_status_dto(SseDeserializer deserializer);
+  SyncStatusDto sse_decode_box_autoadd_sync_status_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int sse_decode_box_autoadd_u_16(SseDeserializer deserializer);
@@ -1274,7 +1340,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UpdateDto sse_decode_box_autoadd_update_dto(SseDeserializer deserializer);
 
   @protected
-  VoiceDownloadDto sse_decode_box_autoadd_voice_download_dto(SseDeserializer deserializer);
+  VoiceDownloadDto sse_decode_box_autoadd_voice_download_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   VoiceDto sse_decode_box_autoadd_voice_dto(SseDeserializer deserializer);
@@ -1469,7 +1537,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   KeyDto sse_decode_key_dto(SseDeserializer deserializer);
 
   @protected
-  KeyboardPromptDto sse_decode_keyboard_prompt_dto(SseDeserializer deserializer);
+  KeyboardPromptDto sse_decode_keyboard_prompt_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   KnownHostDto sse_decode_known_host_dto(SseDeserializer deserializer);
@@ -1490,13 +1560,17 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AgentRunDto> sse_decode_list_agent_run_dto(SseDeserializer deserializer);
 
   @protected
-  List<AiFoundSkillDto> sse_decode_list_ai_found_skill_dto(SseDeserializer deserializer);
+  List<AiFoundSkillDto> sse_decode_list_ai_found_skill_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<AiPresetDto> sse_decode_list_ai_preset_dto(SseDeserializer deserializer);
 
   @protected
-  List<AiProviderDto> sse_decode_list_ai_provider_dto(SseDeserializer deserializer);
+  List<AiProviderDto> sse_decode_list_ai_provider_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<AiSearchDto> sse_decode_list_ai_search_dto(SseDeserializer deserializer);
@@ -1505,7 +1579,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AiSkillDto> sse_decode_list_ai_skill_dto(SseDeserializer deserializer);
 
   @protected
-  List<AiToolServerDto> sse_decode_list_ai_tool_server_dto(SseDeserializer deserializer);
+  List<AiToolServerDto> sse_decode_list_ai_tool_server_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<AiUseDto> sse_decode_list_ai_use_dto(SseDeserializer deserializer);
@@ -1520,7 +1596,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<AutoKindDto> sse_decode_list_auto_kind_dto(SseDeserializer deserializer);
 
   @protected
-  List<AutoTemplateDto> sse_decode_list_auto_template_dto(SseDeserializer deserializer);
+  List<AutoTemplateDto> sse_decode_list_auto_template_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<AutoTestDto> sse_decode_list_auto_test_dto(SseDeserializer deserializer);
@@ -1586,7 +1664,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GhLabel> sse_decode_list_gh_label(SseDeserializer deserializer);
 
   @protected
-  List<GhLineComment> sse_decode_list_gh_line_comment(SseDeserializer deserializer);
+  List<GhLineComment> sse_decode_list_gh_line_comment(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<GhPerson> sse_decode_list_gh_person(SseDeserializer deserializer);
@@ -1604,7 +1684,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<GroupDto> sse_decode_list_group_dto(SseDeserializer deserializer);
 
   @protected
-  List<GuardRuleDto> sse_decode_list_guard_rule_dto(SseDeserializer deserializer);
+  List<GuardRuleDto> sse_decode_list_guard_rule_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<HostDto> sse_decode_list_host_dto(SseDeserializer deserializer);
@@ -1619,10 +1701,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<KeyDto> sse_decode_list_key_dto(SseDeserializer deserializer);
 
   @protected
-  List<KeyboardPromptDto> sse_decode_list_keyboard_prompt_dto(SseDeserializer deserializer);
+  List<KeyboardPromptDto> sse_decode_list_keyboard_prompt_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  List<KnownHostDto> sse_decode_list_known_host_dto(SseDeserializer deserializer);
+  List<KnownHostDto> sse_decode_list_known_host_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<Lane> sse_decode_list_lane(SseDeserializer deserializer);
@@ -1673,7 +1759,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Ranked> sse_decode_list_ranked(SseDeserializer deserializer);
 
   @protected
-  List<(String, String)> sse_decode_list_record_string_string(SseDeserializer deserializer);
+  List<(String, String)> sse_decode_list_record_string_string(
+    SseDeserializer deserializer,
+  );
 
   @protected
   List<RowData> sse_decode_list_row_data(SseDeserializer deserializer);
@@ -1700,7 +1788,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VisitDto> sse_decode_list_visit_dto(SseDeserializer deserializer);
 
   @protected
-  List<VoiceLanguage> sse_decode_list_voice_language(SseDeserializer deserializer);
+  List<VoiceLanguage> sse_decode_list_voice_language(
+    SseDeserializer deserializer,
+  );
 
   @protected
   LogDto sse_decode_log_dto(SseDeserializer deserializer);
@@ -1775,10 +1865,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
-  AutoNextDto? sse_decode_opt_box_autoadd_auto_next_dto(SseDeserializer deserializer);
+  AutoNextDto? sse_decode_opt_box_autoadd_auto_next_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  AutoScopeDto? sse_decode_opt_box_autoadd_auto_scope_dto(SseDeserializer deserializer);
+  AutoScopeDto? sse_decode_opt_box_autoadd_auto_scope_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   BigState? sse_decode_opt_box_autoadd_big_state(SseDeserializer deserializer);
@@ -1790,13 +1884,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool? sse_decode_opt_box_autoadd_bool(SseDeserializer deserializer);
 
   @protected
-  CompletionDto? sse_decode_opt_box_autoadd_completion_dto(SseDeserializer deserializer);
+  CompletionDto? sse_decode_opt_box_autoadd_completion_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  CursorView? sse_decode_opt_box_autoadd_cursor_view(SseDeserializer deserializer);
+  CursorView? sse_decode_opt_box_autoadd_cursor_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  FileEntry? sse_decode_opt_box_autoadd_file_entry(SseDeserializer deserializer);
+  FileEntry? sse_decode_opt_box_autoadd_file_entry(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Frame? sse_decode_opt_box_autoadd_frame(SseDeserializer deserializer);
@@ -1820,7 +1920,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto? sse_decode_opt_box_autoadd_link_dto(SseDeserializer deserializer);
 
   @protected
-  LspStatus? sse_decode_opt_box_autoadd_lsp_status(SseDeserializer deserializer);
+  LspStatus? sse_decode_opt_box_autoadd_lsp_status(
+    SseDeserializer deserializer,
+  );
 
   @protected
   MdImage? sse_decode_opt_box_autoadd_md_image(SseDeserializer deserializer);
@@ -1832,10 +1934,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PickInfo? sse_decode_opt_box_autoadd_pick_info(SseDeserializer deserializer);
 
   @protected
-  QuickTarget? sse_decode_opt_box_autoadd_quick_target(SseDeserializer deserializer);
+  QuickTarget? sse_decode_opt_box_autoadd_quick_target(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  SelectionView? sse_decode_opt_box_autoadd_selection_view(SseDeserializer deserializer);
+  SelectionView? sse_decode_opt_box_autoadd_selection_view(
+    SseDeserializer deserializer,
+  );
 
   @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
@@ -1844,10 +1950,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int? sse_decode_opt_box_autoadd_u_32(SseDeserializer deserializer);
 
   @protected
-  UpdateDto? sse_decode_opt_box_autoadd_update_dto(SseDeserializer deserializer);
+  UpdateDto? sse_decode_opt_box_autoadd_update_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
-  VoiceDownloadDto? sse_decode_opt_box_autoadd_voice_download_dto(SseDeserializer deserializer);
+  VoiceDownloadDto? sse_decode_opt_box_autoadd_voice_download_dto(
+    SseDeserializer deserializer,
+  );
 
   @protected
   VoiceDto? sse_decode_opt_box_autoadd_voice_dto(SseDeserializer deserializer);
@@ -1898,7 +2008,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Ranked sse_decode_ranked(SseDeserializer deserializer);
 
   @protected
-  (String, String) sse_decode_record_string_string(SseDeserializer deserializer);
+  (String, String) sse_decode_record_string_string(
+    SseDeserializer deserializer,
+  );
 
   @protected
   RefKind sse_decode_ref_kind(SseDeserializer deserializer);
@@ -2003,7 +2115,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   VoicePhase sse_decode_voice_phase(SseDeserializer deserializer);
 
   @protected
-  void sse_encode_AnyhowException(AnyhowException self, SseSerializer serializer);
+  void sse_encode_AnyhowException(
+    AnyhowException self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_CastedPrimitive_i_64(int self, SseSerializer serializer);
@@ -2012,28 +2127,58 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_CastedPrimitive_u_64(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_Map_String_String_None(Map<String, String> self, SseSerializer serializer);
+  void sse_encode_Map_String_String_None(
+    Map<String, String> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_agents_event_Sse(RustStreamSink<AgentsEvent> self, SseSerializer serializer);
+  void sse_encode_StreamSink_agents_event_Sse(
+    RustStreamSink<AgentsEvent> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_app_event_Sse(RustStreamSink<AppEvent> self, SseSerializer serializer);
+  void sse_encode_StreamSink_app_event_Sse(
+    RustStreamSink<AppEvent> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_autos_event_Sse(RustStreamSink<AutosEvent> self, SseSerializer serializer);
+  void sse_encode_StreamSink_autos_event_Sse(
+    RustStreamSink<AutosEvent> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_chat_event_dto_Sse(RustStreamSink<ChatEventDto> self, SseSerializer serializer);
+  void sse_encode_StreamSink_board_ai_event_Sse(
+    RustStreamSink<BoardAiEvent> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_list_String_Sse(RustStreamSink<List<String>> self, SseSerializer serializer);
+  void sse_encode_StreamSink_chat_event_dto_Sse(
+    RustStreamSink<ChatEventDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_lsp_event_Sse(RustStreamSink<LspEvent> self, SseSerializer serializer);
+  void sse_encode_StreamSink_list_String_Sse(
+    RustStreamSink<List<String>> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_StreamSink_search_event_Sse(RustStreamSink<SearchEvent> self, SseSerializer serializer);
+  void sse_encode_StreamSink_lsp_event_Sse(
+    RustStreamSink<LspEvent> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_StreamSink_search_event_Sse(
+    RustStreamSink<SearchEvent> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_String(String self, SseSerializer serializer);
@@ -2045,19 +2190,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_agent_run_dto(AgentRunDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_agents_connect_dto(AgentsConnectDto self, SseSerializer serializer);
+  void sse_encode_agents_connect_dto(
+    AgentsConnectDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_agents_event(AgentsEvent self, SseSerializer serializer);
 
   @protected
-  void sse_encode_agents_state_dto(AgentsStateDto self, SseSerializer serializer);
+  void sse_encode_agents_state_dto(
+    AgentsStateDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ai_address_dto(AiAddressDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_ai_found_skill_dto(AiFoundSkillDto self, SseSerializer serializer);
+  void sse_encode_ai_found_skill_dto(
+    AiFoundSkillDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ai_preset_dto(AiPresetDto self, SseSerializer serializer);
@@ -2081,10 +2235,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ai_state_dto(AiStateDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_ai_tool_server_dto(AiToolServerDto self, SseSerializer serializer);
+  void sse_encode_ai_tool_server_dto(
+    AiToolServerDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_ai_tool_start_dto(AiToolStartDto self, SseSerializer serializer);
+  void sse_encode_ai_tool_start_dto(
+    AiToolStartDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ai_use_dto(AiUseDto self, SseSerializer serializer);
@@ -2096,7 +2256,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_app_event(AppEvent self, SseSerializer serializer);
 
   @protected
-  void sse_encode_auto_changed_dto(AutoChangedDto self, SseSerializer serializer);
+  void sse_encode_auto_changed_dto(
+    AutoChangedDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_auto_dry_dto(AutoDryDto self, SseSerializer serializer);
@@ -2114,7 +2277,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_auto_scope_dto(AutoScopeDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_auto_template_dto(AutoTemplateDto self, SseSerializer serializer);
+  void sse_encode_auto_template_dto(
+    AutoTemplateDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_auto_test_dto(AutoTestDto self, SseSerializer serializer);
@@ -2153,16 +2319,28 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_block_phase(BlockPhase self, SseSerializer serializer);
 
   @protected
+  void sse_encode_board_ai_event(BoardAiEvent self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_auto_next_dto(AutoNextDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_auto_next_dto(
+    AutoNextDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_auto_scope_dto(AutoScopeDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_auto_scope_dto(
+    AutoScopeDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_big_state(BigState self, SseSerializer serializer);
+  void sse_encode_box_autoadd_big_state(
+    BigState self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_blame(Blame self, SseSerializer serializer);
@@ -2171,25 +2349,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_bool(bool self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_chat_kept_dto(ChatKeptDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_chat_kept_dto(
+    ChatKeptDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_completion_dto(CompletionDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_completion_dto(
+    CompletionDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_cursor_view(CursorView self, SseSerializer serializer);
+  void sse_encode_box_autoadd_cursor_view(
+    CursorView self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_file_entry(FileEntry self, SseSerializer serializer);
+  void sse_encode_box_autoadd_file_entry(
+    FileEntry self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_forward_draft(ForwardDraft self, SseSerializer serializer);
+  void sse_encode_box_autoadd_forward_draft(
+    ForwardDraft self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_frame(Frame self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_gh_branch(GhBranch self, SseSerializer serializer);
+  void sse_encode_box_autoadd_gh_branch(
+    GhBranch self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_gh_label(GhLabel self, SseSerializer serializer);
@@ -2204,16 +2400,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_git_view(GitView self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_guard_ask_dto(GuardAskDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_guard_ask_dto(
+    GuardAskDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_host_draft(HostDraft self, SseSerializer serializer);
+  void sse_encode_box_autoadd_host_draft(
+    HostDraft self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_link_dto(LinkDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_lsp_status(LspStatus self, SseSerializer serializer);
+  void sse_encode_box_autoadd_lsp_status(
+    LspStatus self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_md_image(MdImage self, SseSerializer serializer);
@@ -2222,31 +2427,55 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_pick_ask(PickAsk self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_pick_info(PickInfo self, SseSerializer serializer);
+  void sse_encode_box_autoadd_pick_info(
+    PickInfo self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_place(Place self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_prompt_kind_dto(PromptKindDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_prompt_kind_dto(
+    PromptKindDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_prompt_reply(PromptReply self, SseSerializer serializer);
+  void sse_encode_box_autoadd_prompt_reply(
+    PromptReply self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_quick_target(QuickTarget self, SseSerializer serializer);
+  void sse_encode_box_autoadd_quick_target(
+    QuickTarget self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_search_place(SearchPlace self, SseSerializer serializer);
+  void sse_encode_box_autoadd_search_place(
+    SearchPlace self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_secret_change(SecretChange self, SseSerializer serializer);
+  void sse_encode_box_autoadd_secret_change(
+    SecretChange self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_selection_view(SelectionView self, SseSerializer serializer);
+  void sse_encode_box_autoadd_selection_view(
+    SelectionView self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_sync_status_dto(SyncStatusDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_sync_status_dto(
+    SyncStatusDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer);
@@ -2255,13 +2484,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_u_32(int self, SseSerializer serializer);
 
   @protected
-  void sse_encode_box_autoadd_update_dto(UpdateDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_update_dto(
+    UpdateDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_voice_download_dto(VoiceDownloadDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_voice_download_dto(
+    VoiceDownloadDto self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_box_autoadd_voice_dto(VoiceDto self, SseSerializer serializer);
+  void sse_encode_box_autoadd_voice_dto(
+    VoiceDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_changes(Changes self, SseSerializer serializer);
@@ -2426,7 +2664,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_guard_rule_dto(GuardRuleDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_guard_verdict_dto(GuardVerdictDto self, SseSerializer serializer);
+  void sse_encode_guard_verdict_dto(
+    GuardVerdictDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_host_draft(HostDraft self, SseSerializer serializer);
@@ -2453,7 +2694,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_key_dto(KeyDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_keyboard_prompt_dto(KeyboardPromptDto self, SseSerializer serializer);
+  void sse_encode_keyboard_prompt_dto(
+    KeyboardPromptDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_known_host_dto(KnownHostDto self, SseSerializer serializer);
@@ -2471,88 +2715,157 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_agent_run_dto(List<AgentRunDto> self, SseSerializer serializer);
+  void sse_encode_list_agent_run_dto(
+    List<AgentRunDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_found_skill_dto(List<AiFoundSkillDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_found_skill_dto(
+    List<AiFoundSkillDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_preset_dto(List<AiPresetDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_preset_dto(
+    List<AiPresetDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_provider_dto(List<AiProviderDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_provider_dto(
+    List<AiProviderDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_search_dto(List<AiSearchDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_search_dto(
+    List<AiSearchDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_skill_dto(List<AiSkillDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_skill_dto(
+    List<AiSkillDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_tool_server_dto(List<AiToolServerDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_tool_server_dto(
+    List<AiToolServerDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_ai_use_dto(List<AiUseDto> self, SseSerializer serializer);
+  void sse_encode_list_ai_use_dto(
+    List<AiUseDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_auto_dry_dto(List<AutoDryDto> self, SseSerializer serializer);
+  void sse_encode_list_auto_dry_dto(
+    List<AutoDryDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_auto_dto(List<AutoDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_auto_kind_dto(List<AutoKindDto> self, SseSerializer serializer);
+  void sse_encode_list_auto_kind_dto(
+    List<AutoKindDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_auto_template_dto(List<AutoTemplateDto> self, SseSerializer serializer);
+  void sse_encode_list_auto_template_dto(
+    List<AutoTemplateDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_auto_test_dto(List<AutoTestDto> self, SseSerializer serializer);
+  void sse_encode_list_auto_test_dto(
+    List<AutoTestDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_big_row(List<BigRow> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_blame_change(List<BlameChange> self, SseSerializer serializer);
+  void sse_encode_list_blame_change(
+    List<BlameChange> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_block_info(List<BlockInfo> self, SseSerializer serializer);
+  void sse_encode_list_block_info(
+    List<BlockInfo> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_chat_kept_dto(List<ChatKeptDto> self, SseSerializer serializer);
+  void sse_encode_list_chat_kept_dto(
+    List<ChatKeptDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_chat_todo_dto(List<ChatTodoDto> self, SseSerializer serializer);
+  void sse_encode_list_chat_todo_dto(
+    List<ChatTodoDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_choice_dto(List<ChoiceDto> self, SseSerializer serializer);
+  void sse_encode_list_choice_dto(
+    List<ChoiceDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_commit_file(List<CommitFile> self, SseSerializer serializer);
+  void sse_encode_list_commit_file(
+    List<CommitFile> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_credit_dto(List<CreditDto> self, SseSerializer serializer);
+  void sse_encode_list_credit_dto(
+    List<CreditDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_device_dto(List<DeviceDto> self, SseSerializer serializer);
+  void sse_encode_list_device_dto(
+    List<DeviceDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_diff_line(List<DiffLine> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_dropped_item(List<DroppedItem> self, SseSerializer serializer);
+  void sse_encode_list_dropped_item(
+    List<DroppedItem> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_file_diff(List<FileDiff> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_file_entry(List<FileEntry> self, SseSerializer serializer);
+  void sse_encode_list_file_entry(
+    List<FileEntry> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_find_hit(List<FindHit> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_forward_dto(List<ForwardDto> self, SseSerializer serializer);
+  void sse_encode_list_forward_dto(
+    List<ForwardDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_gh_check(List<GhCheck> self, SseSerializer serializer);
@@ -2570,7 +2883,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_gh_label(List<GhLabel> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_gh_line_comment(List<GhLineComment> self, SseSerializer serializer);
+  void sse_encode_list_gh_line_comment(
+    List<GhLineComment> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_gh_person(List<GhPerson> self, SseSerializer serializer);
@@ -2582,13 +2898,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_git_ref(List<GitRef> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_graph_commit(List<GraphCommit> self, SseSerializer serializer);
+  void sse_encode_list_graph_commit(
+    List<GraphCommit> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_group_dto(List<GroupDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_guard_rule_dto(List<GuardRuleDto> self, SseSerializer serializer);
+  void sse_encode_list_guard_rule_dto(
+    List<GuardRuleDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_host_dto(List<HostDto> self, SseSerializer serializer);
@@ -2597,16 +2919,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_hunk(List<Hunk> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_identity_dto(List<IdentityDto> self, SseSerializer serializer);
+  void sse_encode_list_identity_dto(
+    List<IdentityDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_key_dto(List<KeyDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_keyboard_prompt_dto(List<KeyboardPromptDto> self, SseSerializer serializer);
+  void sse_encode_list_keyboard_prompt_dto(
+    List<KeyboardPromptDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_known_host_dto(List<KnownHostDto> self, SseSerializer serializer);
+  void sse_encode_list_known_host_dto(
+    List<KnownHostDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_lane(List<Lane> self, SseSerializer serializer);
@@ -2624,40 +2955,64 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_lsp_place(List<LspPlace> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_lsp_problem(List<LspProblem> self, SseSerializer serializer);
+  void sse_encode_list_lsp_problem(
+    List<LspProblem> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_md_block(List<MdBlock> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_open_entry(List<OpenEntry> self, SseSerializer serializer);
+  void sse_encode_list_open_entry(
+    List<OpenEntry> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_past_command(List<PastCommand> self, SseSerializer serializer);
+  void sse_encode_list_past_command(
+    List<PastCommand> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_pick_row(List<PickRow> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_pinned_tab(List<PinnedTab> self, SseSerializer serializer);
+  void sse_encode_list_pinned_tab(
+    List<PinnedTab> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_prim_i_32_strict(Int32List self, SseSerializer serializer);
+  void sse_encode_list_prim_i_32_strict(
+    Int32List self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_prim_u_32_strict(Uint32List self, SseSerializer serializer);
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_prim_u_8_strict(Uint8List self, SseSerializer serializer);
+  void sse_encode_list_prim_u_8_strict(
+    Uint8List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_ranked(List<Ranked> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_record_string_string(List<(String, String)> self, SseSerializer serializer);
+  void sse_encode_list_record_string_string(
+    List<(String, String)> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_row_data(List<RowData> self, SseSerializer serializer);
@@ -2666,25 +3021,43 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_run(List<Run> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_search_hit(List<SearchHit> self, SseSerializer serializer);
+  void sse_encode_list_search_hit(
+    List<SearchHit> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_snippet_dto(List<SnippetDto> self, SseSerializer serializer);
+  void sse_encode_list_snippet_dto(
+    List<SnippetDto> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_term_theme(List<TermTheme> self, SseSerializer serializer);
+  void sse_encode_list_term_theme(
+    List<TermTheme> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_tree_entry(List<TreeEntry> self, SseSerializer serializer);
+  void sse_encode_list_tree_entry(
+    List<TreeEntry> self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_list_tree_folder(List<TreeFolder> self, SseSerializer serializer);
+  void sse_encode_list_tree_folder(
+    List<TreeFolder> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_visit_dto(List<VisitDto> self, SseSerializer serializer);
 
   @protected
-  void sse_encode_list_voice_language(List<VoiceLanguage> self, SseSerializer serializer);
+  void sse_encode_list_voice_language(
+    List<VoiceLanguage> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_log_dto(LogDto self, SseSerializer serializer);
@@ -2759,13 +3132,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_auto_next_dto(AutoNextDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_auto_next_dto(
+    AutoNextDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_auto_scope_dto(AutoScopeDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_auto_scope_dto(
+    AutoScopeDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_big_state(BigState? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_big_state(
+    BigState? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_blame(Blame? self, SseSerializer serializer);
@@ -2774,52 +3156,97 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_bool(bool? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_completion_dto(CompletionDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_completion_dto(
+    CompletionDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_cursor_view(CursorView? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_cursor_view(
+    CursorView? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_file_entry(FileEntry? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_file_entry(
+    FileEntry? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_frame(Frame? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_gh_branch(GhBranch? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_gh_branch(
+    GhBranch? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_gh_label(GhLabel? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_gh_label(
+    GhLabel? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_gh_repo(GhRepo? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_gh_repo(
+    GhRepo? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_gh_user(GhUser? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_gh_user(
+    GhUser? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_git_view(GitView? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_git_view(
+    GitView? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_link_dto(LinkDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_link_dto(
+    LinkDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_lsp_status(LspStatus? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_lsp_status(
+    LspStatus? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_md_image(MdImage? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_md_image(
+    MdImage? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_pick_ask(PickAsk? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_pick_ask(
+    PickAsk? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_pick_info(PickInfo? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_pick_info(
+    PickInfo? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_quick_target(QuickTarget? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_quick_target(
+    QuickTarget? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_selection_view(SelectionView? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_selection_view(
+    SelectionView? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
@@ -2828,19 +3255,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_u_32(int? self, SseSerializer serializer);
 
   @protected
-  void sse_encode_opt_box_autoadd_update_dto(UpdateDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_update_dto(
+    UpdateDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_voice_download_dto(VoiceDownloadDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_voice_download_dto(
+    VoiceDownloadDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_box_autoadd_voice_dto(VoiceDto? self, SseSerializer serializer);
+  void sse_encode_opt_box_autoadd_voice_dto(
+    VoiceDto? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_list_prim_u_8_strict(Uint8List? self, SseSerializer serializer);
+  void sse_encode_opt_list_prim_u_8_strict(
+    Uint8List? self,
+    SseSerializer serializer,
+  );
 
   @protected
-  void sse_encode_opt_list_tree_entry(List<TreeEntry>? self, SseSerializer serializer);
+  void sse_encode_opt_list_tree_entry(
+    List<TreeEntry>? self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_past_command(PastCommand self, SseSerializer serializer);
@@ -2882,7 +3324,10 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_ranked(Ranked self, SseSerializer serializer);
 
   @protected
-  void sse_encode_record_string_string((String, String) self, SseSerializer serializer);
+  void sse_encode_record_string_string(
+    (String, String) self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_ref_kind(RefKind self, SseSerializer serializer);
@@ -2969,13 +3414,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_uploaded(Uploaded self, SseSerializer serializer);
 
   @protected
-  void sse_encode_vault_status_dto(VaultStatusDto self, SseSerializer serializer);
+  void sse_encode_vault_status_dto(
+    VaultStatusDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_visit_dto(VisitDto self, SseSerializer serializer);
 
   @protected
-  void sse_encode_voice_download_dto(VoiceDownloadDto self, SseSerializer serializer);
+  void sse_encode_voice_download_dto(
+    VoiceDownloadDto self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_voice_dto(VoiceDto self, SseSerializer serializer);

@@ -12,7 +12,8 @@ part 'update.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `make`, `running`, `start`, `updates`
 
 /// Points the updater at a stand-in for GitHub on this computer. Tests only.
-void updateUseFake({required String base}) => RustLib.instance.api.crateApiUpdateUpdateUseFake(base: base);
+void updateUseFake({required String base}) =>
+    RustLib.instance.api.crateApiUpdateUpdateUseFake(base: base);
 
 /// Asks GitHub now. False when it could not be asked.
 Future<bool> updateCheck() => RustLib.instance.api.crateApiUpdateUpdateCheck();
@@ -24,7 +25,8 @@ UpdateDto? updateShown() => RustLib.instance.api.crateApiUpdateUpdateShown();
 /// Downloads and checks the update, and starts the script that swaps the
 /// apps. True when it started: the app must quit now, so it can. What went
 /// wrong is in the stage.
-Future<bool> updateInstall() => RustLib.instance.api.crateApiUpdateUpdateInstall();
+Future<bool> updateInstall() =>
+    RustLib.instance.api.crateApiUpdateUpdateInstall();
 
 /// A newer Somme that is out.
 class UpdateDto {
@@ -58,7 +60,14 @@ class UpdateDto {
   });
 
   @override
-  int get hashCode => version.hashCode ^ running.hashCode ^ notes.hashCode ^ page.hashCode ^ installs.hashCode ^ why.hashCode ^ stage.hashCode;
+  int get hashCode =>
+      version.hashCode ^
+      running.hashCode ^
+      notes.hashCode ^
+      page.hashCode ^
+      installs.hashCode ^
+      why.hashCode ^
+      stage.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -79,7 +88,10 @@ sealed class UpdateStage with _$UpdateStage {
   const UpdateStage._();
 
   const factory UpdateStage.idle() = UpdateStage_Idle;
-  const factory UpdateStage.downloading({required int done, required int total}) = UpdateStage_Downloading;
+  const factory UpdateStage.downloading({
+    required int done,
+    required int total,
+  }) = UpdateStage_Downloading;
 
   /// The download is being checked.
   const factory UpdateStage.checking() = UpdateStage_Checking;

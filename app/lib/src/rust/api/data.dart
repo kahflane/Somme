@@ -12,104 +12,174 @@ part 'data.freezed.dart';
 // These functions are ignored because they are not marked as `pub`: `changed`, `forward_dto`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`, `from`, `from`
 
-Future<List<GroupDto>> groupsList() => RustLib.instance.api.crateApiDataGroupsList();
+Future<List<GroupDto>> groupsList() =>
+    RustLib.instance.api.crateApiDataGroupsList();
 
-Future<GroupDto> groupSave({String? id, required String name, String? parentId}) =>
-    RustLib.instance.api.crateApiDataGroupSave(id: id, name: name, parentId: parentId);
+Future<GroupDto> groupSave({
+  String? id,
+  required String name,
+  String? parentId,
+}) => RustLib.instance.api.crateApiDataGroupSave(
+  id: id,
+  name: name,
+  parentId: parentId,
+);
 
-Future<void> groupDelete({required String id}) => RustLib.instance.api.crateApiDataGroupDelete(id: id);
+Future<void> groupDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataGroupDelete(id: id);
 
-Future<List<HostDto>> hostsList() => RustLib.instance.api.crateApiDataHostsList();
+Future<List<HostDto>> hostsList() =>
+    RustLib.instance.api.crateApiDataHostsList();
 
-Future<HostDto> hostSave({required HostDraft draft}) => RustLib.instance.api.crateApiDataHostSave(draft: draft);
+Future<HostDto> hostSave({required HostDraft draft}) =>
+    RustLib.instance.api.crateApiDataHostSave(draft: draft);
 
 /// Reads typed text as a server to connect to. None when it is not one.
-QuickTarget? quickTarget({required String text}) => RustLib.instance.api.crateApiDataQuickTarget(text: text);
+QuickTarget? quickTarget({required String text}) =>
+    RustLib.instance.api.crateApiDataQuickTarget(text: text);
 
 /// Saves typed text like `user@host:2222` as a new host, ready to connect to.
-Future<HostDto> hostQuickSave({required String text, String? groupId}) => RustLib.instance.api.crateApiDataHostQuickSave(text: text, groupId: groupId);
+Future<HostDto> hostQuickSave({required String text, String? groupId}) =>
+    RustLib.instance.api.crateApiDataHostQuickSave(
+      text: text,
+      groupId: groupId,
+    );
 
 /// Which of `texts` match what was typed, best first. All typed letters must
 /// be there in order. Equal scores keep their order.
-List<Ranked> rank({required String query, required List<String> texts}) => RustLib.instance.api.crateApiDataRank(query: query, texts: texts);
+List<Ranked> rank({required String query, required List<String> texts}) =>
+    RustLib.instance.api.crateApiDataRank(query: query, texts: texts);
 
-Future<void> hostDelete({required String id}) => RustLib.instance.api.crateApiDataHostDelete(id: id);
+Future<void> hostDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataHostDelete(id: id);
 
 /// Adds the hosts in `~/.ssh/config` that are not saved yet. Gives how many.
-Future<int> importSshConfig() => RustLib.instance.api.crateApiDataImportSshConfig();
+Future<int> importSshConfig() =>
+    RustLib.instance.api.crateApiDataImportSshConfig();
 
-Future<List<IdentityDto>> identitiesList() => RustLib.instance.api.crateApiDataIdentitiesList();
+Future<List<IdentityDto>> identitiesList() =>
+    RustLib.instance.api.crateApiDataIdentitiesList();
 
-Future<IdentityDto> identitySave({String? id, required String label, required String username, required SecretChange password, String? keyId}) =>
-    RustLib.instance.api.crateApiDataIdentitySave(id: id, label: label, username: username, password: password, keyId: keyId);
+Future<IdentityDto> identitySave({
+  String? id,
+  required String label,
+  required String username,
+  required SecretChange password,
+  String? keyId,
+}) => RustLib.instance.api.crateApiDataIdentitySave(
+  id: id,
+  label: label,
+  username: username,
+  password: password,
+  keyId: keyId,
+);
 
-Future<void> identityDelete({required String id}) => RustLib.instance.api.crateApiDataIdentityDelete(id: id);
+Future<void> identityDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataIdentityDelete(id: id);
 
 Future<List<KeyDto>> keysList() => RustLib.instance.api.crateApiDataKeysList();
 
-Future<KeyDto> keyImport({required String label, required String privateKey, String? passphrase}) =>
-    RustLib.instance.api.crateApiDataKeyImport(label: label, privateKey: privateKey, passphrase: passphrase);
+Future<KeyDto> keyImport({
+  required String label,
+  required String privateKey,
+  String? passphrase,
+}) => RustLib.instance.api.crateApiDataKeyImport(
+  label: label,
+  privateKey: privateKey,
+  passphrase: passphrase,
+);
 
 /// Makes a new key. `algorithm` is `ed25519`, `rsa` or `ecdsa`.
-Future<KeyDto> keyGenerate({required String label, required String algorithm}) =>
-    RustLib.instance.api.crateApiDataKeyGenerate(label: label, algorithm: algorithm);
+Future<KeyDto> keyGenerate({
+  required String label,
+  required String algorithm,
+}) => RustLib.instance.api.crateApiDataKeyGenerate(
+  label: label,
+  algorithm: algorithm,
+);
 
-Future<KeyDto> keyRename({required String id, required String label}) => RustLib.instance.api.crateApiDataKeyRename(id: id, label: label);
+Future<KeyDto> keyRename({required String id, required String label}) =>
+    RustLib.instance.api.crateApiDataKeyRename(id: id, label: label);
 
-Future<void> keyDelete({required String id}) => RustLib.instance.api.crateApiDataKeyDelete(id: id);
+Future<void> keyDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataKeyDelete(id: id);
 
-Future<List<SnippetDto>> snippetsList() => RustLib.instance.api.crateApiDataSnippetsList();
+Future<List<SnippetDto>> snippetsList() =>
+    RustLib.instance.api.crateApiDataSnippetsList();
 
-Future<SnippetDto> snippetSave({String? id, required String label, required String script}) =>
-    RustLib.instance.api.crateApiDataSnippetSave(id: id, label: label, script: script);
+Future<SnippetDto> snippetSave({
+  String? id,
+  required String label,
+  required String script,
+}) => RustLib.instance.api.crateApiDataSnippetSave(
+  id: id,
+  label: label,
+  script: script,
+);
 
-Future<void> snippetDelete({required String id}) => RustLib.instance.api.crateApiDataSnippetDelete(id: id);
+Future<void> snippetDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataSnippetDelete(id: id);
 
-Future<List<ForwardDto>> forwardsList() => RustLib.instance.api.crateApiDataForwardsList();
+Future<List<ForwardDto>> forwardsList() =>
+    RustLib.instance.api.crateApiDataForwardsList();
 
-Future<ForwardDto> forwardSave({required ForwardDraft draft}) => RustLib.instance.api.crateApiDataForwardSave(draft: draft);
+Future<ForwardDto> forwardSave({required ForwardDraft draft}) =>
+    RustLib.instance.api.crateApiDataForwardSave(draft: draft);
 
-Future<void> forwardDelete({required String id}) => RustLib.instance.api.crateApiDataForwardDelete(id: id);
+Future<void> forwardDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataForwardDelete(id: id);
 
-Future<void> forwardStart({required String id}) => RustLib.instance.api.crateApiDataForwardStart(id: id);
+Future<void> forwardStart({required String id}) =>
+    RustLib.instance.api.crateApiDataForwardStart(id: id);
 
-Future<void> forwardStop({required String id}) => RustLib.instance.api.crateApiDataForwardStop(id: id);
+Future<void> forwardStop({required String id}) =>
+    RustLib.instance.api.crateApiDataForwardStop(id: id);
 
-Future<List<KnownHostDto>> knownHostsList() => RustLib.instance.api.crateApiDataKnownHostsList();
+Future<List<KnownHostDto>> knownHostsList() =>
+    RustLib.instance.api.crateApiDataKnownHostsList();
 
-Future<void> knownHostDelete({required String id}) => RustLib.instance.api.crateApiDataKnownHostDelete(id: id);
+Future<void> knownHostDelete({required String id}) =>
+    RustLib.instance.api.crateApiDataKnownHostDelete(id: id);
 
 /// Who is signed in, from the saved profile. Does not touch the keychain.
 Future<AccountDto> account() => RustLib.instance.api.crateApiDataAccount();
 
 /// Reads the sign-in from the keychain and starts background sync. Call
 /// once the vault is first used, since the keychain may ask the user.
-Future<AccountDto> accountLoad() => RustLib.instance.api.crateApiDataAccountLoad();
+Future<AccountDto> accountLoad() =>
+    RustLib.instance.api.crateApiDataAccountLoad();
 
 /// Opens GitHub in the browser and waits for the sign-in to finish.
-Future<AccountDto> signInWithGithub() => RustLib.instance.api.crateApiDataSignInWithGithub();
+Future<AccountDto> signInWithGithub() =>
+    RustLib.instance.api.crateApiDataSignInWithGithub();
 
 Future<void> cancelSignIn() => RustLib.instance.api.crateApiDataCancelSignIn();
 
 Future<AccountDto> signOut() => RustLib.instance.api.crateApiDataSignOut();
 
 /// The signed-in user's GitHub picture, as image bytes.
-Future<Uint8List?> accountAvatar() => RustLib.instance.api.crateApiDataAccountAvatar();
+Future<Uint8List?> accountAvatar() =>
+    RustLib.instance.api.crateApiDataAccountAvatar();
 
-Future<SyncStatusDto> syncStatus() => RustLib.instance.api.crateApiDataSyncStatus();
+Future<SyncStatusDto> syncStatus() =>
+    RustLib.instance.api.crateApiDataSyncStatus();
 
 Future<SyncStatusDto> syncNow() => RustLib.instance.api.crateApiDataSyncNow();
 
-Future<List<PinnedTab>> pinnedLoad() => RustLib.instance.api.crateApiDataPinnedLoad();
+Future<List<PinnedTab>> pinnedLoad() =>
+    RustLib.instance.api.crateApiDataPinnedLoad();
 
-Future<void> pinnedSave({required List<PinnedTab> tabs}) => RustLib.instance.api.crateApiDataPinnedSave(tabs: tabs);
+Future<void> pinnedSave({required List<PinnedTab> tabs}) =>
+    RustLib.instance.api.crateApiDataPinnedSave(tabs: tabs);
 
 /// The recorded sessions of one host, or of this computer's own terminals
 /// when `host_id` is None. Newest first.
-Future<List<LogDto>> logsList({String? hostId}) => RustLib.instance.api.crateApiDataLogsList(hostId: hostId);
+Future<List<LogDto>> logsList({String? hostId}) =>
+    RustLib.instance.api.crateApiDataLogsList(hostId: hostId);
 
 /// Deletes recordings by their file names. They cannot be brought back.
-Future<void> logsDelete({required List<String> files}) => RustLib.instance.api.crateApiDataLogsDelete(files: files);
+Future<void> logsDelete({required List<String> files}) =>
+    RustLib.instance.api.crateApiDataLogsDelete(files: files);
 
 class AccountDto {
   final bool signedIn;
@@ -119,10 +189,16 @@ class AccountDto {
   final String? name;
   final String? avatarUrl;
 
-  const AccountDto({required this.signedIn, this.login, this.name, this.avatarUrl});
+  const AccountDto({
+    required this.signedIn,
+    this.login,
+    this.name,
+    this.avatarUrl,
+  });
 
   @override
-  int get hashCode => signedIn.hashCode ^ login.hashCode ^ name.hashCode ^ avatarUrl.hashCode;
+  int get hashCode =>
+      signedIn.hashCode ^ login.hashCode ^ name.hashCode ^ avatarUrl.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -158,7 +234,14 @@ class ForwardDraft {
 
   @override
   int get hashCode =>
-      id.hashCode ^ label.hashCode ^ hostId.hashCode ^ kind.hashCode ^ bindAddress.hashCode ^ bindPort.hashCode ^ targetHost.hashCode ^ targetPort.hashCode;
+      id.hashCode ^
+      label.hashCode ^
+      hostId.hashCode ^
+      kind.hashCode ^
+      bindAddress.hashCode ^
+      bindPort.hashCode ^
+      targetHost.hashCode ^
+      targetPort.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -242,7 +325,12 @@ class GroupDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is GroupDto && runtimeType == other.runtimeType && id == other.id && name == other.name && parentId == other.parentId;
+      identical(this, other) ||
+      other is GroupDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          name == other.name &&
+          parentId == other.parentId;
 }
 
 class HostDraft {
@@ -408,10 +496,21 @@ class IdentityDto {
   final bool hasPassword;
   final String? keyId;
 
-  const IdentityDto({required this.id, required this.label, required this.username, required this.hasPassword, this.keyId});
+  const IdentityDto({
+    required this.id,
+    required this.label,
+    required this.username,
+    required this.hasPassword,
+    this.keyId,
+  });
 
   @override
-  int get hashCode => id.hashCode ^ label.hashCode ^ username.hashCode ^ hasPassword.hashCode ^ keyId.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      label.hashCode ^
+      username.hashCode ^
+      hasPassword.hashCode ^
+      keyId.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -446,7 +545,13 @@ class KeyDto {
 
   @override
   int get hashCode =>
-      id.hashCode ^ label.hashCode ^ algorithm.hashCode ^ publicKey.hashCode ^ fingerprint.hashCode ^ hasPassphrase.hashCode ^ createdAt.hashCode;
+      id.hashCode ^
+      label.hashCode ^
+      algorithm.hashCode ^
+      publicKey.hashCode ^
+      fingerprint.hashCode ^
+      hasPassphrase.hashCode ^
+      createdAt.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -470,10 +575,23 @@ class KnownHostDto {
   final String fingerprint;
   final int createdAt;
 
-  const KnownHostDto({required this.id, required this.host, required this.port, required this.keyType, required this.fingerprint, required this.createdAt});
+  const KnownHostDto({
+    required this.id,
+    required this.host,
+    required this.port,
+    required this.keyType,
+    required this.fingerprint,
+    required this.createdAt,
+  });
 
   @override
-  int get hashCode => id.hashCode ^ host.hashCode ^ port.hashCode ^ keyType.hashCode ^ fingerprint.hashCode ^ createdAt.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      host.hashCode ^
+      port.hashCode ^
+      keyType.hashCode ^
+      fingerprint.hashCode ^
+      createdAt.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -500,10 +618,21 @@ class LogDto {
   /// The size of the recording, in bytes.
   final int size;
 
-  const LogDto({required this.file, required this.label, this.hostId, required this.startedAt, required this.size});
+  const LogDto({
+    required this.file,
+    required this.label,
+    this.hostId,
+    required this.startedAt,
+    required this.size,
+  });
 
   @override
-  int get hashCode => file.hashCode ^ label.hashCode ^ hostId.hashCode ^ startedAt.hashCode ^ size.hashCode;
+  int get hashCode =>
+      file.hashCode ^
+      label.hashCode ^
+      hostId.hashCode ^
+      startedAt.hashCode ^
+      size.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -530,7 +659,11 @@ class PinnedTab {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is PinnedTab && runtimeType == other.runtimeType && hostId == other.hostId && dir == other.dir;
+      identical(this, other) ||
+      other is PinnedTab &&
+          runtimeType == other.runtimeType &&
+          hostId == other.hostId &&
+          dir == other.dir;
 }
 
 /// Where typed text like `user@host:2222` or `ssh -p 2222 user@host` points.
@@ -547,7 +680,11 @@ class QuickTarget {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is QuickTarget && runtimeType == other.runtimeType && user == other.user && address == other.address && port == other.port;
+      other is QuickTarget &&
+          runtimeType == other.runtimeType &&
+          user == other.user &&
+          address == other.address &&
+          port == other.port;
 }
 
 /// One text that matched a search, and how well.
@@ -563,7 +700,11 @@ class Ranked {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Ranked && runtimeType == other.runtimeType && index == other.index && score == other.score;
+      identical(this, other) ||
+      other is Ranked &&
+          runtimeType == other.runtimeType &&
+          index == other.index &&
+          score == other.score;
 }
 
 @freezed
@@ -580,12 +721,21 @@ class SnippetDto {
   final String label;
   final String script;
 
-  const SnippetDto({required this.id, required this.label, required this.script});
+  const SnippetDto({
+    required this.id,
+    required this.label,
+    required this.script,
+  });
 
   @override
   int get hashCode => id.hashCode ^ label.hashCode ^ script.hashCode;
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is SnippetDto && runtimeType == other.runtimeType && id == other.id && label == other.label && script == other.script;
+      identical(this, other) ||
+      other is SnippetDto &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          label == other.label &&
+          script == other.script;
 }

@@ -4,6 +4,7 @@ pub mod app;
 pub mod auto_chat;
 pub mod automations;
 pub mod big;
+pub mod board;
 pub mod credits;
 pub mod data;
 pub mod devices;

@@ -11,17 +11,22 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 /// The changes not committed yet in the repo that holds `dir`, or what
 /// commit `commit` changed there.
-Future<Changes> gitChanges({required String dir, String? commit}) => RustLib.instance.api.crateApiGitGitChanges(dir: dir, commit: commit);
+Future<Changes> gitChanges({required String dir, String? commit}) =>
+    RustLib.instance.api.crateApiGitGitChanges(dir: dir, commit: commit);
 
 /// How many commits are read at a time.
 int gitGraphPage() => RustLib.instance.api.crateApiGitGitGraphPage();
 
 /// The newest `count` commits of every branch and tag in the repo that holds
 /// `dir`, laid out as a graph.
-Future<Graph> gitGraph({required String dir, required int count}) => RustLib.instance.api.crateApiGitGitGraph(dir: dir, count: count);
+Future<Graph> gitGraph({required String dir, required int count}) =>
+    RustLib.instance.api.crateApiGitGitGraph(dir: dir, count: count);
 
 /// Reads commit `sha` in the repo at `root`.
-Future<CommitDetails> gitCommitDetails({required String root, required String sha}) => RustLib.instance.api.crateApiGitGitCommitDetails(root: root, sha: sha);
+Future<CommitDetails> gitCommitDetails({
+  required String root,
+  required String sha,
+}) => RustLib.instance.api.crateApiGitGitCommitDetails(root: root, sha: sha);
 
 class Changes {
   /// The repo's top folder.
@@ -31,14 +36,23 @@ class Changes {
   final String branch;
   final List<FileDiff> files;
 
-  const Changes({required this.root, required this.branch, required this.files});
+  const Changes({
+    required this.root,
+    required this.branch,
+    required this.files,
+  });
 
   @override
   int get hashCode => root.hashCode ^ branch.hashCode ^ files.hashCode;
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Changes && runtimeType == other.runtimeType && root == other.root && branch == other.branch && files == other.files;
+      identical(this, other) ||
+      other is Changes &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          branch == other.branch &&
+          files == other.files;
 }
 
 /// What a commit says and changed.
@@ -47,7 +61,11 @@ class CommitDetails {
   final String email;
   final List<CommitFile> files;
 
-  const CommitDetails({required this.message, required this.email, required this.files});
+  const CommitDetails({
+    required this.message,
+    required this.email,
+    required this.files,
+  });
 
   @override
   int get hashCode => message.hashCode ^ email.hashCode ^ files.hashCode;
@@ -55,7 +73,11 @@ class CommitDetails {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is CommitDetails && runtimeType == other.runtimeType && message == other.message && email == other.email && files == other.files;
+      other is CommitDetails &&
+          runtimeType == other.runtimeType &&
+          message == other.message &&
+          email == other.email &&
+          files == other.files;
 }
 
 class CommitFile {
@@ -73,7 +95,11 @@ class CommitFile {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is CommitFile && runtimeType == other.runtimeType && path == other.path && added == other.added && removed == other.removed;
+      other is CommitFile &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          added == other.added &&
+          removed == other.removed;
 }
 
 class DiffLine {
@@ -89,12 +115,18 @@ class DiffLine {
   const DiffLine({required this.kind, this.old, this.new_, required this.text});
 
   @override
-  int get hashCode => kind.hashCode ^ old.hashCode ^ new_.hashCode ^ text.hashCode;
+  int get hashCode =>
+      kind.hashCode ^ old.hashCode ^ new_.hashCode ^ text.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is DiffLine && runtimeType == other.runtimeType && kind == other.kind && old == other.old && new_ == other.new_ && text == other.text;
+      other is DiffLine &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          old == other.old &&
+          new_ == other.new_ &&
+          text == other.text;
 }
 
 class FileDiff {
@@ -122,7 +154,14 @@ class FileDiff {
   });
 
   @override
-  int get hashCode => path.hashCode ^ oldPath.hashCode ^ status.hashCode ^ added.hashCode ^ removed.hashCode ^ binary.hashCode ^ hunks.hashCode;
+  int get hashCode =>
+      path.hashCode ^
+      oldPath.hashCode ^
+      status.hashCode ^
+      added.hashCode ^
+      removed.hashCode ^
+      binary.hashCode ^
+      hunks.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -158,7 +197,12 @@ class GitRef {
   int get hashCode => name.hashCode ^ kind.hashCode;
 
   @override
-  bool operator ==(Object other) => identical(this, other) || other is GitRef && runtimeType == other.runtimeType && name == other.name && kind == other.kind;
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is GitRef &&
+          runtimeType == other.runtimeType &&
+          name == other.name &&
+          kind == other.kind;
 }
 
 class Graph {
@@ -172,15 +216,26 @@ class Graph {
   /// How many columns the widest row needs.
   final int lanes;
 
-  const Graph({required this.root, required this.commits, required this.more, required this.lanes});
+  const Graph({
+    required this.root,
+    required this.commits,
+    required this.more,
+    required this.lanes,
+  });
 
   @override
-  int get hashCode => root.hashCode ^ commits.hashCode ^ more.hashCode ^ lanes.hashCode;
+  int get hashCode =>
+      root.hashCode ^ commits.hashCode ^ more.hashCode ^ lanes.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Graph && runtimeType == other.runtimeType && root == other.root && commits == other.commits && more == other.more && lanes == other.lanes;
+      other is Graph &&
+          runtimeType == other.runtimeType &&
+          root == other.root &&
+          commits == other.commits &&
+          more == other.more &&
+          lanes == other.lanes;
 }
 
 /// A commit, and how its row of the graph is drawn.
@@ -271,7 +326,11 @@ class Hunk {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Hunk && runtimeType == other.runtimeType && header == other.header && lines == other.lines;
+      identical(this, other) ||
+      other is Hunk &&
+          runtimeType == other.runtimeType &&
+          header == other.header &&
+          lines == other.lines;
 }
 
 /// One line of the graph, in a column, with the color number of its branch.
@@ -286,7 +345,11 @@ class Lane {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is Lane && runtimeType == other.runtimeType && column == other.column && color == other.color;
+      identical(this, other) ||
+      other is Lane &&
+          runtimeType == other.runtimeType &&
+          column == other.column &&
+          color == other.color;
 }
 
 enum LineKind {

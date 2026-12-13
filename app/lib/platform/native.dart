@@ -32,6 +32,19 @@ class Native {
     return _send('notify', {'title': title, 'body': body});
   }
 
+  /// The picture on the clipboard, or null. Only the Mac says so far.
+  static Future<Uint8List?> pasteImage() async {
+    if (!Platform.isMacOS) return null;
+    _start();
+    try {
+      return await _channel.invokeMethod<Uint8List>('pasteImage');
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
   /// Shows the bar that says [who] uses this computer's screen, or takes
   /// it away when [who] is null.
   static Future<void> screenBar(String? who) {

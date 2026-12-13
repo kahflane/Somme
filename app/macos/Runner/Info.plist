@@ -31,6 +31,17 @@
 			<array><string>public.text</string><string>public.json</string><string>public.xml</string></array>
 		</dict>
 		<dict>
+			<!-- Somme's own boards: Somme is the app that opens them. -->
+			<key>CFBundleTypeName</key>
+			<string>Somme Board</string>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>LSHandlerRank</key>
+			<string>Owner</string>
+			<key>CFBundleTypeExtensions</key>
+			<array><string>board</string></array>
+		</dict>
+		<dict>
 			<!-- Kinds macOS has no name for, by extension. Keep in step with EXTENSIONS in crates/somme-core/src/open_with.rs: a test checks. -->
 			<key>CFBundleTypeName</key>
 			<string>Source</string>

@@ -14,15 +14,26 @@ part 'search.freezed.dart';
 int searchMaxHits() => RustLib.instance.api.crateApiSearchSearchMaxHits();
 
 /// The home folder on this computer.
-String? searchLocalHome() => RustLib.instance.api.crateApiSearchSearchLocalHome();
+String? searchLocalHome() =>
+    RustLib.instance.api.crateApiSearchSearchLocalHome();
 
 /// Looks for `query` and sends hits as they turn up, then `Done`. `id` is
 /// the app's own number for this search, for [`search_stop`].
-Stream<SearchEvent> searchRun({required int id, required SearchPlace place, required FindKind find, required String query}) =>
-    RustLib.instance.api.crateApiSearchSearchRun(id: id, place: place, find: find, query: query);
+Stream<SearchEvent> searchRun({
+  required int id,
+  required SearchPlace place,
+  required FindKind find,
+  required String query,
+}) => RustLib.instance.api.crateApiSearchSearchRun(
+  id: id,
+  place: place,
+  find: find,
+  query: query,
+);
 
 /// Tells a search to stop. Nothing more comes from it.
-void searchStop({required int id}) => RustLib.instance.api.crateApiSearchSearchStop(id: id);
+void searchStop({required int id}) =>
+    RustLib.instance.api.crateApiSearchSearchStop(id: id);
 
 enum FindKind {
   /// Files and folders whose names hold the query.
@@ -52,15 +63,26 @@ class SearchHit {
   /// For text: the line.
   final String? text;
 
-  const SearchHit({required this.path, required this.folder, this.line, this.text});
+  const SearchHit({
+    required this.path,
+    required this.folder,
+    this.line,
+    this.text,
+  });
 
   @override
-  int get hashCode => path.hashCode ^ folder.hashCode ^ line.hashCode ^ text.hashCode;
+  int get hashCode =>
+      path.hashCode ^ folder.hashCode ^ line.hashCode ^ text.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is SearchHit && runtimeType == other.runtimeType && path == other.path && folder == other.folder && line == other.line && text == other.text;
+      other is SearchHit &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          folder == other.folder &&
+          line == other.line &&
+          text == other.text;
 }
 
 @freezed
@@ -68,7 +90,8 @@ sealed class SearchPlace with _$SearchPlace {
   const SearchPlace._();
 
   /// A folder where a terminal's shell runs: this computer or its server.
-  const factory SearchPlace.shell({required int term, required String dir}) = SearchPlace_Shell;
+  const factory SearchPlace.shell({required int term, required String dir}) =
+      SearchPlace_Shell;
 
   /// A folder on this computer.
   const factory SearchPlace.folder({required String dir}) = SearchPlace_Folder;

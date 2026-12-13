@@ -13,37 +13,69 @@ part 'files.freezed.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `from`, `from`
 
 /// Connects to a host for files. May ask for a password or to trust its key.
-Future<FileSession> filesOpen({required String hostId}) => RustLib.instance.api.crateApiFilesFilesOpen(hostId: hostId);
+Future<FileSession> filesOpen({required String hostId}) =>
+    RustLib.instance.api.crateApiFilesFilesOpen(hostId: hostId);
 
-Future<void> filesClose({required String session}) => RustLib.instance.api.crateApiFilesFilesClose(session: session);
+Future<void> filesClose({required String session}) =>
+    RustLib.instance.api.crateApiFilesFilesClose(session: session);
 
 /// The user's home folder on this computer.
 String filesHome() => RustLib.instance.api.crateApiFilesFilesHome();
 
 /// `name` inside `dir`, written the way that place writes paths.
-String filesJoin({required Place place, required String dir, required String name}) =>
-    RustLib.instance.api.crateApiFilesFilesJoin(place: place, dir: dir, name: name);
+String filesJoin({
+  required Place place,
+  required String dir,
+  required String name,
+}) => RustLib.instance.api.crateApiFilesFilesJoin(
+  place: place,
+  dir: dir,
+  name: name,
+);
 
 /// The folder above `path`. None at the top.
-String? filesParent({required Place place, required String path}) => RustLib.instance.api.crateApiFilesFilesParent(place: place, path: path);
+String? filesParent({required Place place, required String path}) =>
+    RustLib.instance.api.crateApiFilesFilesParent(place: place, path: path);
 
 /// Describes a file on this computer, such as one dropped onto the window.
-FileEntry? filesLocalEntry({required String path}) => RustLib.instance.api.crateApiFilesFilesLocalEntry(path: path);
+FileEntry? filesLocalEntry({required String path}) =>
+    RustLib.instance.api.crateApiFilesFilesLocalEntry(path: path);
 
-Future<List<FileEntry>> filesList({required Place place, required String path}) => RustLib.instance.api.crateApiFilesFilesList(place: place, path: path);
+Future<List<FileEntry>> filesList({
+  required Place place,
+  required String path,
+}) => RustLib.instance.api.crateApiFilesFilesList(place: place, path: path);
 
-Future<void> filesMkdir({required Place place, required String path}) => RustLib.instance.api.crateApiFilesFilesMkdir(place: place, path: path);
+Future<void> filesMkdir({required Place place, required String path}) =>
+    RustLib.instance.api.crateApiFilesFilesMkdir(place: place, path: path);
 
-Future<void> filesRename({required Place place, required String from, required String to}) =>
-    RustLib.instance.api.crateApiFilesFilesRename(place: place, from: from, to: to);
+Future<void> filesRename({
+  required Place place,
+  required String from,
+  required String to,
+}) => RustLib.instance.api.crateApiFilesFilesRename(
+  place: place,
+  from: from,
+  to: to,
+);
 
 /// Deletes a file, or a folder with everything in it.
-Future<void> filesRemove({required Place place, required FileEntry entry}) => RustLib.instance.api.crateApiFilesFilesRemove(place: place, entry: entry);
+Future<void> filesRemove({required Place place, required FileEntry entry}) =>
+    RustLib.instance.api.crateApiFilesFilesRemove(place: place, entry: entry);
 
 /// Copies a file or folder into `dest_dir` of `to`. Files with the same name
 /// are replaced. Returns how many files were copied.
-Future<int> filesCopy({required Place from, required FileEntry entry, required Place to, required String destDir}) =>
-    RustLib.instance.api.crateApiFilesFilesCopy(from: from, entry: entry, to: to, destDir: destDir);
+Future<int> filesCopy({
+  required Place from,
+  required FileEntry entry,
+  required Place to,
+  required String destDir,
+}) => RustLib.instance.api.crateApiFilesFilesCopy(
+  from: from,
+  entry: entry,
+  to: to,
+  destDir: destDir,
+);
 
 class FileEntry {
   final String name;
@@ -69,7 +101,14 @@ class FileEntry {
   });
 
   @override
-  int get hashCode => name.hashCode ^ path.hashCode ^ isDir.hashCode ^ isSymlink.hashCode ^ size.hashCode ^ modifiedAt.hashCode ^ permissions.hashCode;
+  int get hashCode =>
+      name.hashCode ^
+      path.hashCode ^
+      isDir.hashCode ^
+      isSymlink.hashCode ^
+      size.hashCode ^
+      modifiedAt.hashCode ^
+      permissions.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -98,7 +137,12 @@ class FileSession {
   int get hashCode => id.hashCode ^ home.hashCode;
 
   @override
-  bool operator ==(Object other) => identical(this, other) || other is FileSession && runtimeType == other.runtimeType && id == other.id && home == other.home;
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FileSession &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          home == other.home;
 }
 
 @freezed

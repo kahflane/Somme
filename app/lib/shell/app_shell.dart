@@ -14,6 +14,9 @@ import '../core/core.dart';
 import '../core/work_tab.dart';
 import '../features/editor/editor_actions.dart';
 import '../features/editor/editor_pane.dart';
+import '../features/board/board_present.dart';
+import '../features/board/board_tab.dart';
+import '../features/board/board_view.dart';
 import '../features/devices/computers_page.dart';
 import '../features/files/files_page.dart';
 import '../features/git/changes.dart';
@@ -83,6 +86,7 @@ class AppShell extends StatelessWidget {
         os.appShortcut(LogicalKeyboardKey.keyT): work.openLocal,
         os.appShortcutMore(LogicalKeyboardKey.keyU): () => work.go(Section.automations),
         os.appShortcut(LogicalKeyboardKey.keyN): work.newEditor,
+        os.appShortcutMore(LogicalKeyboardKey.keyN): work.newBoard,
         os.appShortcut(LogicalKeyboardKey.keyO): work.pickFiles,
         // Closes the pane with the keyboard, and the tab with its last pane.
         os.appShortcut(LogicalKeyboardKey.keyW): () => closeFront(context),
@@ -183,6 +187,7 @@ class AppShell extends StatelessWidget {
                                             TermTab() => TermTabView(tab: tab, front: tab == work.active),
                                             EditorTab() => EditorPane(group: tab.group, front: tab == work.active, ownTab: true),
                                             ChangesTab() => ChangesView(tab: tab),
+                                            BoardTab() => BoardView(tab: tab, front: tab == work.active),
                                             _ => const SizedBox.shrink(),
                                           },
                                         ),
@@ -540,6 +545,14 @@ class _TabListState extends State<_TabList> {
       return (key: 'dir $dir', name: _shortFolder(short), full: short, icon: LucideIcons.folder);
     }
     if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), full: tab.dir, icon: LucideIcons.folder);
+    // A board groups with its folder, or with the other new ones.
+    if (tab is BoardTab) {
+      final path = tab.path;
+      if (path == null || tab.scratch) return (key: 'boards', name: 'Boards', full: 'Boards not saved yet', icon: LucideIcons.presentation);
+      final dir = path.substring(0, path.lastIndexOf('/').clamp(0, path.length));
+      final short = dir.startsWith('/private/') ? dir.substring(8) : dir;
+      return (key: 'dir $short', name: _shortFolder(short), full: short, icon: LucideIcons.folder);
+    }
     return (key: 'other', name: 'Other', full: 'Other tabs', icon: LucideIcons.layers);
   }
 
@@ -1086,6 +1099,29 @@ class _TabStripState extends State<_TabStrip> {
                             },
                           ),
                           if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms), const _PanesButton()],
+                          // A board: AI, then Present, the main thing, last.
+                          if (work.active case final BoardTab board) ...[
+                            WIconButton(
+                              icon: LucideIcons.sparkles,
+                              label: 'Draw with AI (${os.shortcutLabel('J')})',
+                              size: 30,
+                              iconSize: 14,
+                              onTap: board.aiAsk.bump,
+                            ),
+                            const SizedBox(width: 6),
+                            WButton(
+                              label: 'Present',
+                              icon: LucideIcons.play,
+                              primary: true,
+                              height: 28,
+                              onTap: () => Navigator.of(context, rootNavigator: true).push(
+                                PageRouteBuilder<void>(
+                                  pageBuilder: (context, a, b) => Present(board: board.board),
+                                  transitionsBuilder: (context, a, b, child) => FadeTransition(opacity: a, child: child),
+                                ),
+                              ),
+                            ),
+                          ],
                           if (work.pane != null && !work.pane!.replay)
                             ListenableBuilder(
                               listenable: core.settings,
@@ -1420,6 +1456,7 @@ class _NewTabButton extends StatelessWidget {
             for (final d in core.devices.others)
               MenuEntry('Terminal on ${d.name}', icon: d.os == 'macos' ? LucideIcons.laptop : LucideIcons.monitor, onTap: () => work.openDevice(d.id, d.name)),
             MenuEntry('Text Editor', icon: LucideIcons.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
+            MenuEntry('Board', icon: LucideIcons.presentation, hint: os.appShortcutMoreLabel('N'), onTap: work.newBoard),
             MenuEntry('Open File…', icon: LucideIcons.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
           ],
         ),
@@ -1684,7 +1721,9 @@ class _TabChipState extends State<_TabChip> {
                 final onFill = widget.vertical && active;
                 final Widget mark = pane == null
                     ? Icon(
-                        tab is ChangesTab ? (tab.commit != null ? LucideIcons.gitCommitHorizontal : LucideIcons.fileDiff) : LucideIcons.fileCode,
+                        tab is ChangesTab
+                            ? (tab.commit != null ? LucideIcons.gitCommitHorizontal : LucideIcons.fileDiff)
+                            : (tab is BoardTab ? LucideIcons.presentation : LucideIcons.fileCode),
                         size: 13,
                         color: onFill ? t.onAccent : (active ? t.accentText : t.t2),
                       )
@@ -1750,7 +1789,7 @@ class _TabChipState extends State<_TabChip> {
                         child: Icon(LucideIcons.pin, size: 11, color: t.t3),
                       ),
                     // A file in the tab has changes that are not saved yet.
-                    if (tab is EditorTab && tab.group.files.any((file) => file.dirty && !file.scratch))
+                    if ((tab is EditorTab && tab.group.files.any((file) => file.dirty && !file.scratch)) || (tab is BoardTab && tab.dirty))
                       Padding(
                         padding: const EdgeInsets.only(left: 5, right: 3),
                         child: Container(

@@ -7,10 +7,12 @@ import 'package:file_selector/file_selector.dart' as picker;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show Axis;
 import 'package:flutter/services.dart';
+import 'package:path/path.dart' as p;
 import 'package:flutter/widgets.dart' show AppLifecycleListener, GlobalKey, NavigatorState, WidgetsBinding;
 
 import '../features/agents/agents_model.dart';
 import '../features/automations/automations_model.dart';
+import '../features/board/board_tab.dart';
 import '../features/devices/devices_model.dart';
 import '../features/editor/editor_actions.dart';
 import '../features/editor/editor_model.dart';
@@ -606,6 +608,48 @@ class Workspace extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---- boards
+
+  /// A new empty board in a tab of its own. Until it is saved somewhere it
+  /// is kept in the app's own folder, as new text files are, so nothing on
+  /// it is lost when Somme quits.
+  Future<void> newBoard() async {
+    String? path;
+    try {
+      final scratch = await ed.editorScratchNew();
+      await ed.editorScratchDrop(path: scratch);
+      path = '${scratch.replaceFirst(RegExp(r'\.txt$'), '')}.${BoardTab.extension}';
+    } on Object {
+      // Kept nowhere: it asks where to save, as a new file does.
+    }
+    final tab = BoardTab(path: path);
+    if (path != null) await tab.save(auto: true);
+    tabs.add(tab);
+    active = tab;
+    notifyListeners();
+    saveOpenFiles();
+  }
+
+  /// Opens a board file, or shows the tab it is open in.
+  Future<void> openBoard(String path, {bool front = true}) async {
+    for (final tab in tabs.whereType<BoardTab>()) {
+      if (tab.path != path) continue;
+      if (front) show(tab);
+      return;
+    }
+    try {
+      final tab = await BoardTab.open(path);
+      tabs.add(tab);
+      if (front) active = tab;
+      notifyListeners();
+      saveOpenFiles();
+    } on FormatException {
+      core.notes.show('${p.basename(path)} is not a board Somme can read.', bad: true);
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
+  }
+
   // ---- editor tabs
 
   /// A new empty file in a tab of its own. It is saved nowhere yet.
@@ -619,6 +663,8 @@ class Workspace extends ChangeNotifier {
   /// Opens a file in a tab of its own, or shows the tab it is open in.
   /// `disk` is 0 for this computer. `front` false leaves the tab behind.
   Future<void> openInTab(String path, {int disk = 0, String? place, int? line, bool front = true, bool quiet = false, bool inside = false}) async {
+    // A board on this computer opens as a board.
+    if (disk == 0 && BoardTab.isBoard(path)) return openBoard(path, front: front);
     for (final tab in tabs.whereType<EditorTab>()) {
       final open = tab.group.find(path, disk);
       if (open == null) continue;
@@ -655,6 +701,8 @@ class Workspace extends ChangeNotifier {
       _askedAt[path] = now;
       if (FileSystemEntity.isDirectorySync(path)) {
         openLocal(dir: path);
+      } else if (BoardTab.isBoard(path)) {
+        await openBoard(path);
       } else {
         await openInTab(path, inside: true);
       }
@@ -714,6 +762,9 @@ class Workspace extends ChangeNotifier {
         for (final file in tab.group.files)
           // Files on a server are not opened again: the server may ask who it is.
           if (file.disk == 0) ed.OpenEntry(path: file.path, scratch: file.scratch),
+      // Boards come back too, the ones saved nowhere yet as well.
+      for (final tab in tabs.whereType<BoardTab>())
+        if (tab.path case final path?) ed.OpenEntry(path: path, scratch: tab.scratch),
     ];
     ed.editorOpenListSave(entries: entries).catchError((Object _) {});
   }
@@ -794,6 +845,8 @@ class Workspace extends ChangeNotifier {
   Future<void> openFile(TermController from, String path, {int? line}) async {
     final tab = tabOf(from);
     if (tab == null) return;
+    // A board opens in a tab of its own, not in the editor beside.
+    if (from.local && BoardTab.isBoard(path)) return openBoard(path.startsWith('/') ? path : p.join(from.frame?.cwd ?? '', path));
     final int disk;
     try {
       disk = await ed.editorDisk(term: from.id);
@@ -1002,6 +1055,11 @@ class Workspace extends ChangeNotifier {
       }
       files.map((file) => file.disk).toSet().where((disk) => disk != 0).forEach(_diskFreed);
       saveOpenFiles();
+    } else if (tab is BoardTab) {
+      // A board saved nowhere goes with its tab: closing it asked first.
+      if (tab.scratch) unawaited(ed.editorScratchDrop(path: tab.path!));
+      WidgetsBinding.instance.addPostFrameCallback((_) => tab.dispose());
+      saveOpenFiles();
     } else {
       // Its widgets are still on screen for this frame.
       WidgetsBinding.instance.addPostFrameCallback((_) => tab.dispose());
@@ -1016,6 +1074,7 @@ class Workspace extends ChangeNotifier {
     TermTab() => tab.editor?.hasChanges ?? false,
     // A file saved nowhere goes with its tab, so its text counts too.
     EditorTab() => tab.group.files.any((file) => file.dirty || (file.scratch && !file.isEmpty)),
+    BoardTab() => tab.dirty || ((tab.path == null || tab.scratch) && tab.board.items.isNotEmpty),
     _ => false,
   };
 

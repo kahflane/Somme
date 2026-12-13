@@ -19,59 +19,115 @@ Stream<LspEvent> lspEvents() => RustLib.instance.api.crateApiLspLspEvents();
 /// Makes `dir` the one folder servers are looked for in. Tests only: a
 /// test never starts a server that is on this computer, and it puts a
 /// stand-in there.
-void lspUseFake({required String dir}) => RustLib.instance.api.crateApiLspLspUseFake(dir: dir);
+void lspUseFake({required String dir}) =>
+    RustLib.instance.api.crateApiLspLspUseFake(dir: dir);
 
 /// Finds what helps with the file at `path` on this computer, and starts
 /// it when its folder is trusted. `term` is the terminal beside the editor:
 /// servers are looked for where its shell looks for programs.
-Future<LspHelp> lspOpen({required String path, required String text, int? term}) => RustLib.instance.api.crateApiLspLspOpen(path: path, text: text, term: term);
+Future<LspHelp> lspOpen({
+  required String path,
+  required String text,
+  int? term,
+}) =>
+    RustLib.instance.api.crateApiLspLspOpen(path: path, text: text, term: term);
 
 /// Lets servers run in `root` and the folders in it, from now on.
-void lspTrust({required String root}) => RustLib.instance.api.crateApiLspLspTrust(root: root);
+void lspTrust({required String root}) =>
+    RustLib.instance.api.crateApiLspLspTrust(root: root);
 
-LspStatus? lspStatus({required int doc}) => RustLib.instance.api.crateApiLspLspStatus(doc: doc);
+LspStatus? lspStatus({required int doc}) =>
+    RustLib.instance.api.crateApiLspLspStatus(doc: doc);
 
 /// Suggestions for the word that ends at the cursor. `text` is the whole
 /// file when it changed since the server was last given it, and `before`
 /// is the cursor's line up to the cursor.
-Future<LspItems> lspComplete({required int doc, String? text, required int line, required int character, required String before}) =>
-    RustLib.instance.api.crateApiLspLspComplete(doc: doc, text: text, line: line, character: character, before: before);
+Future<LspItems> lspComplete({
+  required int doc,
+  String? text,
+  required int line,
+  required int character,
+  required String before,
+}) => RustLib.instance.api.crateApiLspLspComplete(
+  doc: doc,
+  text: text,
+  line: line,
+  character: character,
+  before: before,
+);
 
 /// Asks the server again for a word it had more suggestions for.
-Future<List<LspItem>> lspCompleteMore({required int doc, String? text, required int line, required int character, required String before}) =>
-    RustLib.instance.api.crateApiLspLspCompleteMore(doc: doc, text: text, line: line, character: character, before: before);
+Future<List<LspItem>> lspCompleteMore({
+  required int doc,
+  String? text,
+  required int line,
+  required int character,
+  required String before,
+}) => RustLib.instance.api.crateApiLspLspCompleteMore(
+  doc: doc,
+  text: text,
+  line: line,
+  character: character,
+  before: before,
+);
 
 /// Whether text just typed should open the suggestions: the end of a word,
 /// or a mark the server asked for, like `.`.
-bool lspIsTrigger({required int doc, required String typed}) => RustLib.instance.api.crateApiLspLspIsTrigger(doc: doc, typed: typed);
+bool lspIsTrigger({required int doc, required String typed}) =>
+    RustLib.instance.api.crateApiLspLspIsTrigger(doc: doc, typed: typed);
 
 /// What the server knows about the name at a place, as Markdown.
-Future<String?> lspHover({required int doc, String? text, required int line, required int character}) =>
-    RustLib.instance.api.crateApiLspLspHover(doc: doc, text: text, line: line, character: character);
+Future<String?> lspHover({
+  required int doc,
+  String? text,
+  required int line,
+  required int character,
+}) => RustLib.instance.api.crateApiLspLspHover(
+  doc: doc,
+  text: text,
+  line: line,
+  character: character,
+);
 
 /// Where the name at a place is defined.
-Future<List<LspPlace>> lspDefinition({required int doc, String? text, required int line, required int character}) =>
-    RustLib.instance.api.crateApiLspLspDefinition(doc: doc, text: text, line: line, character: character);
+Future<List<LspPlace>> lspDefinition({
+  required int doc,
+  String? text,
+  required int line,
+  required int character,
+}) => RustLib.instance.api.crateApiLspLspDefinition(
+  doc: doc,
+  text: text,
+  line: line,
+  character: character,
+);
 
 /// The file's text, tidied by its server. None when there is nothing to change.
-Future<String?> lspFormat({required int doc, required String text}) => RustLib.instance.api.crateApiLspLspFormat(doc: doc, text: text);
+Future<String?> lspFormat({required int doc, required String text}) =>
+    RustLib.instance.api.crateApiLspLspFormat(doc: doc, text: text);
 
 /// Gives the server the file's text after a change, so its problems follow.
-Future<void> lspSync({required int doc, required String text}) => RustLib.instance.api.crateApiLspLspSync(doc: doc, text: text);
+Future<void> lspSync({required int doc, required String text}) =>
+    RustLib.instance.api.crateApiLspLspSync(doc: doc, text: text);
 
 /// Tells the server the file was saved. Some only check the code then.
-Future<void> lspSaved({required int doc, required String text}) => RustLib.instance.api.crateApiLspLspSaved(doc: doc, text: text);
+Future<void> lspSaved({required int doc, required String text}) =>
+    RustLib.instance.api.crateApiLspLspSaved(doc: doc, text: text);
 
 /// The editor closed the file.
-void lspClose({required int doc}) => RustLib.instance.api.crateApiLspLspClose(doc: doc);
+void lspClose({required int doc}) =>
+    RustLib.instance.api.crateApiLspLspClose(doc: doc);
 
 /// Installs the servers of `package`, and Node.js first when it is not
 /// here yet. `LspEvent::Installed` tells when it ended.
-void lspInstall({required String package}) => RustLib.instance.api.crateApiLspLspInstall(package: package);
+void lspInstall({required String package}) =>
+    RustLib.instance.api.crateApiLspLspInstall(package: package);
 
-LspInstall lspInstallState({required String package}) => RustLib.instance.api.crateApiLspLspInstallState(package: package);
+LspInstall lspInstallState({required String package}) =>
+    RustLib.instance.api.crateApiLspLspInstallState(package: package);
 
-void lspInstallCancel({required String package}) => RustLib.instance.api.crateApiLspLspInstallCancel(package: package);
+void lspInstallCancel({required String package}) =>
+    RustLib.instance.api.crateApiLspLspInstallCancel(package: package);
 
 /// Stops every server. Call before the app quits.
 void lspStopAll() => RustLib.instance.api.crateApiLspLspStopAll();
@@ -87,7 +143,12 @@ class LspEdit {
   int get hashCode => span.hashCode ^ text.hashCode;
 
   @override
-  bool operator ==(Object other) => identical(this, other) || other is LspEdit && runtimeType == other.runtimeType && span == other.span && text == other.text;
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is LspEdit &&
+          runtimeType == other.runtimeType &&
+          span == other.span &&
+          text == other.text;
 }
 
 @freezed
@@ -95,13 +156,17 @@ sealed class LspEvent with _$LspEvent {
   const LspEvent._();
 
   /// The problems in one file, in place of the ones before.
-  const factory LspEvent.problems({required int doc, required List<LspProblem> problems}) = LspEvent_Problems;
+  const factory LspEvent.problems({
+    required int doc,
+    required List<LspProblem> problems,
+  }) = LspEvent_Problems;
 
   /// A server started, got ready or stopped: ask `lsp_status` again.
   const factory LspEvent.changed() = LspEvent_Changed;
 
   /// An install ended, well or not.
-  const factory LspEvent.installed({required String package}) = LspEvent_Installed;
+  const factory LspEvent.installed({required String package}) =
+      LspEvent_Installed;
 }
 
 @freezed
@@ -126,10 +191,14 @@ sealed class LspHelp with _$LspHelp {
 
   /// A server is here, but its folder is not trusted yet: servers can
   /// run code from the project.
-  const factory LspHelp.untrusted({required String root, required String server}) = LspHelp_Untrusted;
+  const factory LspHelp.untrusted({
+    required String root,
+    required String server,
+  }) = LspHelp_Untrusted;
 
   /// A server helps. `doc` is the number to ask it by.
-  const factory LspHelp.server({required int doc, required String server}) = LspHelp_Server;
+  const factory LspHelp.server({required int doc, required String server}) =
+      LspHelp_Server;
 }
 
 @freezed
@@ -139,7 +208,8 @@ sealed class LspInstall with _$LspInstall {
   const factory LspInstall.idle() = LspInstall_Idle;
 
   /// Getting Node.js, `done` of `total` bytes.
-  const factory LspInstall.node({required int done, required int total}) = LspInstall_Node;
+  const factory LspInstall.node({required int done, required int total}) =
+      LspInstall_Node;
 
   /// npm is getting the servers.
   const factory LspInstall.npm() = LspInstall_Npm;
@@ -169,10 +239,25 @@ class LspItem {
   /// What it is, as Markdown.
   final String? about;
 
-  const LspItem({required this.label, this.detail, required this.kind, required this.matched, required this.edit, required this.moreEdits, this.about});
+  const LspItem({
+    required this.label,
+    this.detail,
+    required this.kind,
+    required this.matched,
+    required this.edit,
+    required this.moreEdits,
+    this.about,
+  });
 
   @override
-  int get hashCode => label.hashCode ^ detail.hashCode ^ kind.hashCode ^ matched.hashCode ^ edit.hashCode ^ moreEdits.hashCode ^ about.hashCode;
+  int get hashCode =>
+      label.hashCode ^
+      detail.hashCode ^
+      kind.hashCode ^
+      matched.hashCode ^
+      edit.hashCode ^
+      moreEdits.hashCode ^
+      about.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -203,7 +288,11 @@ class LspItems {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) || other is LspItems && runtimeType == other.runtimeType && items == other.items && more == other.more;
+      identical(this, other) ||
+      other is LspItems &&
+          runtimeType == other.runtimeType &&
+          items == other.items &&
+          more == other.more;
 }
 
 /// A place in a file on this computer.
@@ -212,7 +301,11 @@ class LspPlace {
   final int line;
   final int character;
 
-  const LspPlace({required this.path, required this.line, required this.character});
+  const LspPlace({
+    required this.path,
+    required this.line,
+    required this.character,
+  });
 
   @override
   int get hashCode => path.hashCode ^ line.hashCode ^ character.hashCode;
@@ -220,7 +313,11 @@ class LspPlace {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is LspPlace && runtimeType == other.runtimeType && path == other.path && line == other.line && character == other.character;
+      other is LspPlace &&
+          runtimeType == other.runtimeType &&
+          path == other.path &&
+          line == other.line &&
+          character == other.character;
 }
 
 /// Something a server found wrong, or worth a look.
@@ -234,10 +331,16 @@ class LspProblem {
   /// Who says so, like `rustc`.
   final String? source;
 
-  const LspProblem({required this.span, required this.severity, required this.message, this.source});
+  const LspProblem({
+    required this.span,
+    required this.severity,
+    required this.message,
+    this.source,
+  });
 
   @override
-  int get hashCode => span.hashCode ^ severity.hashCode ^ message.hashCode ^ source.hashCode;
+  int get hashCode =>
+      span.hashCode ^ severity.hashCode ^ message.hashCode ^ source.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -257,10 +360,19 @@ class LspSpan {
   final int endLine;
   final int endCharacter;
 
-  const LspSpan({required this.line, required this.character, required this.endLine, required this.endCharacter});
+  const LspSpan({
+    required this.line,
+    required this.character,
+    required this.endLine,
+    required this.endCharacter,
+  });
 
   @override
-  int get hashCode => line.hashCode ^ character.hashCode ^ endLine.hashCode ^ endCharacter.hashCode;
+  int get hashCode =>
+      line.hashCode ^
+      character.hashCode ^
+      endLine.hashCode ^
+      endCharacter.hashCode;
 
   @override
   bool operator ==(Object other) =>
