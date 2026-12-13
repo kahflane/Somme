@@ -11,9 +11,11 @@ import '../../widgets/host_icon.dart';
 import '../../widgets/menu.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pressable.dart';
+import '../../widgets/surfaces.dart';
+import '../library/common.dart';
 import 'host_editor.dart';
 
-/// Saved servers, by group. A click connects.
+/// Saved servers, in groups that open like folders. A click connects.
 class HostsPage extends StatefulWidget {
   const HostsPage({super.key});
 
@@ -23,6 +25,12 @@ class HostsPage extends StatefulWidget {
 
 class _HostsPageState extends State<HostsPage> {
   final _search = TextEditingController();
+
+  /// The group being looked at. Null is the top level.
+  String? _group;
+
+  /// Only hosts with this tag show. Null shows them all.
+  String? _tag;
 
   /// The host being edited, or a new one. Null when the editor is shut.
   HostEdit? _edit;
@@ -39,18 +47,70 @@ class _HostsPageState extends State<HostsPage> {
     super.dispose();
   }
 
-  bool _matches(data.HostDto h, String q) {
-    if (q.isEmpty) return true;
-    final user = core.library.userOf(h) ?? '';
-    return [h.label, h.address, user, ...h.tags].any((text) => text.toLowerCase().contains(q));
+  String get _query => _search.text.trim();
+
+  /// The group a host is in. A group that is gone counts as none.
+  String? _groupOf(data.HostDto h) => core.library.groups.any((g) => g.id == h.groupId) ? h.groupId : null;
+
+  /// The hosts to show: all that fit the search, or all with the picked
+  /// tag, or the ones in the group being looked at.
+  List<data.HostDto> _visibleHosts() {
+    final q = _query;
+    final hosts = [
+      for (final h in core.library.hosts)
+        if (q.isNotEmpty ? hostMatches(h, q) : (_tag != null || _groupOf(h) == _group))
+          if (_tag == null || h.tags.contains(_tag)) h,
+    ];
+    return hosts..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
+  }
+
+  /// The groups right inside the one being looked at. A search or a tag
+  /// looks through every group, so none show then.
+  List<data.GroupDto> _visibleGroups() {
+    if (_query.isNotEmpty || _tag != null) return const [];
+    final groups = [
+      for (final g in core.library.groups)
+        if (_parentOf(g) == _group) g,
+    ];
+    return groups..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
+  }
+
+  /// The group a group is inside. One that is gone counts as the top level.
+  String? _parentOf(data.GroupDto g) => core.library.groups.any((p) => p.id == g.parentId && p.id != g.id) ? g.parentId : null;
+
+  void _newHost() => setState(() => _edit = HostEdit(null, group: _group));
+
+  /// Enter in the search box: opens the first host shown, or connects to
+  /// what was typed.
+  void _connectFirst() {
+    final hosts = _visibleHosts();
+    if (hosts.isNotEmpty) {
+      core.work.openHost(hosts.first);
+      return;
+    }
+    _quickConnect();
+  }
+
+  /// Saves `user@host:port` as a host in the group being looked at, then
+  /// connects to it.
+  Future<void> _quickConnect() async {
+    final text = _query;
+    if (text.isEmpty || data.quickTarget(text: text) == null) return;
+    try {
+      final host = await data.hostQuickSave(text: text, groupId: _group);
+      if (mounted) _search.clear();
+      core.work.openHost(host);
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
   }
 
   Future<void> _import() async {
     try {
       final n = await data.importSshConfig();
-      core.notes.show(n == 0 ? 'Nothing new in your SSH config' : (n == 1 ? 'Added 1 host' : 'Added $n hosts'));
+      core.notes.show(n == 0 ? 'No new hosts found in ~/.ssh/config' : 'Imported $n ${n == 1 ? 'host' : 'hosts'} from ~/.ssh/config');
     } on Object catch (e) {
-      core.notes.show(sayError(e), bad: true);
+      core.notes.show('Import failed: ${sayError(e)}', bad: true);
     }
   }
 
@@ -58,7 +118,7 @@ class _HostsPageState extends State<HostsPage> {
     final yes = await confirm(
       context,
       title: 'Delete "${h.label}"?',
-      text: 'The host and its saved password are removed. This cannot be undone.',
+      text: 'Its port forwarding rules are deleted too. This cannot be undone.',
       action: 'Delete',
     );
     if (!yes) return;
@@ -70,16 +130,43 @@ class _HostsPageState extends State<HostsPage> {
     }
   }
 
-  void _menu(data.HostDto h, Offset at) => showPopMenu(
+  void _editGroup(data.GroupDto? group) => showSheet<void>(
     context,
-    at: at,
+    builder: (_) => _GroupSheet(group: group, inside: group == null ? _group : _parentOf(group)),
+  );
+
+  Future<void> _deleteGroup(data.GroupDto g) async {
+    final yes = await confirm(context, title: 'Delete group "${g.name}"?', text: 'Hosts inside it are kept and moved out of the group.', action: 'Delete');
+    if (!yes) return;
+    try {
+      if (_group == g.id) setState(() => _group = _parentOf(g));
+      await data.groupDelete(id: g.id);
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
+  }
+
+  List<MenuEntry> _hostMenu(data.HostDto h) => [
+    MenuEntry('Connect', icon: LucideIcons.play, onTap: () => core.work.openHost(h)),
+    MenuEntry('Open files', icon: LucideIcons.folderTree, onTap: () => core.work.openFiles(h)),
+    MenuEntry('Edit', icon: LucideIcons.pencil, onTap: () => setState(() => _edit = HostEdit(h))),
+    MenuEntry('Duplicate', icon: LucideIcons.copy, onTap: () => setState(() => _edit = HostEdit.copyOf(h))),
+    MenuEntry.divider,
+    MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _delete(h)),
+  ];
+
+  List<MenuEntry> _groupMenu(data.GroupDto g) => [
+    MenuEntry('Rename', icon: LucideIcons.pencil, onTap: () => _editGroup(g)),
+    MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _deleteGroup(g)),
+  ];
+
+  void _more(BuildContext anchor) => showPopMenuBelow(
+    anchor,
+    alignRight: true,
+    width: 216,
     items: [
-      MenuEntry('Connect', icon: LucideIcons.play, onTap: () => core.work.openHost(h)),
-      MenuEntry('Open files', icon: LucideIcons.folderTree, onTap: () => core.work.openFiles(h)),
-      MenuEntry('Edit', icon: LucideIcons.pencil, onTap: () => setState(() => _edit = HostEdit(h))),
-      MenuEntry('Duplicate', icon: LucideIcons.copy, onTap: () => setState(() => _edit = HostEdit.copyOf(h))),
-      MenuEntry.divider,
-      MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _delete(h)),
+      MenuEntry('New group', icon: LucideIcons.folderPlus, onTap: () => _editGroup(null)),
+      MenuEntry('Import ~/.ssh/config', icon: LucideIcons.fileInput, onTap: _import),
     ],
   );
 
@@ -89,11 +176,10 @@ class _HostsPageState extends State<HostsPage> {
       listenable: core.library,
       builder: (context, _) {
         final lib = core.library;
-        final q = _search.text.trim().toLowerCase();
-        final shown = [
-          for (final h in lib.hosts)
-            if (_matches(h, q)) h,
-        ];
+        // The group or tag being looked at may be gone: deleted here, or on
+        // another device.
+        if (_group != null && !lib.groups.any((g) => g.id == _group)) _group = null;
+        if (_tag != null && !lib.hosts.any((h) => h.tags.contains(_tag))) _tag = null;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -103,38 +189,24 @@ class _HostsPageState extends State<HostsPage> {
                 PageHeader(
                   title: 'Hosts',
                   actions: [
-                    SizedBox(
-                      width: 210,
-                      child: WField(
-                        controller: _search,
-                        hint: 'Search',
-                        height: 28,
-                        radius: 8,
-                        padding: const EdgeInsets.only(left: 9, right: 6),
-                        leading: Icon(LucideIcons.search, size: 14, color: context.tk.t2),
-                      ),
+                    PageSearch(controller: _search, hint: 'Search hosts or type user@host to connect', width: 320, onSubmitted: (_) => _connectFirst()),
+                    WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
+                    Builder(
+                      builder: (context) => WIconButton(icon: LucideIcons.ellipsis, label: 'More', onTap: () => _more(context)),
                     ),
-                    WIconButton(icon: LucideIcons.fileInput, label: 'Add hosts from ~/.ssh/config', onTap: _import),
-                    WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: () => setState(() => _edit = HostEdit(null))),
                   ],
                 ),
-                Expanded(
-                  child: !lib.loaded
-                      ? const SizedBox.shrink()
-                      : lib.hosts.isEmpty
-                      ? EmptyState(
-                          icon: LucideIcons.server,
-                          title: 'No hosts yet',
-                          text: 'Add a server to connect to it with SSH, or bring in the ones from your SSH config.',
-                          actions: [
-                            WButton(label: 'New host', primary: true, height: 28, onTap: () => setState(() => _edit = HostEdit(null))),
-                            WButton(label: 'Add from SSH config', height: 28, onTap: _import),
-                          ],
-                        )
-                      : shown.isEmpty
-                      ? Center(child: Text('No host matches "${_search.text.trim()}".', style: context.tk.small))
-                      : _HostList(hosts: shown, onEdit: (h) => setState(() => _edit = HostEdit(h)), onMenu: _menu),
-                ),
+                if (lib.loaded)
+                  _Filters(
+                    group: _group,
+                    tag: _tag,
+                    onGroup: (id) => setState(() {
+                      _group = id;
+                      _tag = null;
+                    }),
+                    onTag: (tag) => setState(() => _tag = tag),
+                  ),
+                Expanded(child: !lib.loaded ? const SizedBox.shrink() : _body(context)),
               ],
             ),
             // The editor slides in from the right, over the list.
@@ -169,104 +241,253 @@ class _HostsPageState extends State<HostsPage> {
       },
     );
   }
+
+  Widget _body(BuildContext context) {
+    final t = context.tk;
+    final lib = core.library;
+    final q = _query;
+    final hosts = _visibleHosts();
+    final groups = _visibleGroups();
+    // Typed text that is no saved host may be a server to connect to.
+    final quick = q.isNotEmpty && hosts.isEmpty ? data.quickTarget(text: q) : null;
+    if (lib.hosts.isEmpty && groups.isEmpty && quick == null) {
+      return EmptyState(
+        icon: LucideIcons.server,
+        title: 'No hosts yet',
+        text: 'Add a server to connect to, or import the hosts from your ~/.ssh/config.',
+        actions: [
+          WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
+          WButton(label: 'Import ~/.ssh/config', height: 28, onTap: _import),
+        ],
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, box) {
+        const gap = 10.0;
+        final columns = ((box.maxWidth - 8 + gap) / (248 + gap)).floor().clamp(1, 6);
+        var n = 0;
+        Widget title(String text) => Padding(
+          padding: const EdgeInsets.fromLTRB(6, 6, 6, 8),
+          child: Text(text, style: t.captionStrong),
+        );
+        return ListView(
+          // Going into a group or picking a tag brings the cards in again.
+          key: ValueKey('$_group|$_tag'),
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+          children: [
+            if (quick != null)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: _Card(
+                  label: 'Connect to ${quick.user == null ? '' : '${quick.user}@'}${quick.address}:${quick.port}',
+                  tile: const GlyphTile(icon: LucideIcons.zap, size: 36, iconSize: 16),
+                  title: 'Connect to ${quick.user == null ? '' : '${quick.user}@'}${quick.address}:${quick.port}',
+                  text: 'Press Enter. The host is saved so you can reuse it.',
+                  onTap: _quickConnect,
+                ).rise(),
+              ),
+            if (groups.isNotEmpty) ...[
+              title('Groups'),
+              ..._rows(
+                [
+                  for (final g in groups)
+                    _Card(
+                      key: ValueKey('group ${g.id}'),
+                      label: 'Open the group ${g.name}',
+                      tile: const GlyphTile(icon: LucideIcons.folder, size: 36, iconSize: 16),
+                      title: g.name,
+                      text: _count(lib.hosts.where((h) => h.groupId == g.id).length),
+                      onTap: () => setState(() => _group = g.id),
+                      menu: () => _groupMenu(g),
+                    ).rise((n++).clamp(0, 14)),
+                ],
+                columns,
+                gap,
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (hosts.isNotEmpty) ...[
+              title('Hosts'),
+              ..._rows(
+                [
+                  for (final h in hosts)
+                    _Card(
+                      key: ValueKey('host ${h.id}'),
+                      label: 'Connect to ${h.label}',
+                      tile: HostTile(h, size: 36),
+                      title: h.label,
+                      text: _where(h),
+                      tags: h.tags.take(4).toList(),
+                      onTap: () => core.work.openHost(h),
+                      onEdit: () => setState(() => _edit = HostEdit(h)),
+                      menu: () => _hostMenu(h),
+                    ).rise((n++).clamp(0, 14)),
+                ],
+                columns,
+                gap,
+              ),
+            ] else if (quick == null)
+              NoMatch(q.isEmpty ? 'No hosts here.' : 'No hosts match.'),
+          ],
+        );
+      },
+    );
+  }
+
+  static String _count(int n) => n == 1 ? '1 host' : '$n hosts';
+
+  static String _where(data.HostDto h) {
+    final user = core.library.userOf(h);
+    return '${user == null ? '' : '$user@'}${h.address}${h.port == 22 ? '' : ':${h.port}'}';
+  }
+
+  /// Lays cards out in rows of [columns]. The cards of a row are as tall as
+  /// its tallest, so a host with tags does not make the row uneven.
+  static List<Widget> _rows(List<Widget> cards, int columns, double gap) => [
+    for (var i = 0; i < cards.length; i += columns)
+      Padding(
+        padding: EdgeInsets.only(bottom: gap),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var j = 0; j < columns; j++) ...[
+                if (j > 0) SizedBox(width: gap),
+                Expanded(child: i + j < cards.length ? cards[i + j] : const SizedBox.shrink()),
+              ],
+            ],
+          ),
+        ),
+      ),
+  ];
 }
 
-class _HostList extends StatelessWidget {
-  const _HostList({required this.hosts, required this.onEdit, required this.onMenu});
-  final List<data.HostDto> hosts;
-  final ValueChanged<data.HostDto> onEdit;
-  final void Function(data.HostDto, Offset) onMenu;
+/// Where the list is, as a path of groups to click, and the tags to
+/// narrow it down by.
+class _Filters extends StatelessWidget {
+  const _Filters({required this.group, required this.tag, required this.onGroup, required this.onTag});
+  final String? group, tag;
+  final ValueChanged<String?> onGroup, onTag;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tk;
     final lib = core.library;
-    // Hosts in no group come first, then each group by name.
-    final groups = [...lib.groups]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
-    final sections = <(String?, List<data.HostDto>)>[
-      (
-        null,
-        [
-          for (final h in hosts)
-            if (h.groupId == null || !groups.any((g) => g.id == h.groupId)) h,
+    final byId = {for (final g in lib.groups) g.id: g};
+    final chain = <data.GroupDto>[];
+    String? at = group;
+    while (at != null && chain.length <= 16) {
+      final g = byId[at];
+      if (g == null) break;
+      chain.insert(0, g);
+      at = g.parentId;
+    }
+    final tags = {for (final h in lib.hosts) ...h.tags}.toList()..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+      child: Wrap(
+        spacing: 2,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          _Chip(label: 'All hosts', on: chain.isEmpty && tag == null, onTap: () => onGroup(null)),
+          for (final (i, g) in chain.indexed) ...[
+            Icon(LucideIcons.chevronRight, size: 13, color: t.t3),
+            _Chip(label: g.name, on: i == chain.length - 1 && tag == null, onTap: () => onGroup(g.id)),
+          ],
+          if (tags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              child: SizedBox(width: 1, height: 14, child: ColoredBox(color: t.line2)),
+            ),
+          for (final name in tags) _Chip(label: name, icon: LucideIcons.tag, on: tag == name, accent: true, onTap: () => onTag(tag == name ? null : name)),
         ],
       ),
-      for (final g in groups)
-        (
-          g.name,
-          [
-            for (final h in hosts)
-              if (h.groupId == g.id) h,
-          ],
-        ),
-    ].where((s) => s.$2.isNotEmpty).toList();
+    );
+  }
+}
 
-    return LayoutBuilder(
-      builder: (context, box) {
-        const gap = 10.0;
-        final room = box.maxWidth - 8;
-        final columns = ((room + gap) / (248 + gap)).floor().clamp(1, 6);
-        final width = (room - gap * (columns - 1)) / columns;
-        var n = 0;
-        return ListView(
-          padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
-          children: [
-            for (final (name, list) in sections) ...[
-              if (name != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(6, 14, 6, 8),
-                  child: Row(
-                    children: [
-                      Text(name, style: t.captionStrong),
-                      const SizedBox(width: 6),
-                      Text('${list.length}', style: t.caption.copyWith(color: t.t3)),
-                    ],
-                  ),
-                ),
-              Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final h in list)
-                    SizedBox(
-                      key: ValueKey(h.id),
-                      width: width,
-                      child: _HostCard(host: h, onEdit: () => onEdit(h), onMenu: (at) => onMenu(h, at)).rise((n++).clamp(0, 14)),
-                    ),
-                ],
-              ),
+/// A small button in the row over the list: a group to go to, or a tag.
+class _Chip extends StatelessWidget {
+  const _Chip({required this.label, required this.on, required this.onTap, this.icon, this.accent = false});
+  final String label;
+  final IconData? icon;
+  final bool on;
+
+  /// A picked tag takes the accent color. A group being looked at does not.
+  final bool accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Pressable(
+      onTap: onTap,
+      radius: 6,
+      selected: on,
+      builder: (context, s) {
+        final tint = on && accent;
+        final color = tint ? t.accentText : (on || s.hovered ? t.tx : t.t2);
+        return AnimatedContainer(
+          duration: Motion.fast,
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(
+            color: tint ? t.accent.withValues(alpha: .2) : (on ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0))),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[Icon(icon, size: 12, color: color), const SizedBox(width: 5)],
+              Text(label, style: t.small.copyWith(color: color, height: 1.2)),
             ],
-          ],
+          ),
         );
       },
     );
   }
 }
 
-class _HostCard extends StatelessWidget {
-  const _HostCard({required this.host, required this.onEdit, required this.onMenu});
-  final data.HostDto host;
-  final VoidCallback onEdit;
-  final ValueChanged<Offset> onMenu;
+/// One card in the grid: a host, a group, or the offer to connect to what
+/// was typed.
+class _Card extends StatelessWidget {
+  const _Card({
+    super.key,
+    required this.label,
+    required this.tile,
+    required this.title,
+    required this.text,
+    required this.onTap,
+    this.tags = const [],
+    this.onEdit,
+    this.menu,
+  });
+  final String label, title, text;
+  final Widget tile;
+  final List<String> tags;
+  final VoidCallback onTap;
+  final VoidCallback? onEdit;
+
+  /// What a right click and the "more" button offer.
+  final List<MenuEntry> Function()? menu;
 
   @override
   Widget build(BuildContext context) {
     final t = context.tk;
-    final user = core.library.userOf(host);
-    final where = '${user == null ? '' : '$user@'}${host.address}${host.port == 22 ? '' : ':${host.port}'}';
     return Listener(
       onPointerDown: (e) {
-        if (e.buttons & kSecondaryMouseButton != 0) onMenu(e.position);
+        if (menu != null && e.buttons & kSecondaryMouseButton != 0) showPopMenu(context, at: e.position, items: menu!());
       },
       child: Pressable(
-        onTap: () => core.work.openHost(host),
+        onTap: onTap,
         pressScale: .985,
         radius: 12,
-        label: 'Connect to ${host.label}',
+        label: label,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
-          height: 60,
-          padding: const EdgeInsets.only(left: 11, right: 8),
+          constraints: const BoxConstraints(minHeight: 60),
+          padding: const EdgeInsets.fromLTRB(11, 9, 8, 9),
           decoration: BoxDecoration(
             color: s.hovered ? Color.alphaBlend(t.f1, t.card) : t.card,
             borderRadius: BorderRadius.circular(12),
@@ -281,7 +502,7 @@ class _HostCard extends StatelessWidget {
           ),
           child: Row(
             children: [
-              HostTile(host, size: 36, strong: s.hovered),
+              tile,
               const SizedBox(width: 11),
               Expanded(
                 child: Column(
@@ -289,25 +510,139 @@ class _HostCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      host.label,
+                      title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: t.body.copyWith(height: 1.25, fontWeight: FontWeight.w500),
                     ),
                     const SizedBox(height: 2),
-                    Text(where, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
+                    Text(text, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
+                    if (tags.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      // Tags that do not fit on the line are left out.
+                      SizedBox(
+                        height: 17,
+                        child: ClipRect(child: Wrap(spacing: 4, runSpacing: 4, children: [for (final tag in tags) _Tag(tag)])),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              AnimatedOpacity(
-                opacity: s.hovered ? 1 : 0,
-                duration: Motion.fast,
-                child: WIconButton(icon: LucideIcons.pencil, label: 'Edit', size: 26, iconSize: 14, onTap: onEdit),
-              ),
+              if (onEdit != null || menu != null)
+                AnimatedOpacity(
+                  opacity: s.hovered ? 1 : 0,
+                  duration: Motion.fast,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (onEdit != null) WIconButton(icon: LucideIcons.pencil, label: 'Edit', size: 26, iconSize: 14, onTap: onEdit),
+                      if (menu != null)
+                        Builder(
+                          builder: (context) => WIconButton(
+                            icon: LucideIcons.ellipsis,
+                            label: 'More',
+                            size: 26,
+                            iconSize: 14,
+                            onTap: () => showPopMenuBelow(context, alignRight: true, width: 208, items: menu!()),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+/// A host's tag, small, on its card.
+class _Tag extends StatelessWidget {
+  const _Tag(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    // Only as wide as its word: an alignment here would stretch it across the card.
+    return Container(
+      height: 17,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(color: t.f2, borderRadius: BorderRadius.circular(4)),
+      child: Center(widthFactor: 1, child: Text(text, maxLines: 1, style: t.caption.copyWith(height: 1.15))),
+    );
+  }
+}
+
+/// Makes a group or changes one: its name, and the group it is inside.
+class _GroupSheet extends StatefulWidget {
+  const _GroupSheet({required this.group, required this.inside});
+
+  /// The group to change. Null makes a new one.
+  final data.GroupDto? group;
+
+  /// The group it starts inside. Null is the top level.
+  final String? inside;
+
+  @override
+  State<_GroupSheet> createState() => _GroupSheetState();
+}
+
+class _GroupSheetState extends State<_GroupSheet> with SheetWork {
+  late final _name = TextEditingController(text: widget.group?.name ?? '');
+  late String? _inside = widget.inside;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _go() {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    run(() async {
+      await data.groupSave(id: widget.group?.id, name: name, parentId: _inside);
+    });
+  }
+
+  /// True when [id] is the group being changed or a group inside it. A
+  /// group cannot be put inside itself.
+  bool _own(String id) {
+    final self = widget.group?.id;
+    if (self == null) return false;
+    final byId = {for (final g in core.library.groups) g.id: g};
+    String? at = id;
+    for (var i = 0; at != null && i <= 16; i++) {
+      if (at == self) return true;
+      at = byId[at]?.parentId;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+    title: widget.group == null ? 'New group' : 'Rename group',
+    action: busy ? 'Saving' : 'Save',
+    onAction: _go,
+    busy: busy,
+    error: error,
+    children: [
+      formField(_name, hint: 'Group name', autofocus: true, onSubmitted: (_) => _go()),
+      const SizedBox(height: 12),
+      FieldLabel(
+        'Inside',
+        child: WSelect<String?>(
+          value: _inside,
+          choices: [
+            const Choice(null, 'Top level'),
+            for (final g in groupsByPath())
+              if (!_own(g.id)) Choice(g.id, groupPath(g.id)),
+          ],
+          onChanged: (v) => setState(() => _inside = v),
+        ),
+      ),
+    ],
+  );
 }

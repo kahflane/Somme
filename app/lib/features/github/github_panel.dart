@@ -166,11 +166,24 @@ class _ListState extends State<_List> {
   int _top = 0;
 
   @override
+  void initState() {
+    super.initState();
+    // A new list starts at its top.
+    widget.model.listAtTop = true;
+    _scroll.addListener(_moved);
+  }
+
+  @override
   void dispose() {
+    _scroll.removeListener(_moved);
     _filter.dispose();
     _scroll.dispose();
     super.dispose();
   }
+
+  // Tells the model whether the first rows show, so it reads the list again
+  // on its own only then.
+  void _moved() => widget.model.listAtTop = !_scroll.hasClients || _scroll.offset <= 1;
 
   @override
   Widget build(BuildContext context) {

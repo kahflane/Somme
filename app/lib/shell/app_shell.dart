@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show AppExitType;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -28,6 +29,7 @@ import '../features/terminal/tab_view.dart';
 import '../features/automations/automations_page.dart';
 import '../features/terminal/term_tab.dart';
 import '../features/update/update.dart';
+import '../features/vault/vault_screen.dart';
 import '../platform/platform_info.dart' as os;
 import '../src/rust/api/terminal.dart' as rs;
 import '../theme/tokens.dart';
@@ -62,7 +64,7 @@ extension SectionLook on Section {
   };
 }
 
-/// The app once the vault is open: sidebar, tabs, and the page or terminal.
+/// The app: sidebar, tabs, and the page or terminal.
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
 
@@ -77,10 +79,9 @@ class AppShell extends StatelessWidget {
         os.appShortcut(LogicalKeyboardKey.keyO): work.pickFiles,
         // Closes the pane with the keyboard, and the tab with its last pane.
         os.appShortcut(LogicalKeyboardKey.keyW): () => closeFront(context),
-        os.appShortcutMore(LogicalKeyboardKey.keyW): () {
-          final tab = work.active;
-          if (tab != null) askToClose(context, tab);
-        },
+        os.appShortcutMore(LogicalKeyboardKey.keyW): () => closeFrontTab(context),
+        // The Mac quits from its menu bar.
+        if (!os.isMac) os.appShortcut(LogicalKeyboardKey.keyQ): () => ServicesBinding.instance.exitApplication(AppExitType.cancelable),
         os.appShortcut(LogicalKeyboardKey.keyD): () => work.split(Axis.horizontal),
         os.appShortcutMore(LogicalKeyboardKey.keyD): () => work.split(Axis.vertical),
         os.appShortcut(LogicalKeyboardKey.bracketRight): () => work.termTab?.step(1),
@@ -90,19 +91,20 @@ class AppShell extends StatelessWidget {
         os.appShortcut(LogicalKeyboardKey.keyP): () => core.palette.value = !core.palette.value,
         os.appShortcut(LogicalKeyboardKey.comma): () => work.go(Section.settings),
         os.appShortcut(LogicalKeyboardKey.keyH, shift: true): () => work.go(Section.hosts),
-        os.appShortcut(LogicalKeyboardKey.keyL, shift: true): () async {
-          final error = await core.vault.lock();
-          if (error != null) core.notes.show(error, bad: true);
-        },
+        os.appShortcut(LogicalKeyboardKey.keyL, shift: true): lockVault,
         const SingleActivator(LogicalKeyboardKey.tab, control: true): () => work.step(1),
         const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => work.step(-1),
         // With Shift held, the bracket keys come in under either name.
         for (final key in const [LogicalKeyboardKey.bracketRight, LogicalKeyboardKey.braceRight]) os.appShortcutMore(key): () => work.step(1),
         for (final key in const [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.braceLeft]) os.appShortcutMore(key): () => work.step(-1),
-        for (var i = 0; i < 9; i++)
+        for (var i = 0; i < 8; i++)
           os.appShortcut(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i)): () {
             if (i < work.tabs.length) work.show(work.tabs[i]);
           },
+        // Nine is the last tab, however many there are.
+        os.appShortcut(LogicalKeyboardKey.digit9): () {
+          if (work.tabs.isNotEmpty) work.show(work.tabs.last);
+        },
       },
       child: _ShellFocus(
         child: Row(
@@ -177,16 +179,24 @@ class AppShell extends StatelessWidget {
     );
   }
 
+  /// The pages of saved things ask for the master password first.
   static Widget _page(Section section) => switch (section) {
-    Section.hosts => const HostsPage(),
-    Section.files => const FilesPage(),
-    Section.keychain => const KeychainPage(),
-    Section.forwards => const ForwardsPage(),
-    Section.snippets => const SnippetsPage(),
-    Section.knownHosts => const KnownHostsPage(),
-    Section.automations => const AutomationsPage(),
+    Section.hosts => const VaultGate(child: HostsPage()),
+    Section.files => const VaultGate(child: FilesPage()),
+    Section.keychain => const VaultGate(child: KeychainPage()),
+    Section.forwards => const VaultGate(child: ForwardsPage()),
+    Section.snippets => const VaultGate(child: SnippetsPage()),
+    Section.knownHosts => const VaultGate(child: KnownHostsPage()),
+    Section.automations => const VaultGate(child: AutomationsPage()),
     Section.settings => const SettingsPage(),
   };
+}
+
+/// Locks the vault. Terminals stay as they are.
+Future<void> lockVault() async {
+  if (!core.vault.unlocked) return;
+  final error = await core.vault.lock();
+  if (error != null) core.notes.show(error, bad: true);
 }
 
 /// Fades a tab in when it comes to the front.
@@ -235,7 +245,7 @@ class _Sidebar extends StatelessWidget {
         child: GlassPanel(
           padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           child: ListenableBuilder(
-            listenable: Listenable.merge([core.work, core.library]),
+            listenable: Listenable.merge([core.work, core.library, core.vault]),
             builder: (context, _) {
               final work = core.work;
               final lib = core.library;
@@ -289,15 +299,15 @@ class _Sidebar extends StatelessWidget {
                     selected: work.active == null && work.section == Section.settings,
                     onTap: () => work.go(Section.settings),
                   ),
-                  SidebarRow(
-                    icon: LucideIcons.lock,
-                    label: 'Lock',
-                    quiet: true,
-                    onTap: () async {
-                      final error = await core.vault.lock();
-                      if (error != null) core.notes.show(error, bad: true);
-                    },
-                  ),
+                  // There is nothing to lock while the vault is shut.
+                  if (core.vault.unlocked)
+                    SidebarRow(
+                      icon: LucideIcons.lock,
+                      label: 'Lock',
+                      quiet: true,
+                      onTap: lockVault,
+                      trailing: Text(os.appShortcutLabel('L', shift: true), style: t.caption.copyWith(color: t.t3)),
+                    ),
                 ],
               );
             },
@@ -360,7 +370,7 @@ class _AccountRow extends StatelessWidget {
         final signedIn = account != null && account.signedIn;
         final login = (signedIn ? account.login : null) ?? (github.fake ? GitHubHub.fakeLogin : null);
         return Pressable(
-          onTap: () => login == null ? core.work.go(Section.settings) : showProfile(context, login),
+          onTap: () => login == null ? core.openSettings('Account') : showProfile(context, login),
           radius: 8,
           label: login == null ? 'Sign in with GitHub' : 'Your GitHub profile',
           builder: (context, s) => AnimatedContainer(
@@ -417,8 +427,64 @@ class _SyncRow extends StatelessWidget {
 
 // ---------------------------------------------------------------- tabs
 
-class _TabStrip extends StatelessWidget {
+class _TabStrip extends StatefulWidget {
   const _TabStrip();
+
+  @override
+  State<_TabStrip> createState() => _TabStripState();
+}
+
+class _TabStripState extends State<_TabStrip> {
+  final _scroll = ScrollController();
+
+  /// The row of tabs, to tell which place a dragged tab is over.
+  final _row = GlobalKey();
+
+  /// How wide one tab is drawn now.
+  double _width = 0;
+  WorkTab? _front;
+
+  @override
+  void initState() {
+    super.initState();
+    core.work.addListener(_follow);
+  }
+
+  @override
+  void dispose() {
+    core.work.removeListener(_follow);
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  /// Keeps the tab in front in sight when there are more tabs than room.
+  void _follow() {
+    final front = core.work.active;
+    if (front == _front) return;
+    _front = front;
+    if (front == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(front));
+    // A new tab is still growing to its size then.
+    Timer(const Duration(milliseconds: 340), () => _reveal(front));
+  }
+
+  void _reveal(WorkTab tab) {
+    if (!mounted || !_scroll.hasClients || _width <= 0 || core.work.active != tab) return;
+    final at = core.work.tabs.indexOf(tab);
+    if (at < 0) return;
+    final pos = _scroll.position;
+    final from = at * _width, to = from + _width;
+    final double? target = from < pos.pixels ? from : (to > pos.pixels + pos.viewportDimension ? to - pos.viewportDimension : null);
+    if (target == null) return;
+    _scroll.animateTo(target.clamp(0.0, pos.maxScrollExtent), duration: Motion.medium, curve: Motion.easeOut);
+  }
+
+  /// A tab is dragged along the row: it takes the place it is over.
+  void _drag(WorkTab tab, Offset global) {
+    final box = _row.currentContext?.findRenderObject();
+    if (box is! RenderBox || _width <= 0) return;
+    core.work.move(tab, (box.globalToLocal(global).dx / _width).floor());
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -440,6 +506,7 @@ class _TabStrip extends StatelessWidget {
                     final room = box.maxWidth - 110;
                     final n = work.tabs.length;
                     final width = n == 0 ? 0.0 : (room / n).clamp(72.0, 190.0);
+                    _width = width;
                     return Row(
                       children: [
                         // The tabs take the room they need. What is left stays
@@ -449,8 +516,10 @@ class _TabStrip extends StatelessWidget {
                             children: [
                               Flexible(
                                 child: SingleChildScrollView(
+                                  controller: _scroll,
                                   scrollDirection: Axis.horizontal,
                                   child: Row(
+                                    key: _row,
                                     children: [
                                       for (final tab in work.tabs)
                                         _Grow(
@@ -460,7 +529,7 @@ class _TabStrip extends StatelessWidget {
                                             curve: Motion.easeOut,
                                             width: width,
                                             padding: const EdgeInsets.only(right: 3),
-                                            child: _TabChip(tab: tab, active: tab == work.active),
+                                            child: _TabChip(tab: tab, active: tab == work.active, onDrag: (at) => _drag(tab, at)),
                                           ),
                                         ),
                                     ],
@@ -796,7 +865,19 @@ void closeFront(BuildContext context) {
     work.closePane(tab.pane);
   } else if (tab is EditorTab && tab.group.files.length > 1) {
     closeFiles(tab.group, [tab.group.active!]);
-  } else if (tab != null) {
+  } else {
+    closeFrontTab(context);
+  }
+}
+
+/// Closes the tab in front, or the window when a page is in front. A
+/// pinned tab closes only from its own menu.
+void closeFrontTab(BuildContext context) {
+  final tab = core.work.active;
+  if (tab == null) {
+    // A test's window is not its own to close.
+    if (!core.testing) windowManager.close();
+  } else if (!tab.pinned) {
     askToClose(context, tab);
   }
 }
@@ -869,9 +950,12 @@ class _PanesButton extends StatelessWidget {
 }
 
 class _TabChip extends StatefulWidget {
-  const _TabChip({required this.tab, required this.active});
+  const _TabChip({required this.tab, required this.active, required this.onDrag});
   final WorkTab tab;
   final bool active;
+
+  /// The tab is dragged along the row. It is told where the mouse is.
+  final ValueChanged<Offset> onDrag;
 
   @override
   State<_TabChip> createState() => _TabChipState();
@@ -883,6 +967,16 @@ class _TabChipState extends State<_TabChip> {
   /// Set while the name is being typed.
   TextEditingController? _name;
   final _nameFocus = FocusNode();
+
+  /// Where the mouse went down, and whether it has moved far enough since
+  /// to be dragging the tab to a new place.
+  Offset? _downAt;
+  bool _dragging = false;
+
+  void _drop() {
+    _downAt = null;
+    if (_dragging) setState(() => _dragging = false);
+  }
 
   @override
   void initState() {
@@ -937,12 +1031,21 @@ class _TabChipState extends State<_TabChip> {
     // nothing typed is lost.
     void closeWhere(bool Function(int i) pick) {
       final all = [...work.tabs];
+      final front = work.active;
       for (var i = 0; i < all.length; i++) {
         if (pick(i) && !all[i].pinned && !work.hasChanges(all[i])) work.close(all[i]);
       }
+      // The tab in front stays there. When it closed, this one comes forward.
+      if (front == null) return;
+      if (work.tabs.contains(front)) {
+        work.show(front);
+      } else if (work.tabs.contains(tab)) {
+        work.show(tab);
+      }
     }
 
-    final left = here > 0, right = here < work.tabs.length - 1;
+    // Whether a tab that can close is on that side: pinned ones stay.
+    final left = work.tabs.take(here).any((t) => !t.pinned), right = work.tabs.skip(here + 1).any((t) => !t.pinned);
     showPopMenu(
       context,
       at: at,
@@ -950,8 +1053,8 @@ class _TabChipState extends State<_TabChip> {
       items: [
         MenuEntry('Rename…', icon: LucideIcons.pencil, onTap: _rename),
         if (tab.name != null) MenuEntry('Use Automatic Name', icon: LucideIcons.rotateCcw, onTap: () => tab.rename('')),
+        MenuEntry(tab.pinned ? 'Unpin Tab' : 'Pin Tab', icon: tab.pinned ? LucideIcons.pinOff : LucideIcons.pin, onTap: () => work.togglePin(tab)),
         if (tab is TermTab) ...[
-          MenuEntry(tab.pinned ? 'Unpin Tab' : 'Pin Tab', icon: tab.pinned ? LucideIcons.pinOff : LucideIcons.pin, onTap: () => work.togglePin(tab)),
           MenuEntry.divider,
           MenuEntry('Split Right', icon: LucideIcons.columns2, hint: os.appShortcutLabel('D'), onTap: () => (work..show(tab)).split(Axis.horizontal)),
           MenuEntry('Split Down', icon: LucideIcons.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => (work..show(tab)).split(Axis.vertical)),
@@ -973,7 +1076,7 @@ class _TabChipState extends State<_TabChip> {
         MenuEntry('Close Other Tabs', onTap: left || right ? () => closeWhere((i) => i != here) : null),
         MenuEntry('Close Tabs to the Left', onTap: left ? () => closeWhere((i) => i < here) : null),
         MenuEntry('Close Tabs to the Right', onTap: right ? () => closeWhere((i) => i > here) : null),
-        MenuEntry('Close All Tabs', onTap: () => closeWhere((_) => true)),
+        MenuEntry('Close All Tabs', onTap: left || right || !tab.pinned ? () => closeWhere((_) => true) : null),
       ],
     );
   }
@@ -984,9 +1087,24 @@ class _TabChipState extends State<_TabChip> {
     final active = widget.active;
     return Listener(
       onPointerDown: (e) {
-        if (e.buttons & kMiddleMouseButton != 0) askToClose(context, tab);
+        // A pinned tab closes only from its menu.
+        if (e.buttons & kMiddleMouseButton != 0 && !tab.pinned) askToClose(context, tab);
         if (e.buttons & kSecondaryMouseButton != 0) _menu(context, e.position);
+        if (e.buttons == kPrimaryButton && _name == null) _downAt = e.position;
       },
+      // Dragging a tab along the row moves it. A click that slips a little
+      // is still a click.
+      onPointerMove: (e) {
+        final from = _downAt;
+        if (from == null || e.buttons & kPrimaryButton == 0) return;
+        if (!_dragging) {
+          if ((e.position.dx - from.dx).abs() < 8) return;
+          setState(() => _dragging = true);
+        }
+        widget.onDrag(e.position);
+      },
+      onPointerUp: (_) => _drop(),
+      onPointerCancel: (_) => _drop(),
       child: GestureDetector(
         onDoubleTap: _rename,
         child: Pressable(
@@ -996,8 +1114,11 @@ class _TabChipState extends State<_TabChip> {
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
             height: 30,
-            padding: const EdgeInsets.only(left: 9, right: 4),
-            decoration: BoxDecoration(color: active ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
+            padding: EdgeInsets.only(left: 9, right: tab.pinned ? 8 : 4),
+            decoration: BoxDecoration(
+              color: active || _dragging ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)),
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: ListenableBuilder(
               listenable: tab,
               builder: (context, _) {
@@ -1058,8 +1179,8 @@ class _TabChipState extends State<_TabChip> {
                         padding: const EdgeInsets.only(left: 4, right: 2),
                         child: Icon(LucideIcons.pin, size: 11, color: t.t3),
                       ),
-                    // A file with changes that are not saved yet.
-                    if (tab is EditorTab && (tab.group.active?.dirty ?? false) && !(tab.group.active?.scratch ?? true))
+                    // A file in the tab has changes that are not saved yet.
+                    if (tab is EditorTab && tab.group.files.any((file) => file.dirty && !file.scratch))
                       Padding(
                         padding: const EdgeInsets.only(left: 5, right: 3),
                         child: Container(
@@ -1068,11 +1189,13 @@ class _TabChipState extends State<_TabChip> {
                           decoration: BoxDecoration(color: t.t2, shape: BoxShape.circle),
                         ),
                       ),
-                    AnimatedOpacity(
-                      opacity: active || s.hovered ? 1 : 0,
-                      duration: Motion.fast,
-                      child: WIconButton(icon: LucideIcons.x, label: 'Close', size: 20, iconSize: 12, onTap: () => askToClose(context, tab)),
-                    ),
+                    // A pinned tab has no close button: it closes from its menu.
+                    if (!tab.pinned)
+                      AnimatedOpacity(
+                        opacity: active || s.hovered ? 1 : 0,
+                        duration: Motion.fast,
+                        child: WIconButton(icon: LucideIcons.x, label: 'Close', size: 20, iconSize: 12, onTap: () => askToClose(context, tab)),
+                      ),
                   ],
                 );
               },

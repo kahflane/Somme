@@ -8,6 +8,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/menu.dart';
 import '../../widgets/pressable.dart';
+import '../../widgets/surfaces.dart';
 import '../git/changes.dart' show plural;
 import '../git/diff_list.dart';
 import 'github_model.dart';
@@ -317,17 +318,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
                     label: 'Change labels',
                     size: 22,
                     iconSize: 12,
-                    onTap: _model.busy
-                        ? null
-                        : () => showPopMenuBelow(
-                            context,
-                            width: 220,
-                            alignRight: true,
-                            items: [
-                              for (final label in _model.repoLabels)
-                                MenuEntry(label.name, checked: detail.labels.any((has) => has.name == label.name), onTap: () => _model.toggleLabel(label.name)),
-                            ],
-                          ),
+                    onTap: _model.busy ? null : () => _pickLabels(context, _model.repoLabels, {for (final has in detail.labels) has.name}, _model.toggleLabel),
                   ),
                 ),
             ],
@@ -475,7 +466,8 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
           label: current == gh.GhMerge.merge ? 'Merge pull request' : _mergeLabel(current),
           icon: LucideIcons.gitMerge,
           primary: clean,
-          onTap: _model.busy || methods.isEmpty ? null : () => _model.askMerge(true),
+          // Only once GitHub says it can merge.
+          onTap: _model.busy || methods.isEmpty || detail.mergeable != true ? null : () => _model.askMerge(true),
         ),
       ]);
     }
@@ -673,11 +665,12 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
         child: Padding(padding: const EdgeInsets.all(14), child: _model.diffError != null ? ErrorLine(_model.diffError!) : const _Loading()),
       );
     }
+    final split = _model.split;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(13, 8, 12, 8),
+          padding: const EdgeInsets.fromLTRB(13, 6, 8, 6),
           child: Row(
             children: [
               Text('+${detail.additions}', style: t.small.copyWith(color: toneColor(Tone.open, t))),
@@ -685,11 +678,15 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
               Text('−${detail.deletions}', style: t.small.copyWith(color: toneColor(Tone.closed, t))),
               const SizedBox(width: 7),
               Text('in ${plural(detail.changedFiles, 'file')}', style: t.small),
+              const Spacer(),
+              // Says what a click turns it into.
+              WButton(label: split ? 'Unified' : 'Split', icon: split ? LucideIcons.rows2 : LucideIcons.columns2, height: 24, onTap: _model.toggleSplit),
             ],
           ),
         ),
+        if (_model.error case final error?) Padding(padding: const EdgeInsets.fromLTRB(13, 0, 12, 8), child: ErrorLine(error)),
         Expanded(
-          child: DiffList(files: diff, folds: _model.folds),
+          child: DiffList(files: diff, folds: _model.folds, split: split, selectable: true),
         ),
       ],
     );
@@ -749,7 +746,7 @@ class _CommentCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          if (text.isEmpty) Text('No description provided.', style: t.small.copyWith(fontStyle: FontStyle.italic)) else MarkdownText(text),
+          if (text.isEmpty) Text('No description provided.', style: t.small.copyWith(fontStyle: FontStyle.italic)) else MarkdownText(text, html: true),
         ],
       ),
     );
@@ -819,7 +816,7 @@ class _ReviewEntry extends StatelessWidget {
             child: Container(
               decoration: BoxDecoration(color: t.f1, borderRadius: BorderRadius.circular(10)),
               padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
-              child: MarkdownText(review.body),
+              child: MarkdownText(review.body, html: true),
             ),
           ),
         for (final comment in review.comments)
@@ -836,7 +833,7 @@ class _ReviewEntry extends StatelessWidget {
                     style: t.code.copyWith(fontSize: 11 * t.uiScale, color: t.t2),
                   ),
                   const SizedBox(height: 6),
-                  MarkdownText(comment.body),
+                  MarkdownText(comment.body, html: true),
                 ],
               ),
             ),
@@ -933,6 +930,141 @@ class _NoteLine extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Opens the repository's labels under the button of [context], to put one
+/// on or take it off. The list scrolls when there are many.
+Future<void> _pickLabels(BuildContext context, List<gh.GhLabel> labels, Set<String> on, ValueChanged<String> toggle) {
+  final box = context.findRenderObject()! as RenderBox;
+  final anchor = box.localToGlobal(Offset.zero) & box.size;
+  return Navigator.of(context, rootNavigator: true).push(_LabelRoute(anchor: anchor, labels: labels, on: on, toggle: toggle));
+}
+
+class _LabelRoute extends PopupRoute<void> {
+  _LabelRoute({required this.anchor, required this.labels, required this.on, required this.toggle});
+  final Rect anchor;
+  final List<gh.GhLabel> labels;
+  final Set<String> on;
+  final ValueChanged<String> toggle;
+
+  @override
+  Color? get barrierColor => null;
+  @override
+  bool get barrierDismissible => true;
+  @override
+  String? get barrierLabel => 'Labels';
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 180);
+  @override
+  Duration get reverseTransitionDuration => const Duration(milliseconds: 110);
+
+  @override
+  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
+    final curved = CurvedAnimation(parent: animation, curve: Motion.easeOut, reverseCurve: Curves.easeIn);
+    return CustomSingleChildLayout(
+      delegate: _UnderRight(anchor),
+      child: FadeTransition(
+        opacity: curved,
+        child: ScaleTransition(
+          scale: Tween(begin: .95, end: 1.0).animate(curved),
+          alignment: Alignment.topRight,
+          child: SizedBox(
+            width: 240,
+            child: PopPanel(
+              radius: 10,
+              child: Material(
+                type: MaterialType.transparency,
+                // As tall as the old app's picker at most; the rest scrolls.
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxHeight: 320),
+                  child: ListView(
+                    shrinkWrap: true,
+                    padding: const EdgeInsets.all(5),
+                    children: [
+                      for (final label in labels)
+                        _LabelRow(
+                          label: label,
+                          checked: on.contains(label.name),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            toggle(label.name);
+                          },
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Puts the picker under the button, lined up with its right edge, or over
+/// it when the window ends below.
+class _UnderRight extends SingleChildLayoutDelegate {
+  _UnderRight(this.anchor);
+  final Rect anchor;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) => constraints.loosen();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    var x = anchor.right - childSize.width;
+    var y = anchor.bottom + 5;
+    if (y + childSize.height > size.height - 8) y = anchor.top - childSize.height - 5;
+    x = x.clamp(8.0, (size.width - childSize.width - 8).clamp(8.0, double.infinity));
+    y = y.clamp(8.0, (size.height - childSize.height - 8).clamp(8.0, double.infinity));
+    return Offset(x, y);
+  }
+
+  @override
+  bool shouldRelayout(_UnderRight oldDelegate) => oldDelegate.anchor != anchor;
+}
+
+/// One label in the picker: its color, its name, and a check when it is on.
+class _LabelRow extends StatelessWidget {
+  const _LabelRow({required this.label, required this.checked, required this.onTap});
+  final gh.GhLabel label;
+  final bool checked;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    final hex = int.tryParse(label.color.replaceFirst('#', ''), radix: 16) ?? 0xEDEDED;
+    return Pressable(
+      onTap: onTap,
+      radius: 6,
+      builder: (context, s) => Container(
+        height: 26,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(color: s.hovered ? t.accent : Colors.transparent, borderRadius: BorderRadius.circular(6)),
+        child: Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              decoration: BoxDecoration(color: Color(0xFF000000 | hex), shape: BoxShape.circle),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                label.name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 13 * t.uiScale, height: 1.2, color: s.hovered ? t.onAccent : t.tx),
+              ),
+            ),
+            if (checked) Icon(Icons.check_rounded, size: 14, color: s.hovered ? t.onAccent : t.accentText),
+          ],
+        ),
+      ),
     );
   }
 }

@@ -532,8 +532,14 @@ pub async fn account_load() -> Result<AccountDto, ApiError> {
 
 /// Opens GitHub in the browser and waits for the sign-in to finish.
 pub async fn sign_in_with_github() -> Result<AccountDto, ApiError> {
-    let sync = state::app()?.services.sync.clone();
-    Ok(run(async move { sync.sign_in_with_github().await }).await?.into())
+    let services = state::app()?.services.clone();
+    Ok(run(async move {
+        // Sync must be running to take the account's data in.
+        services.start_sync();
+        services.sync.sign_in_with_github().await
+    })
+    .await?
+    .into())
 }
 
 pub fn cancel_sign_in() -> Result<(), ApiError> {

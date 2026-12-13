@@ -133,6 +133,10 @@ class GitHubPanelModel extends ChangeNotifier {
 
   /// Goes up when the list starts from the top again.
   int top = 0;
+
+  /// The list shows its first rows. Only then does it read itself again on
+  /// its own, so it never jumps while the user reads further down.
+  bool listAtTop = true;
   int _asked = 0;
   int? _seen;
   bool _gone = false;
@@ -171,7 +175,7 @@ class GitHubPanelModel extends ChangeNotifier {
     final count = pulls ? summary.pulls : summary.issues;
     final changed = _seen != null && _seen != count;
     _seen = count;
-    if (changed && open && detail == null && !drafting && filter.trim().isEmpty && !loading) load();
+    if (changed && open && detail == null && !drafting && filter.trim().isEmpty && !loading && listAtTop) load();
     notifyListeners();
   }
 
@@ -381,6 +385,14 @@ class GitHubDetailModel extends ChangeNotifier {
   List<git.FileDiff>? diff;
   String? diffError;
   final folds = DiffFolds();
+
+  /// The changed files show old and new side by side, not one under the other.
+  bool split = false;
+
+  void toggleSplit() {
+    split = !split;
+    notifyListeners();
+  }
 
   /// The repository's labels, for the label picker.
   List<gh.GhLabel> repoLabels = const [];

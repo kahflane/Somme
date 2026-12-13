@@ -153,12 +153,18 @@ pub struct Frame {
     pub mouse_clicks: bool,
     /// And of the mouse moving.
     pub mouse_motion: bool,
+    /// And of it moving with no button down.
+    pub mouse_hover: bool,
+    /// A program that fills the screen asked for arrow keys from the wheel.
+    pub alt_scroll: bool,
     pub columns: u32,
     pub lines: u32,
     /// Rows of the main screen, history first. Used when blocks are not shown.
     pub main_rows: u32,
     pub cursor: Option<CursorView>,
     pub selection: Option<SelectionView>,
+    /// Every block's output is selected, after Select All.
+    pub all_selected: bool,
     /// How many blocks there are in all.
     pub blocks_len: u32,
     /// The blocks from the index asked for, to the last.
@@ -417,6 +423,8 @@ pub fn frame(state: &State, from_block: usize, cursor: CursorShapeSetting, curso
         alt_screen: mode.contains(TermMode::ALT_SCREEN),
         mouse_clicks: mode.intersects(TermMode::MOUSE_MODE),
         mouse_motion: mode.intersects(TermMode::MOUSE_MOTION | TermMode::MOUSE_DRAG),
+        mouse_hover: mode.contains(TermMode::MOUSE_MOTION),
+        alt_scroll: mode.contains(TermMode::ALT_SCREEN) && mode.contains(TermMode::ALTERNATE_SCROLL),
         columns: grid.columns() as u32,
         lines: grid.screen_lines() as u32,
         main_rows: (grid.history_size() + grid.screen_lines()) as u32,
@@ -424,6 +432,7 @@ pub fn frame(state: &State, from_block: usize, cursor: CursorShapeSetting, curso
             .filter(|_| state.is_running())
             .and_then(|screen| cursor_view(state, screen, cursor, cursor_blinks)),
         selection: selection_view(state),
+        all_selected: state.selected_all,
         blocks_len: list.len() as u32,
         blocks: list.iter().skip(from_block).map(|block| block_info(block, home)).collect(),
         cwd: blocks.and_then(|blocks| blocks.cwd.as_ref()).map(|cwd| cwd.display().to_string()),

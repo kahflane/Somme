@@ -41,6 +41,7 @@ import 'package:somme/features/terminal/terminal_view.dart';
 import 'package:somme/main.dart';
 import 'package:somme/platform/open_with.dart';
 import 'package:somme/platform/platform_info.dart' as os;
+import 'package:somme/shell/app_shell.dart' show SidebarRow;
 import 'package:somme/src/rust/api/auto_chat.dart' as ac;
 import 'package:somme/src/rust/api/automations.dart' as au;
 import 'package:somme/src/rust/api/credits.dart' as cr;
@@ -80,7 +81,22 @@ void main() {
     });
 
     await tester.pumpWidget(SommeApp(testDir: dir.path));
+    step('starts in a terminal');
+    // A shell on this computer needs no master password, and the vault, which
+    // can make the system keychain ask, is not read until a page needs it.
+    await waitUntil(tester, () => core.work.termTabs.length == 1 && core.work.active != null, why: 'the first terminal');
+    final first = core.work.pane!;
+    await waitUntil(tester, () => first.frame?.atPrompt ?? false, seconds: 30, why: 'the first shell to reach its prompt');
+    expect(core.vault.ready, isFalse);
+    await settle(tester, 400);
+    await shot(tester, '00-start-terminal');
+    // Settings does not need the vault either.
+    core.work.go(Section.settings);
+    await settle(tester, 400);
+    expect(core.vault.ready, isFalse);
+
     step('vault');
+    core.work.go(Section.hosts);
     await waitFor(tester, find.text('Welcome to Somme'));
     await shot(tester, '01-vault-new');
 
@@ -232,7 +248,8 @@ void main() {
     await tester.tap(find.text('General'));
     await waitFor(tester, find.text('Appearance'));
     await tester.tap(find.text('Hosts'));
-    await waitFor(tester, find.text('db-primary'));
+    // Hosts in a group show inside its folder card; this one has none.
+    await waitFor(tester, find.text('raspberry'));
     await shot(tester, '15-hosts-light');
     core.settings.set({'appearance': 'dark'});
     await settle(tester, 900);
@@ -1423,6 +1440,15 @@ void main() {
     await waitUntil(tester, () => core.work.tabs.length == tabsBefore + 1, why: 'Cmd+T to open a tab');
     final second = core.work.termTab!;
     await waitUntil(tester, () => second.pane.frame?.atPrompt ?? false, seconds: 30, why: 'the second shell');
+    // A new tab starts in the folder the shell in front is in.
+    expect(second.pane.frame?.cwd, term.frame?.cwd);
+    // Tabs can be put in another order, and the one in front stays in front.
+    final order = [...core.work.tabs];
+    core.work.move(second, 0);
+    expect(core.work.tabs.first, second);
+    expect(core.work.active, second);
+    core.work.move(second, order.indexOf(second));
+    expect(core.work.tabs, order);
     await chord(LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.tab);
     await waitUntil(tester, () => core.work.active != second, why: 'Ctrl+Tab to step to the next tab');
     core.work.show(second);
@@ -2950,7 +2976,14 @@ void main() {
     step('lock');
     core.work.closePane(term);
     await settle(tester, 400);
-    await tester.tap(find.text('Lock'));
+    // Locking closes the vault only: the terminals stay as they are.
+    final tabsLocked = core.work.tabs.length;
+    await tester.tap(find.descendant(of: find.byType(SidebarRow), matching: find.text('Lock')));
+    await waitUntil(tester, () => core.vault.status?.unlocked == false, why: 'the vault to lock');
+    expect(core.work.tabs.length, tabsLocked);
+    expect(first.frame?.status, rs.StatusKind.connected);
+    expect(core.library.hosts, isEmpty);
+    core.work.go(Section.hosts);
     await waitFor(tester, find.text('Unlock Somme'));
     await shot(tester, '22-vault-locked');
     await fill(tester, 'Master password', 'wrong password');
@@ -2979,7 +3012,7 @@ void main() {
     await tester.tap(find.text('Unlock'));
     await waitUntil(tester, () => core.vault.status?.unlocked == true, why: 'the vault to open again');
     core.work.go(Section.hosts);
-    await waitFor(tester, find.text('db-primary'));
+    await waitFor(tester, find.text('raspberry'));
     expect(core.library.hosts.length, greaterThanOrEqualTo(8));
     step('done');
   });

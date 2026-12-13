@@ -98,7 +98,12 @@ class _PromptSheetState extends State<_PromptSheet> {
     final (IconData icon, String hint, String action) = switch (kind) {
       api.PromptKindDto_Password(:final username, :final host) => (LucideIcons.keyRound, 'Password for $username@$host', 'Connect'),
       api.PromptKindDto_Passphrase(:final keyLabel) => (LucideIcons.keyRound, 'Passphrase for the key "$keyLabel"', 'Unlock'),
-      api.PromptKindDto_KeyboardInteractive(:final instructions) => (LucideIcons.messageSquareLock, instructions, 'Continue'),
+      // The server's own name for what it asks comes first, as it sent it.
+      api.PromptKindDto_KeyboardInteractive(:final name, :final instructions) => (
+        LucideIcons.messageSquareLock,
+        [name, instructions].where((line) => line.trim().isNotEmpty).join('\n'),
+        'Continue',
+      ),
       api.PromptKindDto_HostKey(:final previousFingerprint) =>
         previousFingerprint == null
             ? (LucideIcons.fingerprint, 'Somme has not seen this server before. Check that the key is the one you expect.', 'Trust and connect')
@@ -167,10 +172,9 @@ class _PromptSheetState extends State<_PromptSheet> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            GestureDetector(
-              onTap: _cancel,
-              child: ColoredBox(color: t.scrim),
-            ),
+            // A click beside the sheet must not throw away what was typed:
+            // only Cancel and Esc back out.
+            ColoredBox(color: t.scrim),
             Center(
               child: SizedBox(
                 width: 400,

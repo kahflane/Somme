@@ -13,6 +13,8 @@ import '../../widgets/picture.dart';
 import '../../widgets/pressable.dart';
 import 'github_widgets.dart';
 
+export '../../widgets/markdown_text.dart' show htmlToMarkdown;
+
 /// How long a profile is kept before GitHub is asked again.
 const _keep = Duration(minutes: 10);
 
@@ -25,68 +27,65 @@ class ReadmeBlock {
   final bool center;
 }
 
-final _centered = RegExp(r'''<(div|p|h[1-6])\b[^>]*\balign\s*=\s*["']?center["']?[^>]*>([\s\S]*?)</\1\s*>''', caseSensitive: false);
+/// A `<div>`, `<p>` or heading that asks GitHub to center what is in it.
+final _centerOpen = RegExp(r'''<(div|p|h[1-6])\b[^>]*\balign\s*=\s*["']?center["']?[^>]*>''', caseSensitive: false);
+
+/// A link definition on its own line, like `[w]: https://…`.
+final _definition = RegExp(r'^ {0,3}\[[^\]\n]+\]:[ \t]*\S.*$', multiLine: true);
+
+/// Code fences. Tags and definitions in them are only text.
+final _fence = RegExp(r'^ {0,3}(`{3,}|~{3,})[^\n]*(?:\n[\s\S]*?)?(?:\n {0,3}\1[`~]*[ \t]*(?=\n|$)|$(?![\s\S]))', multiLine: true);
 
 /// The README's blocks. Profile READMEs center things with
-/// `<div align="center">`, often with Markdown between the tags.
+/// `<div align="center">`, often with Markdown between the tags, and divs
+/// inside that one.
 List<ReadmeBlock> readmeBlocks(String text) {
+  final code = [for (final m in _fence.allMatches(text)) (m.start, m.end)];
+  bool inCode(int at) => code.any((c) => at >= c.$1 && at < c.$2);
+  // Each block shows on its own, so each needs the link definitions.
+  final definitions = [
+    for (final m in _definition.allMatches(text))
+      if (!inCode(m.start)) m[0]!.trim(),
+  ].join('\n');
   final out = <ReadmeBlock>[];
   void add(String part, bool center) {
     final plain = htmlToMarkdown(part).trim();
-    if (plain.isNotEmpty) out.add(ReadmeBlock(plain, center: center));
+    if (plain.replaceAll(_definition, '').trim().isEmpty) return;
+    out.add(ReadmeBlock(definitions.isEmpty ? plain : '$plain\n\n$definitions', center: center));
   }
 
   var at = 0;
-  for (final match in _centered.allMatches(text)) {
-    add(text.substring(at, match.start), false);
-    final tag = match.group(1)!.toLowerCase();
-    final inside = match.group(2)!;
+  while (true) {
+    final open = _centerOpen.allMatches(text, at).where((m) => !inCode(m.start)).firstOrNull;
+    if (open == null) break;
+    final tag = open[1]!.toLowerCase();
+    // It ends at the close tag that leaves as many of its kind open as
+    // before it, so a <div> inside it does not end it.
+    int? end, after;
+    var depth = 0;
+    for (final m in RegExp('<(/?)$tag\\b[^>]*>', caseSensitive: false).allMatches(text, open.start)) {
+      if (inCode(m.start)) continue;
+      depth += m[1]!.isEmpty ? 1 : -1;
+      if (depth == 0) {
+        (end, after) = (m.start, m.end);
+        break;
+      }
+    }
+    // A browser ends a paragraph where the next one starts, at an empty line.
+    if (tag == 'p') {
+      final gap = RegExp(r'\n[ \t]*\n').firstMatch(text.substring(open.end));
+      if (gap != null && (end == null || open.end + gap.start < end)) (end, after) = (open.end + gap.start, open.end + gap.start);
+    }
+    end ??= text.length;
+    after ??= text.length;
+    add(text.substring(at, open.start), false);
+    final inside = text.substring(open.end, end);
     // A centered heading is still a heading.
     add(tag.startsWith('h') ? '${'#' * int.parse(tag.substring(1))} ${inside.trim()}' : inside, true);
-    at = match.end;
+    at = after;
   }
   add(text.substring(at), false);
   return out;
-}
-
-String? _attr(String tag, String name) =>
-    RegExp('\\b$name\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', caseSensitive: false).firstMatch(tag)?.groups([1, 2, 3]).whereType<String>().firstOrNull;
-
-/// Turns the HTML that READMEs mix into their Markdown into Markdown, as
-/// far as it has a like: pictures, links, headings, bold and line breaks.
-/// Other tags go, and what is between them stays.
-String htmlToMarkdown(String text) {
-  // Code is left as it is.
-  final parts = text.split('```');
-  for (var i = 0; i < parts.length; i += 2) {
-    var part = parts[i];
-    part = part.replaceAll(RegExp(r'<!--[\s\S]*?-->'), '');
-    part = part.replaceAllMapped(RegExp(r'<img\b[^>]*>', caseSensitive: false), (m) {
-      final src = _attr(m[0]!, 'src');
-      if (src == null || src.isEmpty) return '';
-      final alt = (_attr(m[0]!, 'alt') ?? '').replaceAll(RegExp(r'[\[\]]'), '');
-      return '![$alt]($src)';
-    });
-    part = part.replaceAll(RegExp(r'<source\b[^>]*>', caseSensitive: false), '');
-    part = part.replaceAll(RegExp(r'<br\s*/?>', caseSensitive: false), '  \n');
-    part = part.replaceAllMapped(
-      RegExp(r'<h([1-6])\b[^>]*>([\s\S]*?)</h\1\s*>', caseSensitive: false),
-      (m) => '\n\n${'#' * int.parse(m[1]!)} ${m[2]!.trim()}\n\n',
-    );
-    part = part.replaceAllMapped(RegExp(r'<a\b[^>]*>([\s\S]*?)</a\s*>', caseSensitive: false), (m) {
-      final href = _attr(m[0]!.substring(0, m[0]!.indexOf('>') + 1), 'href');
-      final inner = m[1]!.trim();
-      return href == null || href.isEmpty || inner.isEmpty ? inner : '[$inner]($href)';
-    });
-    part = part.replaceAllMapped(RegExp(r'<(b|strong)\b[^>]*>([\s\S]*?)</\1\s*>', caseSensitive: false), (m) => '**${m[2]!.trim()}**');
-    part = part.replaceAllMapped(RegExp(r'<(i|em)\b[^>]*>([\s\S]*?)</\1\s*>', caseSensitive: false), (m) => '*${m[2]!.trim()}*');
-    part = part.replaceAllMapped(RegExp(r'<code\b[^>]*>([\s\S]*?)</code\s*>', caseSensitive: false), (m) => '`${m[1]}`');
-    // Tags that start a new block leave a gap, the others leave nothing.
-    part = part.replaceAll(RegExp(r'</?(div|p|picture|details|summary|table|tr|ul|ol|li|section|center)\b[^>]*>', caseSensitive: false), '\n\n');
-    part = part.replaceAll(RegExp(r'</?[a-zA-Z][a-zA-Z0-9-]*\b[^>]*>'), '');
-    parts[i] = part.replaceAll(RegExp(r'\n{3,}'), '\n\n');
-  }
-  return parts.join('```');
 }
 
 /// Where a picture of `login`'s README comes from. GitHub shows pictures
@@ -179,9 +178,10 @@ class _ProfileViewState extends State<ProfileView> {
     }
   }
 
+  // Settings open on the part about the Somme account.
   void _account() {
     Navigator.of(context).pop();
-    core.work.go(Section.settings);
+    core.openSettings('Account');
   }
 
   @override
@@ -324,7 +324,9 @@ class _ProfileViewState extends State<ProfileView> {
         children: [
           Text('$login / README.md', style: t.caption.copyWith(color: t.t3)),
           const SizedBox(height: 10),
-          if (text == null || text.trim().isEmpty)
+          if (profile.readmeError case final error?)
+            Text(error, style: t.small)
+          else if (text == null || text.trim().isEmpty)
             Text('$login has no profile README.', style: t.small)
           else
             SelectionArea(

@@ -270,6 +270,22 @@ pub async fn vault_unlock(password: String, remember: bool) -> Result<VaultStatu
     Ok(run(async move { vault.unlock(&password, remember).await }).await?.into())
 }
 
+/// What moved into the account from the data this device had before.
+pub struct MergeDto {
+    pub added: u32,
+    /// Saved passwords and keys that use another master password, so they
+    /// stayed behind.
+    pub secrets_lost: u32,
+}
+
+/// What this device had before it joined the account moves in, now that the
+/// account's vault is open. Call right after an unlock, with its password.
+pub async fn vault_merge_previous(password: String) -> Result<MergeDto, ApiError> {
+    let sync = state::app()?.services.sync.clone();
+    let report = run(async move { sync.merge_previous(&password).await }).await?;
+    Ok(MergeDto { added: report.added as u32, secrets_lost: report.secrets_lost as u32 })
+}
+
 pub async fn vault_lock() -> Result<VaultStatusDto, ApiError> {
     let vault = state::app()?.services.vault.clone();
     Ok(run(async move { vault.lock().await }).await?.into())

@@ -15,8 +15,27 @@ import 'common.dart';
 
 /// SSH keys, and identities: a user, password and key saved once and used
 /// by many hosts.
-class KeychainPage extends StatelessWidget {
+class KeychainPage extends StatefulWidget {
   const KeychainPage({super.key});
+
+  @override
+  State<KeychainPage> createState() => _KeychainPageState();
+}
+
+class _KeychainPageState extends State<KeychainPage> {
+  final _search = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _search.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   static Future<void> _deleteKey(BuildContext context, data.KeyDto k) async {
     if (!await confirm(
@@ -24,8 +43,9 @@ class KeychainPage extends StatelessWidget {
       title: 'Delete the key "${k.label}"?',
       text: 'Hosts that use it will ask for a password. The private key cannot be brought back.',
       action: 'Delete',
-    ))
+    )) {
       return;
+    }
     try {
       await data.keyDelete(id: k.id);
     } on Object catch (e) {
@@ -54,12 +74,23 @@ class KeychainPage extends StatelessWidget {
       builder: (context, _) {
         final lib = core.library;
         final empty = lib.keys.isEmpty && lib.identities.isEmpty;
+        final q = _search.text.trim().toLowerCase();
+        bool has(String text) => text.toLowerCase().contains(q);
+        final keys = [
+          for (final k in lib.keys)
+            if (q.isEmpty || has(k.label) || has(k.algorithm) || has(k.fingerprint)) k,
+        ];
+        final identities = [
+          for (final i in lib.identities)
+            if (q.isEmpty || has(i.label) || has(i.username)) i,
+        ];
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PageHeader(
               title: 'Keychain',
               actions: [
+                PageSearch(controller: _search, hint: 'Search keys and identities'),
                 WButton(
                   label: 'New identity',
                   height: 28,
@@ -101,15 +132,17 @@ class KeychainPage extends StatelessWidget {
                         ),
                       ],
                     )
+                  : keys.isEmpty && identities.isEmpty
+                  ? const Align(alignment: Alignment.topLeft, child: NoMatch('No keys or identities match.'))
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                       children: [
-                        if (lib.keys.isNotEmpty) ...[
+                        if (keys.isNotEmpty) ...[
                           const GroupTitle('Keys', first: true),
                           RowCard(
                             indent: 55,
                             children: [
-                              for (final k in lib.keys)
+                              for (final k in keys)
                                 ItemRow(
                                   key: ValueKey(k.id),
                                   icon: LucideIcons.keyRound,
@@ -132,12 +165,12 @@ class KeychainPage extends StatelessWidget {
                             ],
                           ).rise(),
                         ],
-                        if (lib.identities.isNotEmpty) ...[
-                          GroupTitle('Identities', first: lib.keys.isEmpty),
+                        if (identities.isNotEmpty) ...[
+                          GroupTitle('Identities', first: keys.isEmpty),
                           RowCard(
                             indent: 55,
                             children: [
-                              for (final i in lib.identities)
+                              for (final i in identities)
                                 ItemRow(
                                   key: ValueKey(i.id),
                                   icon: LucideIcons.circleUser,
@@ -227,6 +260,8 @@ class _ImportKeySheet extends StatefulWidget {
 }
 
 class _ImportKeySheetState extends State<_ImportKeySheet> with SheetWork {
+  static const _maxKeyFile = 64 * 1024;
+
   final _label = TextEditingController();
   final _key = TextEditingController();
   final _passphrase = TextEditingController();
@@ -244,13 +279,21 @@ class _ImportKeySheetState extends State<_ImportKeySheet> with SheetWork {
     final file = await openFile(initialDirectory: home == null ? null : '$home/.ssh');
     if (file == null) return;
     try {
-      final text = await File(file.path).readAsString();
+      final picked = File(file.path);
+      // A private key is a few KB at most. Anything bigger is the wrong file.
+      if (await picked.length() > _maxKeyFile) {
+        if (mounted) setState(() => error = 'This file is too big to be an SSH key.');
+        return;
+      }
+      final text = await picked.readAsString();
+      if (!mounted) return;
       setState(() {
+        error = null;
         _key.text = text;
         if (_label.text.trim().isEmpty) _label.text = file.name;
       });
     } on Object {
-      setState(() => error = 'That file could not be read as a key.');
+      if (mounted) setState(() => error = 'This file is not a text key file.');
     }
   }
 
@@ -389,7 +432,7 @@ class _IdentitySheetState extends State<_IdentitySheet> with SheetWork {
           'Key',
           child: WSelect<String?>(
             value: _keyId,
-            choices: [const Choice(null, 'None'), for (final k in keys) Choice(k.id, k.label)],
+            choices: [const Choice(null, 'None'), for (final k in keys) Choice(k.id, '${k.label} (${k.algorithm})')],
             onChanged: (v) => setState(() => _keyId = v),
           ),
         ),

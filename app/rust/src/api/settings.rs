@@ -4,7 +4,7 @@
 use flutter_rust_bridge::frb;
 use somme_core::settings::Settings;
 
-use super::app::ApiError;
+use super::app::{run, ApiError};
 use crate::state;
 
 /// All settings, as JSON.
@@ -12,6 +12,12 @@ use crate::state;
 pub fn settings_get() -> Result<String, ApiError> {
     let settings = state::app()?.settings.get();
     serde_json::to_string(&settings).map_err(|err| ApiError::new("failed", err.to_string()))
+}
+
+/// The settings a new install starts with, as JSON, for "reset to default".
+#[frb(sync)]
+pub fn settings_defaults() -> String {
+    serde_json::to_string(&Settings::default()).unwrap_or_else(|_| "{}".to_owned())
 }
 
 /// Changes the settings named in `patch` (JSON, the same shape as
@@ -29,6 +35,15 @@ pub fn settings_patch(patch: String) -> Result<String, ApiError> {
     app.settings.replace(settings.clone());
     // The agents' server and the background service follow the settings.
     super::agents::settings_changed();
+    // Themes and fonts follow the account. A test's folder syncs with no one.
+    if !state::test_mode() {
+        let saved = settings.clone();
+        somme_core::runtime::handle().spawn(async move {
+            if let Ok(app) = state::app() {
+                app.look.save(&app.services, &saved).await;
+            }
+        });
+    }
     serde_json::to_string(&settings).map_err(|err| ApiError::new("failed", err.to_string()))
 }
 
@@ -41,4 +56,20 @@ fn merge(into: &mut serde_json::Value, patch: serde_json::Value) {
         }
         (into, patch) => *into = patch,
     }
+}
+
+/// Reads the themes and fonts the account has and uses them here. Call at
+/// start and when synced data arrives. True when the settings changed, so
+/// the app reads them again.
+pub async fn look_pull() -> bool {
+    let Ok(app) = state::app() else { return false };
+    if state::test_mode() {
+        return false;
+    }
+    run(async move { app.look.pull(&app.services, &app.settings).await }).await
+}
+
+/// The fixed-width fonts on this computer, by name, for the font list.
+pub async fn fonts_list() -> Vec<String> {
+    run(async move { tokio::task::spawn_blocking(somme_core::fonts::monospace).await.unwrap_or_default() }).await
 }

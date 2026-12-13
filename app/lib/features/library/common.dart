@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/core.dart';
+import '../../src/rust/api/data.dart' as data;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/pressable.dart';
@@ -214,4 +216,91 @@ mixin SheetWork<T extends StatefulWidget> on State<T> {
       }
     }
   }
+}
+
+/// Whether a host fits what was typed in a search box. Every word must be
+/// somewhere in its name, address, user or tags.
+bool hostMatches(data.HostDto host, String query) {
+  final text = [host.label, host.address, core.library.userOf(host) ?? '', ...host.tags].join(' ').toLowerCase();
+  return query.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).every(text.contains);
+}
+
+/// A group's name with the groups it is inside, like `Work / Web`.
+String groupPath(String id) {
+  final groups = {for (final g in core.library.groups) g.id: g};
+  final parts = <String>[];
+  String? at = id;
+  // A group saved inside itself by mistake must not loop for ever.
+  while (at != null && parts.length <= 16) {
+    final group = groups[at];
+    if (group == null) break;
+    parts.insert(0, group.name);
+    at = group.parentId;
+  }
+  return parts.join(' / ');
+}
+
+/// Every group, by its full path.
+List<data.GroupDto> groupsByPath() => [...core.library.groups]..sort((a, b) => groupPath(a.id).toLowerCase().compareTo(groupPath(b.id).toLowerCase()));
+
+/// `ssh-ed25519` reads better as `ED25519`.
+String keyKind(String algorithm) => algorithm.replaceFirst(RegExp('^ssh-'), '').toUpperCase();
+
+/// How long ago something happened, in a few words. [at] is seconds or
+/// milliseconds since 1970.
+String agoText(int at) {
+  final then = at > 10000000000 ? at ~/ 1000 : at;
+  final diff = DateTime.now().millisecondsSinceEpoch ~/ 1000 - then;
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return '${diff ~/ 60} min ago';
+  if (diff < 86400) return '${diff ~/ 3600} h ago';
+  if (diff < 172800) return '1 day ago';
+  return '${diff ~/ 86400} days ago';
+}
+
+/// The search box in a page's header.
+class PageSearch extends StatelessWidget {
+  const PageSearch({super.key, required this.controller, required this.hint, this.width = 240, this.onSubmitted});
+  final TextEditingController controller;
+  final String hint;
+  final double width;
+  final ValueChanged<String>? onSubmitted;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return SizedBox(
+      width: width,
+      child: ListenableBuilder(
+        listenable: controller,
+        builder: (context, _) => WField(
+          controller: controller,
+          hint: hint,
+          height: 28,
+          radius: 8,
+          padding: const EdgeInsets.only(left: 9, right: 2),
+          leading: Icon(LucideIcons.search, size: 14, color: t.t2),
+          onSubmitted: onSubmitted,
+          trailing: [
+            if (controller.text.isNotEmpty)
+              WIconButton(icon: LucideIcons.x, label: 'Clear', size: 22, iconSize: 12, onTap: controller.clear)
+            else
+              const SizedBox(width: 4),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The line a list shows when a search finds nothing.
+class NoMatch extends StatelessWidget {
+  const NoMatch(this.text, {super.key});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 6, 8, 0),
+    child: Text(text, style: context.tk.small),
+  );
 }

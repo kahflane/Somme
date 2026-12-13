@@ -5,6 +5,7 @@
 pub mod big;
 pub mod blame;
 pub mod complete;
+pub mod endings;
 pub mod jq;
 pub mod language;
 pub mod lsp;

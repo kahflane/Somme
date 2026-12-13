@@ -84,22 +84,6 @@
       "link": "https://github.com/alacritty/alacritty"
     },
     {
-      "name": "aligned",
-      "versions": [
-        "0.4.3"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/rust-embedded-community/aligned"
-    },
-    {
-      "name": "aligned-vec",
-      "versions": [
-        "0.6.4"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/sarah-ek/aligned-vec/"
-    },
-    {
       "name": "allo-isolate",
       "versions": [
         "0.1.27"
@@ -181,28 +165,12 @@
       "link": "https://github.com/open-source-cooperative/apple-native-keyring-store.git"
     },
     {
-      "name": "arbitrary",
-      "versions": [
-        "1.5.0"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/rust-fuzz/arbitrary/"
-    },
-    {
       "name": "arc-swap",
       "versions": [
         "1.9.2"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/vorner/arc-swap"
-    },
-    {
-      "name": "arg_enum_proc_macro",
-      "versions": [
-        "0.3.4"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/lu-zero/arg_enum_proc_macro"
     },
     {
       "name": "argon2",
@@ -244,22 +212,6 @@
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/bluss/arrayvec"
-    },
-    {
-      "name": "as-raw-xcb-connection",
-      "versions": [
-        "1.0.1"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/psychon/as-raw-xcb-connection"
-    },
-    {
-      "name": "as-slice",
-      "versions": [
-        "0.2.1"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/japaric/as-slice"
     },
     {
       "name": "assoc",
@@ -374,30 +326,6 @@
       "link": "https://github.com/smol-rs/atomic-waker"
     },
     {
-      "name": "av-scenechange",
-      "versions": [
-        "0.14.1"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/rust-av/av-scenechange"
-    },
-    {
-      "name": "av1-grain",
-      "versions": [
-        "0.2.5"
-      ],
-      "license": "BSD-2-Clause",
-      "link": "https://github.com/rust-av/av1-grain"
-    },
-    {
-      "name": "avif-serialize",
-      "versions": [
-        "0.8.9"
-      ],
-      "license": "BSD-3-Clause",
-      "link": "https://github.com/kornelski/avif-serialize"
-    },
-    {
       "name": "aws-lc-rs",
       "versions": [
         "1.18.2"
@@ -463,14 +391,6 @@
       "link": "https://github.com/akubera/bigdecimal-rs"
     },
     {
-      "name": "bit_field",
-      "versions": [
-        "0.10.3"
-      ],
-      "license": "Apache-2.0/MIT",
-      "link": "https://github.com/phil-opp/rust-bit-field"
-    },
-    {
       "name": "bitflags",
       "versions": [
         "1.3.2",
@@ -486,14 +406,6 @@
       ],
       "license": "MIT",
       "link": "https://github.com/quickwit-oss/bitpacking"
-    },
-    {
-      "name": "bitstream-io",
-      "versions": [
-        "4.10.0"
-      ],
-      "license": "MIT/Apache-2.0",
-      "link": "https://github.com/tuffy/bitstream-io"
     },
     {
       "name": "bitvec",
@@ -532,7 +444,6 @@
     {
       "name": "block-padding",
       "versions": [
-        "0.3.3",
         "0.4.2"
       ],
       "license": "MIT OR Apache-2.0",
@@ -1408,22 +1319,6 @@
       "link": "https://github.com/rust-cli/env_logger"
     },
     {
-      "name": "equator",
-      "versions": [
-        "0.4.2"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/sarah-ek/equator/"
-    },
-    {
-      "name": "equator-macro",
-      "versions": [
-        "0.4.2"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/sarah-ek/equator/"
-    },
-    {
       "name": "equivalent",
       "versions": [
         "1.0.3"
@@ -1472,14 +1367,6 @@
       "link": "https://github.com/smol-rs/event-listener-strategy"
     },
     {
-      "name": "exr",
-      "versions": [
-        "1.74.2"
-      ],
-      "license": "BSD-3-Clause",
-      "link": "https://github.com/johannesvollmer/exrs"
-    },
-    {
       "name": "fallible-iterator",
       "versions": [
         "0.3.0"
@@ -1518,14 +1405,6 @@
       ],
       "license": "Apache-2.0 OR MIT",
       "link": "https://github.com/smol-rs/fastrand"
-    },
-    {
-      "name": "fax",
-      "versions": [
-        "0.2.7"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/pdf-rs/fax"
     },
     {
       "name": "fdeflate",
@@ -1627,7 +1506,8 @@
     {
       "name": "fontdb",
       "versions": [
-        "0.23.0"
+        "0.23.0",
+        "0.24.0"
       ],
       "license": "MIT",
       "link": "https://github.com/RazrFalcon/fontdb"
@@ -1915,14 +1795,6 @@
       ],
       "license": "MIT",
       "link": "https://github.com/hyperium/h2"
-    },
-    {
-      "name": "half",
-      "versions": [
-        "2.7.1"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/VoidStarKat/half-rs"
     },
     {
       "name": "hashbrown",
@@ -2288,14 +2160,6 @@
       "link": "https://github.com/Roughsketch/imagesize"
     },
     {
-      "name": "imgref",
-      "versions": [
-        "1.12.3"
-      ],
-      "license": "CC0-1.0 OR Apache-2.0",
-      "link": "https://github.com/kornelski/imgref"
-    },
-    {
       "name": "indexmap",
       "versions": [
         "1.9.3",
@@ -2328,14 +2192,6 @@
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/RustCrypto/utils"
-    },
-    {
-      "name": "interpolate_name",
-      "versions": [
-        "0.2.4"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/lu-zero/interpolate_name"
     },
     {
       "name": "intrusive-collections",
@@ -2611,14 +2467,6 @@
       "link": "https://github.com/rust-lang-nursery/lazy-static.rs"
     },
     {
-      "name": "lebe",
-      "versions": [
-        "0.5.3"
-      ],
-      "license": "BSD-3-Clause",
-      "link": "https://github.com/johannesvollmer/lebe"
-    },
-    {
       "name": "levenshtein_automata",
       "versions": [
         "0.2.1"
@@ -2633,14 +2481,6 @@
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/rust-lang/libc"
-    },
-    {
-      "name": "libfuzzer-sys",
-      "versions": [
-        "0.4.13"
-      ],
-      "license": "(MIT OR Apache-2.0) AND NCSA",
-      "link": "https://github.com/rust-fuzz/libfuzzer"
     },
     {
       "name": "libloading",
@@ -2757,14 +2597,6 @@
       "link": "https://github.com/tokio-rs/loom"
     },
     {
-      "name": "loop9",
-      "versions": [
-        "0.1.5"
-      ],
-      "license": "MIT",
-      "link": "https://gitlab.com/kornelski/loop9.git"
-    },
-    {
       "name": "lru",
       "versions": [
         "0.16.4"
@@ -2867,14 +2699,6 @@
       ],
       "license": "MIT",
       "link": "https://github.com/hawkw/matchers"
-    },
-    {
-      "name": "maybe-rayon",
-      "versions": [
-        "0.1.1"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/shssoichiro/maybe-rayon"
     },
     {
       "name": "md-5",
@@ -3095,14 +2919,6 @@
       "link": "https://github.com/nix-rust/nix"
     },
     {
-      "name": "no_std_io2",
-      "versions": [
-        "0.9.4"
-      ],
-      "license": "Apache-2.0 OR MIT",
-      "link": "https://github.com/wcampbell0x2a/no-std-io2"
-    },
-    {
       "name": "nom",
       "versions": [
         "7.1.3",
@@ -3110,14 +2926,6 @@
       ],
       "license": "MIT",
       "link": "https://github.com/rust-bakery/nom"
-    },
-    {
-      "name": "noop_proc_macro",
-      "versions": [
-        "0.3.0"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/lu-zero/noop_proc_macro"
     },
     {
       "name": "notify",
@@ -3433,14 +3241,6 @@
       "link": "https://github.com/madsmtm/objc2"
     },
     {
-      "name": "objc_exception",
-      "versions": [
-        "0.1.2"
-      ],
-      "license": "MIT",
-      "link": "http://github.com/SSheldon/rust-objc-exception"
-    },
-    {
       "name": "object",
       "versions": [
         "0.37.3"
@@ -3610,17 +3410,8 @@
       "link": "https://github.com/RustCrypto/traits"
     },
     {
-      "name": "paste",
-      "versions": [
-        "1.0.15"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/dtolnay/paste"
-    },
-    {
       "name": "pastey",
       "versions": [
-        "0.1.1",
         "0.2.3"
       ],
       "license": "MIT OR Apache-2.0",
@@ -3902,22 +3693,6 @@
       "link": "https://github.com/watchexec/process-wrap"
     },
     {
-      "name": "profiling",
-      "versions": [
-        "1.0.18"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/aclysma/profiling"
-    },
-    {
-      "name": "profiling-procmacros",
-      "versions": [
-        "1.0.18"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/aclysma/profiling"
-    },
-    {
       "name": "prost",
       "versions": [
         "0.14.4"
@@ -3934,36 +3709,12 @@
       "link": "https://github.com/tokio-rs/prost"
     },
     {
-      "name": "pulp",
-      "versions": [
-        "0.22.3"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/sarah-quinones/pulp/"
-    },
-    {
-      "name": "pulp-wasm-simd-flag",
-      "versions": [
-        "0.1.1"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/sarah-quinones/pulp/"
-    },
-    {
       "name": "pxfm",
       "versions": [
         "0.1.30"
       ],
       "license": "BSD-3-Clause OR Apache-2.0",
       "link": "https://github.com/awxkee/pxfm"
-    },
-    {
-      "name": "qoi",
-      "versions": [
-        "0.4.1"
-      ],
-      "license": "MIT/Apache-2.0",
-      "link": "https://github.com/aldanor/qoi-rust"
     },
     {
       "name": "quick-error",
@@ -4077,30 +3828,6 @@
       "link": "https://github.com/hoxxep/rapidhash"
     },
     {
-      "name": "rav1e",
-      "versions": [
-        "0.8.1"
-      ],
-      "license": "BSD-2-Clause",
-      "link": "https://github.com/xiph/rav1e/"
-    },
-    {
-      "name": "ravif",
-      "versions": [
-        "0.13.0"
-      ],
-      "license": "BSD-3-Clause",
-      "link": "https://github.com/kornelski/cavif-rs"
-    },
-    {
-      "name": "raw-cpuid",
-      "versions": [
-        "11.6.0"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/gz/rust-cpuid"
-    },
-    {
       "name": "rayon",
       "versions": [
         "1.12.0"
@@ -4131,14 +3858,6 @@
       ],
       "license": "MIT",
       "link": "https://github.com/segeljakt/readmouse"
-    },
-    {
-      "name": "reborrow",
-      "versions": [
-        "0.5.5"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/sarah-ek/reborrow/"
     },
     {
       "name": "redox_syscall",
@@ -4488,14 +4207,6 @@
       "link": "https://github.com/GREsau/schemars"
     },
     {
-      "name": "schemars_derive",
-      "versions": [
-        "1.2.3"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/GREsau/schemars"
-    },
-    {
       "name": "scoped-tls",
       "versions": [
         "1.0.1"
@@ -4595,14 +4306,6 @@
       "name": "serde_derive",
       "versions": [
         "1.0.229"
-      ],
-      "license": "MIT OR Apache-2.0",
-      "link": "https://github.com/serde-rs/serde"
-    },
-    {
-      "name": "serde_derive_internals",
-      "versions": [
-        "0.30.0"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/serde-rs/serde"
@@ -4769,20 +4472,20 @@
       "link": "https://github.com/seancroach/simd_cesu8"
     },
     {
-      "name": "simd_helpers",
-      "versions": [
-        "0.1.0"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/lu-zero/simd_helpers"
-    },
-    {
       "name": "simdutf8",
       "versions": [
         "0.1.5"
       ],
       "license": "MIT OR Apache-2.0",
       "link": "https://github.com/rusticstuff/simdutf8"
+    },
+    {
+      "name": "similar",
+      "versions": [
+        "2.7.0"
+      ],
+      "license": "Apache-2.0",
+      "link": "https://github.com/mitsuhiko/similar"
     },
     {
       "name": "simplecss",
@@ -5173,14 +4876,6 @@
       ],
       "license": "MIT/Apache-2.0",
       "link": "https://github.com/rust-threadpool/rust-threadpool"
-    },
-    {
-      "name": "tiff",
-      "versions": [
-        "0.11.3"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/image-rs/image-tiff"
     },
     {
       "name": "time",
@@ -5744,14 +5439,6 @@
       ],
       "license": "Apache-2.0 OR MIT",
       "link": "https://github.com/uuid-rs/uuid"
-    },
-    {
-      "name": "v_frame",
-      "versions": [
-        "0.3.9"
-      ],
-      "license": "BSD-2-Clause",
-      "link": "https://github.com/rust-av/v_frame"
     },
     {
       "name": "valuable",
@@ -6333,14 +6020,6 @@
       "link": "https://github.com/rust-x-bindings/rust-xcb"
     },
     {
-      "name": "xcursor",
-      "versions": [
-        "0.3.11"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/esposm03/xcursor-rs"
-    },
-    {
       "name": "xkbcommon",
       "versions": [
         "0.9.0"
@@ -6371,14 +6050,6 @@
       ],
       "license": "MIT",
       "link": "https://github.com/RazrFalcon/xmlwriter"
-    },
-    {
-      "name": "y4m",
-      "versions": [
-        "0.8.0"
-      ],
-      "license": "MIT",
-      "link": "https://github.com/image-rs/y4m.git"
     },
     {
       "name": "yoke",
@@ -6555,14 +6226,6 @@
       ],
       "license": "MIT OR Apache-2.0 OR Zlib",
       "link": "https://github.com/etemesi254/zune-image"
-    },
-    {
-      "name": "zune-inflate",
-      "versions": [
-        "0.2.54"
-      ],
-      "license": "MIT OR Apache-2.0 OR Zlib",
-      "link": "https://github.com/etemesi254/zune-image/tree/main/zune-inflate"
     },
     {
       "name": "zune-jpeg",
@@ -7134,7 +6797,6 @@
     "bindgen 0.69.5",
     "bindgen 0.72.1",
     "build-target 0.4.0",
-    "built 0.8.1",
     "cc 1.8.0",
     "cexpr 0.6.0",
     "cfg-expr 0.20.10",

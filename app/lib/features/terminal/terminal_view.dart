@@ -112,13 +112,28 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   TextEditingValue _editing = TextEditingValue.empty;
   String _composing = '';
 
-  List<String> _history = const [];
-  int _historyAt = -1;
-  String _draft = '';
+  /// The list of past commands Up opened, while it is open.
+  _Browse? _browse;
+
+  /// Commands run from the box here, oldest first, with when they ran.
+  final List<_Past> _ran = [];
 
   /// Commands from the shell's own history file, oldest first.
-  List<String> _fileHistory = const [];
+  List<rs.PastCommand> _fileHistory = const [];
   bool _fileHistoryAsked = false;
+
+  /// Enter was pressed: keys go to the shell until it starts the command
+  /// or comes back to its prompt, so nothing typed lands in the box.
+  bool _awaiting = false;
+  Timer? _awaitTimer;
+
+  /// The newest block when Enter was pressed. A newer one means the shell
+  /// took the command.
+  int? _awaitAfter;
+
+  /// The shell said something happened since Enter: it took the command,
+  /// or showed its prompt again for a line with nothing to run.
+  bool _phaseSeen = false;
 
   /// The rest of a past command that starts with what is typed, in grey.
   String _ghost = '';
@@ -183,13 +198,30 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   Offset _lastDownAt = Offset.zero;
   double _wheelCarry = 0;
 
+  /// The press that opened a menu already, so the panel around the text
+  /// does not open a second one for it.
+  int? _menuPointer;
+
+  /// The cell the mouse was last told to be over, with no button down.
+  (int, int)? _hoverCell;
+
+  /// Where the scrolling list of blocks is on screen, to tell when a drag
+  /// went past its top or bottom.
+  final _viewport = GlobalKey();
+
+  /// A drag past the top or bottom edge: the mouse, where the screen being
+  /// dragged in sits, and its rows. A timer scrolls while it stays there.
+  Offset _edgeAt = Offset.zero, _edgeOrigin = Offset.zero;
+  int _edgeRows = 0;
+  Timer? _edgeTimer;
+
   @override
   void initState() {
     super.initState();
     _focus.onKeyEvent = _onKey;
     _focus.addListener(_focusChanged);
     _boxFocus.onKeyEvent = _onBoxKey;
-    _boxFocus.addListener(_repaint);
+    _boxFocus.addListener(_boxFocusChanged);
     _box.addListener(_boxChanged);
     _findFocus.onKeyEvent = _onFindKey;
     _findInput.addListener(_findTyped);
@@ -197,6 +229,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _pickInput.addListener(_pickTyped);
     term.addListener(_termChanged);
     term.focusAsk.addListener(_askedFocus);
+    term.phase.addListener(_phaseChanged);
     term.inserter = _insertText;
     term.commander = _command;
     // Scrolling moves the text away from under the mouse.
@@ -224,6 +257,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _hintTimer?.cancel();
     _findTimer?.cancel();
     _spaceTimer?.cancel();
+    _awaitTimer?.cancel();
+    _edgeTimer?.cancel();
     // A terminal that closes lets go of the microphone.
     vo.voiceRelease(owner: id);
     _findInput.dispose();
@@ -235,6 +270,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _conn?.close();
     term.removeListener(_termChanged);
     term.focusAsk.removeListener(_askedFocus);
+    term.phase.removeListener(_phaseChanged);
     if (term.inserter == _insertText) term.inserter = null;
     if (term.commander == _command) term.commander = null;
     core.look.removeListener(term.lookChanged);
@@ -262,6 +298,24 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     return f != null && f.showsBlocks && f.atPrompt;
   }
 
+  /// Some text is selected: in one place, or every block's output.
+  bool get _hasSelection {
+    final f = term.frame;
+    return f != null && (f.selection != null || f.allSelected);
+  }
+
+  /// Read on the next frame, which shows what the shell did.
+  void _phaseChanged() => _phaseSeen = true;
+
+  /// Keys belong in the command box, not the shell.
+  bool get _boxWanted => _atPrompt && !_awaiting;
+
+  /// Clicking back into the command box leaves the folder or branch list.
+  void _boxFocusChanged() {
+    if (_boxFocus.hasFocus && _pick != null) _closePick(focus: false);
+    _repaint();
+  }
+
   void _termChanged() {
     // New output may hold more of what is being looked for.
     if (_finding && _findText.isNotEmpty) {
@@ -271,6 +325,13 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       });
     }
     final at = _atPrompt;
+    // The shell took the command: it runs, or it is done already. A quick
+    // one may never show as running, so the keyboard is sent back here.
+    if (_awaiting && (!at || _phaseSeen || term.blocks.lastOrNull?.id != _awaitAfter)) {
+      _awaiting = false;
+      _awaitTimer?.cancel();
+      if (at && at == _wasAtPrompt && _focus.hasFocus) WidgetsBinding.instance.addPostFrameCallback((_) => _takeFocus());
+    }
     if (at == _wasAtPrompt) return;
     _wasAtPrompt = at;
     // The lists are for the prompt: a command that starts closes them.
@@ -292,7 +353,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     // Output coming in must not pull the keyboard out of the find box or
     // out of a list.
     if (_findFocus.hasFocus || _pickFocus.hasFocus) return;
-    final want = _atPrompt ? _boxFocus : _focus;
+    final want = _boxWanted ? _boxFocus : _focus;
     if (!want.hasFocus) want.requestFocus();
   }
 
@@ -416,6 +477,14 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     LogicalKeyboardKey.f10: 'f10',
     LogicalKeyboardKey.f11: 'f11',
     LogicalKeyboardKey.f12: 'f12',
+    LogicalKeyboardKey.f13: 'f13',
+    LogicalKeyboardKey.f14: 'f14',
+    LogicalKeyboardKey.f15: 'f15',
+    LogicalKeyboardKey.f16: 'f16',
+    LogicalKeyboardKey.f17: 'f17',
+    LogicalKeyboardKey.f18: 'f18',
+    LogicalKeyboardKey.f19: 'f19',
+    LogicalKeyboardKey.f20: 'f20',
   };
 
   static String? _keyName(LogicalKeyboardKey key) {
@@ -488,9 +557,29 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     return null;
   }
 
+  /// Selects everything: with command blocks, the output of every block,
+  /// which Copy then joins.
   void _selectAll() {
     final f = term.frame;
-    rs.termSelectAll(id: id, block: f != null && f.showsBlocks ? (f.cursor?.block ?? term.blocks.lastOrNull?.id) : null);
+    if (f != null && f.showsBlocks) {
+      rs.termSelectAllBlocks(id: id);
+    } else {
+      rs.termSelectAll(id: id, block: null);
+    }
+  }
+
+  /// Off the Mac, Ctrl+C copies what is selected, as in Windows Terminal,
+  /// and lets go of it, so the next Ctrl+C stops the program.
+  bool _ctrlCopies(LogicalKeyboardKey key) {
+    if (os.isMac || key != LogicalKeyboardKey.keyC) return false;
+    final keys = HardwareKeyboard.instance;
+    if (!keys.isControlPressed || keys.isShiftPressed || keys.isAltPressed || keys.isMetaPressed) return false;
+    if (!_hasSelection) return false;
+    final text = rs.termSelectionText(id: id);
+    if (text == null || text.isEmpty) return false;
+    Clipboard.setData(ClipboardData(text: text));
+    rs.termSelectClear(id: id);
+    return true;
   }
 
   /// The app's own keys: copy, paste, clear and select all.
@@ -527,6 +616,11 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       if (key == LogicalKeyboardKey.digit0) return _zoom(0);
       if (key == LogicalKeyboardKey.arrowUp) return _scrollBy(-1);
       if (key == LogicalKeyboardKey.arrowDown) return _scrollBy(1);
+      if (key == LogicalKeyboardKey.home) return _scrollTo(top: true);
+      if (key == LogicalKeyboardKey.end) return _scrollTo(top: false);
+    } else if (!_boxFocus.hasFocus || _box.text.isEmpty) {
+      // Ctrl+Shift+Home and End: to the top and the bottom. In a box with
+      // text in it, they pick the text, as in any text box.
       if (key == LogicalKeyboardKey.home) return _scrollTo(top: true);
       if (key == LogicalKeyboardKey.end) return _scrollTo(top: false);
     }
@@ -589,7 +683,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     final f = term.frame;
     if (f == null) return KeyEventResult.ignored;
     final key = event.logicalKey;
-    if (_appKey(key, boxHasSelection: false) || _viewKey(key)) return KeyEventResult.handled;
+    if (_appKey(key, boxHasSelection: false) || _viewKey(key) || _ctrlCopies(key)) return KeyEventResult.handled;
     // Esc stops listening. With nothing to stop, it goes to the program as ever.
     if (key == LogicalKeyboardKey.escape && voice.listeningFor(id) && _cancelVoice()) return KeyEventResult.handled;
     final keys = HardwareKeyboard.instance;
@@ -658,17 +752,22 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       _submit();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowUp && !shift && _caretOnLine(first: true)) {
-      _historyStep(-1);
+    // Up on the first line opens the past commands. Up and Down then move
+    // through them.
+    if (key == LogicalKeyboardKey.arrowUp && !shift && (_browse != null || _caretOnLine(first: true))) {
+      _historyStep(back: true);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowDown && !shift && _historyAt >= 0 && _caretOnLine(first: false)) {
-      _historyStep(1);
+    if (key == LogicalKeyboardKey.arrowDown && !shift && _browse != null) {
+      _historyStep(back: false);
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.escape && _closeHistory()) return KeyEventResult.handled;
+    // Text picked in the box is the box's own to copy.
+    if (_box.selection.isCollapsed && _ctrlCopies(key)) return KeyEventResult.handled;
     if (ctrl && key == LogicalKeyboardKey.keyC) {
+      _browse = null;
       _box.clear();
-      _historyAt = -1;
       return KeyEventResult.handled;
     }
     if (ctrl && key == LogicalKeyboardKey.keyD && _box.text.isEmpty) {
@@ -680,7 +779,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       rs.termClear(id: id);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.escape && term.frame?.selection != null) {
+    if (key == LogicalKeyboardKey.escape && _hasSelection) {
       rs.termSelectClear(id: id);
       return KeyEventResult.handled;
     }
@@ -833,19 +932,83 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     return first ? !text.substring(0, at).contains('\n') : !text.substring(at).contains('\n');
   }
 
-  void _historyStep(int by) {
-    if (_historyAt < 0) {
-      _history = _pastCommands();
-      _draft = _box.text;
-      _historyAt = _history.length;
+  /// Steps through the past commands that start with what was typed:
+  /// `back` to older ones. Stepping past the newest puts back what was typed.
+  void _historyStep({required bool back}) {
+    final browse = _browse;
+    if (browse == null) {
+      if (!back) return;
+      final entries = _pastFor(_box.text);
+      if (entries.isEmpty) return;
+      setState(() => _browse = _Browse(entries, _box.text));
+      _setBox(entries.first.command);
+      return;
     }
-    _historyAt = (_historyAt + by).clamp(0, _history.length);
-    final text = _historyAt == _history.length ? _draft : _history[_historyAt];
-    if (_historyAt == _history.length) _historyAt = -1;
+    if (back) {
+      if (browse.at + 1 >= browse.entries.length) return;
+      browse.at++;
+    } else if (browse.at == 0) {
+      _closeHistory();
+      return;
+    } else {
+      browse.at--;
+    }
+    _setBox(browse.entries[browse.at].command);
+    setState(() {});
+  }
+
+  /// Closes the list of past commands and puts back what was typed. False
+  /// when it was not open.
+  bool _closeHistory() {
+    final browse = _browse;
+    if (browse == null) return false;
+    setState(() => _browse = null);
+    _setBox(browse.draft);
+    return true;
+  }
+
+  /// Takes a past command from the list into the box.
+  void _pickHistory(int index) {
+    final browse = _browse;
+    if (browse == null || index >= browse.entries.length) return;
+    setState(() => _browse = null);
+    _setBox(browse.entries[index].command);
+    _boxFocus.requestFocus();
+  }
+
+  /// Puts text in the box without it counting as typing.
+  void _setBox(String text) {
+    _boxText = text;
+    _boxRound++;
+    _hintTimer?.cancel();
+    _ghost = '';
+    _choices = null;
+    _menuAt = -1;
     _box.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
+  }
+
+  /// Past commands that start with `prefix`, newest first, each once: run
+  /// here, then in this terminal, then from the shell's history file.
+  List<_Past> _pastFor(String prefix) {
+    final seen = <String>{};
+    final out = <_Past>[];
+    void add(String command, int? time) {
+      if (command.startsWith(prefix) && command != prefix && seen.add(command)) out.add(_Past(command, time));
+    }
+
+    for (final past in _ran.reversed) {
+      add(past.command, past.time);
+    }
+    for (final command in rs.termHistory(id: id).reversed) {
+      add(command, null);
+    }
+    for (final past in _fileHistory.reversed) {
+      add(past.command, past.time);
+    }
+    return out;
   }
 
   void _submit() {
@@ -855,9 +1018,27 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _mirror((other) => rs.termRun(id: other, text: text));
     // The command may change folders, so names kept for hints are old.
     rs.termForgetListings(id: id);
+    _ran.add(_Past(text, DateTime.now().millisecondsSinceEpoch ~/ 1000));
+    _browse = null;
     _box.clear();
-    _historyAt = -1;
     _typed();
+    _awaitCommand();
+  }
+
+  /// Keys go to the shell from now on, until it starts the command or is
+  /// back at its prompt. What is typed right after Enter is for the command.
+  void _awaitCommand() {
+    _awaiting = true;
+    _phaseSeen = false;
+    _awaitAfter = term.blocks.lastOrNull?.id;
+    if (_boxFocus.hasFocus) _focus.requestFocus();
+    _awaitTimer?.cancel();
+    // A shell that never says it started the command must not keep the box shut.
+    _awaitTimer = Timer(const Duration(seconds: 3), () {
+      if (!mounted || !_awaiting) return;
+      _awaiting = false;
+      if (_focus.hasFocus) _takeFocus();
+    });
   }
 
   // ------------------------------------------------------------ suggestions
@@ -866,7 +1047,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   /// ran in this terminal. The same command twice in a row shows once.
   List<String> _pastCommands() {
     final out = <String>[];
-    for (final command in _fileHistory.followedBy(rs.termHistory(id: id))) {
+    for (final command in _fileHistory.map((past) => past.command).followedBy(rs.termHistory(id: id))) {
       if (out.isEmpty || out.last != command) out.add(command);
     }
     return out;
@@ -883,7 +1064,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   bool get _caretAtEnd => _box.selection.isCollapsed && _box.selection.baseOffset >= _box.text.length;
 
   /// The grey suggestion shows while the cursor is at the end of the line.
-  bool get _ghostShows => _ghost.isNotEmpty && _choices == null && _historyAt < 0 && _caretAtEnd && _boxFocus.hasFocus;
+  bool get _ghostShows => _ghost.isNotEmpty && _choices == null && _browse == null && _caretAtEnd && _boxFocus.hasFocus;
 
   void _boxChanged() {
     final text = _box.text;
@@ -895,7 +1076,9 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _boxText = text;
     _boxRound++;
     _ghost = '';
-    if (text.trim().isNotEmpty && !text.contains('\n') && _historyAt < 0) {
+    // Typing ends a walk through the past commands.
+    _browse = null;
+    if (text.trim().isNotEmpty && !text.contains('\n')) {
       for (final command in _pastCommands().reversed) {
         if (command.length > text.length && command.startsWith(text) && !command.substring(text.length).contains('\n')) {
           _ghost = command.substring(text.length);
@@ -907,7 +1090,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _choices = null;
     _menuAt = -1;
     _hintTimer?.cancel();
-    if (_historyAt < 0 && text.isNotEmpty && _caretAtEnd) {
+    if (text.isNotEmpty && _caretAtEnd) {
       final round = _boxRound;
       _hintTimer = Timer(const Duration(milliseconds: 120), () => _hintFolders(round, text));
     }
@@ -1028,7 +1211,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   /// After the user typed: show the end, keep the cursor lit.
   void _typed() {
     _startBlink();
-    if (term.frame?.selection != null) rs.termSelectClear(id: id);
+    if (_hasSelection) rs.termSelectClear(id: id);
     if (_scroll.hasClients && _scroll.position.hasContentDimensions) _scroll.jumpTo(_scroll.position.maxScrollExtent);
   }
 
@@ -1037,6 +1220,18 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   void _copy() {
     final text = rs.termSelectionText(id: id);
     if (text != null && text.isNotEmpty) Clipboard.setData(ClipboardData(text: text));
+  }
+
+  /// The command box's own menu: cut, copy and paste.
+  Widget _boxMenu(BuildContext context, EditableTextState state) => AdaptiveTextSelectionToolbar.editableText(editableTextState: state);
+
+  /// Pastes where the caret was when the right click came, as the click
+  /// itself may pick a word in the box.
+  Future<void> _pasteAt(TextSelection at) async {
+    final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+    if (text == null || text.isEmpty || !mounted) return;
+    if (at.isValid && at.end <= _box.text.length) _box.selection = at;
+    _insertText(text);
   }
 
   Future<void> _paste() async {
@@ -1049,7 +1244,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   /// program else.
   void _insertText(String text) {
     if (text.isEmpty || !mounted) return;
-    if (_atPrompt) {
+    if (_boxWanted) {
       final sel = _box.selection;
       final old = _box.text;
       final from = sel.isValid ? sel.start : old.length, to = sel.isValid ? sel.end : old.length;
@@ -1110,17 +1305,16 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     final keys = HardwareKeyboard.instance;
     if (f.mouseClicks && _isLive(block, f) && !keys.isShiftPressed) {
       // The running program asked for the mouse: it gets the click.
+      _menuPointer = e.pointer;
       _reporting = true;
       _downButton = _button(e.buttons);
       _report(rs.MouseKind.press, _downButton, row, col, rows, f);
       return;
     }
+    // A right click opens the menu. Pasting on a right click is for the
+    // command box only.
     if (e.buttons & kSecondaryMouseButton != 0) {
-      if (core.settings.flag('pasteOnRightClick')) {
-        _paste();
-      } else {
-        _menu(e.position, block);
-      }
+      _menuFor(e, block);
       return;
     }
     if (e.buttons & kPrimaryMouseButton == 0) return;
@@ -1161,8 +1355,51 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       if (_moved || (row, col, right) != _downCell) {
         _moved = true;
         rs.termSelectUpdate(id: id, row: row, col: col, rightHalf: right);
+        _dragEdge(e.position, e.position - e.localPosition, rows);
       }
     }
+  }
+
+  /// Dragging a selection past the top or bottom of the view scrolls, a
+  /// line at a time, for as long as the mouse stays out there.
+  void _dragEdge(Offset at, Offset origin, int rows) {
+    _edgeAt = at;
+    _edgeOrigin = origin;
+    _edgeRows = rows;
+    if (_edgeBy() == 0) {
+      _edgeTimer?.cancel();
+      _edgeTimer = null;
+      return;
+    }
+    if (_edgeTimer != null) return;
+    _edgeTimer = Timer.periodic(const Duration(milliseconds: 45), (_) => _edgeStep());
+    _edgeStep();
+  }
+
+  /// Up (-1), down (1) or no need to scroll (0), for where the mouse is now.
+  int _edgeBy() {
+    final box = _viewport.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !_scroll.hasClients) return 0;
+    final top = box.localToGlobal(Offset.zero).dy;
+    if (_edgeAt.dy < top) return -1;
+    if (_edgeAt.dy > top + box.size.height) return 1;
+    return 0;
+  }
+
+  void _edgeStep() {
+    final by = _edgeBy(), m = _cache?.metrics;
+    if (!mounted || !_dragging || by == 0 || m == null) {
+      _edgeTimer?.cancel();
+      _edgeTimer = null;
+      return;
+    }
+    final p = _scroll.position;
+    final from = p.pixels;
+    p.jumpTo((from + by * m.cellH).clamp(p.minScrollExtent, p.maxScrollExtent));
+    // The text moved under the mouse: the selection follows it.
+    _edgeOrigin -= Offset(0, p.pixels - from);
+    final (row, col, right) = _cell(_edgeAt - _edgeOrigin, _edgeRows, m);
+    rs.termSelectUpdate(id: id, row: row, col: col, rightHalf: right);
   }
 
   void _up(int rows, PointerUpEvent e) {
@@ -1182,6 +1419,21 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     }
     _linkPress = null;
     _dragging = _reporting = false;
+    _edgeTimer?.cancel();
+    _edgeTimer = null;
+  }
+
+  /// The mouse moves with no button down. A program that asked to hear of
+  /// every move is told.
+  void _hover(int? block, int rows, PointerHoverEvent e) {
+    final f = term.frame, m = _cache?.metrics;
+    if (f != null && m != null && f.mouseHover && _isLive(block, f)) {
+      final (row, col, _) = _cell(e.localPosition, rows, m);
+      // Told once per cell, not for every pixel.
+      if ((row, col) != _hoverCell) _report(rs.MouseKind.motion, rs.MouseButton.none, row, col, rows, f);
+      _hoverCell = (row, col);
+    }
+    _hoverLink(block, rows, e.localPosition);
   }
 
   /// The wheel, for a program that fills the screen: it gets wheel steps
@@ -1197,20 +1449,41 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     for (var i = 0; i < steps.abs().clamp(0, 12); i++) {
       if (f.mouseClicks) {
         _report(rs.MouseKind.press, steps < 0 ? rs.MouseButton.wheelUp : rs.MouseButton.wheelDown, row, col, f.lines, f);
-      } else {
+      } else if (f.altScroll) {
+        // It asked for arrow keys from the wheel.
         rs.termKey(id: id, key: steps < 0 ? 'up' : 'down', ctrl: false, alt: false, shift: false, meta: false);
       }
     }
   }
 
+  /// The wheel goes to the program, not the history. Shift keeps it for
+  /// the history.
   bool get _programScrolls {
     final f = term.frame;
-    return f != null && (f.altScreen || f.mouseClicks);
+    return f != null && (f.altScreen || f.mouseClicks) && !HardwareKeyboard.instance.isShiftPressed;
+  }
+
+  /// A right click anywhere on the panel opens the menu, once per click.
+  void _menuFor(PointerDownEvent e, int? block) {
+    if (e.buttons & kSecondaryMouseButton == 0 || _menuPointer == e.pointer) return;
+    _menuPointer = e.pointer;
+    _takeFocus();
+    _menu(e.position, block);
   }
 
   void _menu(Offset at, int? block) {
-    final hasSelection = term.frame?.selection != null;
+    final f = term.frame;
+    final hasSelection = _hasSelection;
     final b = block == null ? null : term.block(block);
+    final ran = f != null && f.showsBlocks && term.blocks.any((b) => !b.startup);
+    final live = !term.replay;
+    void split(Axis axis, {bool before = false}) {
+      final tab = widget.tab;
+      if (tab == null) return;
+      tab.focus(term);
+      core.work.split(axis, before: before);
+    }
+
     showPopMenu(
       context,
       at: at,
@@ -1229,7 +1502,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
         ),
         MenuEntry(
           'Select all',
-          onTap: () => rs.termSelectAll(id: id, block: block),
+          hint: os.shortcutLabel('A', shift: !os.isMac),
+          onTap: _selectAll,
         ),
         if (b != null && !b.startup) ...[
           MenuEntry.divider,
@@ -1239,6 +1513,23 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
             onTap: () => _copyText(rs.termBlockText(id: id, block: b.id), 'Output copied'),
           ),
         ],
+        // On the Mac these are in the menu bar too.
+        if (ran) ...[
+          MenuEntry.divider,
+          MenuEntry('Copy Last Command', onTap: () => _command(TermCommand.copyLastCommand)),
+          MenuEntry('Copy Last Output', onTap: () => _command(TermCommand.copyLastOutput)),
+        ],
+        MenuEntry.divider,
+        MenuEntry(
+          'Scroll to Top',
+          hint: os.shortcutLabel(os.isMac ? '↖' : 'Home', shift: !os.isMac),
+          onTap: () => _command(TermCommand.scrollTop),
+        ),
+        MenuEntry(
+          'Scroll to Bottom',
+          hint: os.shortcutLabel(os.isMac ? '↘' : 'End', shift: !os.isMac),
+          onTap: () => _command(TermCommand.scrollBottom),
+        ),
         MenuEntry.divider,
         MenuEntry(
           'Find…',
@@ -1246,6 +1537,14 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
           hint: os.shortcutLabel('F', shift: !os.isMac),
           onTap: _openFind,
         ),
+        if (live && widget.tab != null) ...[
+          MenuEntry.divider,
+          MenuEntry('Split Right', icon: LucideIcons.columns2, onTap: () => split(Axis.horizontal)),
+          MenuEntry('Split Left', onTap: () => split(Axis.horizontal, before: true)),
+          MenuEntry('Split Down', icon: LucideIcons.rows2, onTap: () => split(Axis.vertical)),
+          MenuEntry('Split Up', onTap: () => split(Axis.vertical, before: true)),
+        ],
+        MenuEntry.divider,
         MenuEntry(
           'Clear',
           icon: LucideIcons.eraser,
@@ -1261,6 +1560,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   /// Opens the list for a chip, or closes it when it is open already.
   void _togglePick(rs.PickKind kind) {
     if (_pick == kind) return _closePick();
+    // The lists run commands: only at the prompt.
+    if (!_atPrompt) return;
     final round = ++_pickRound;
     _pickText = '';
     _pickInput.clear();
@@ -1302,7 +1603,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       _pickAsk = null;
       _pickRows = const [];
     });
-    if (focus) (_atPrompt ? _boxFocus : _focus).requestFocus();
+    if (focus) (_boxWanted ? _boxFocus : _focus).requestFocus();
   }
 
   void _pickTyped() {
@@ -1368,6 +1669,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     _mirror((other) => rs.termRun(id: other, text: command));
     rs.termForgetListings(id: id);
     _typed();
+    _awaitCommand();
   }
 
   KeyEventResult _onPickKey(FocusNode node, KeyEvent event) {
@@ -1669,6 +1971,13 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                                     onPick: _take,
                                   ),
                                 ),
+                              if (f != null && _browse != null && _atPrompt)
+                                Positioned(
+                                  left: _padX - 6,
+                                  right: 8,
+                                  bottom: 6,
+                                  child: _HistoryList(browse: _browse!, pane: pane, metrics: m, onPick: _pickHistory),
+                                ),
                               if (f != null && _pick != null && _atPrompt)
                                 Positioned(
                                   left: _padX - 6,
@@ -1725,8 +2034,9 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                             ],
                           ),
                         ),
-                        if (f != null && f.showsBlocks) _commandBox(f, pane, m),
-                        if (f != null && f.status == rs.StatusKind.closed)
+                        if (f != null && f.showsBlocks && !term.replay) _commandBox(f, pane, m),
+                        // A replay ends by itself: there is nothing to connect to again.
+                        if (f != null && f.status == rs.StatusKind.closed && !term.replay)
                           _ClosedBar(
                             text: f.statusText,
                             pane: pane,
@@ -1777,7 +2087,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     onPointerCancel: (_) => _dragging = _reporting = false,
     child: MouseRegion(
       cursor: block != null && _link?.block == block ? SystemMouseCursors.click : SystemMouseCursors.text,
-      onHover: (e) => _hoverLink(block, rows, e.localPosition),
+      onHover: (e) => _hover(block, rows, e),
       onExit: (_) => _clearLink(),
       child: child,
     ),
@@ -1798,7 +2108,9 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
         scroll: _scroll,
         generation: f.generation,
         cursor: f.cursor,
-        selection: f.selection,
+        selection: f.allSelected && block != null
+            ? rs.SelectionView(block: block, startRow: 0, startCol: 0, endRow: rows - 1, endCol: f.columns - 1, isBlock: false)
+            : f.selection,
         selectionColor: pane.selection,
         cursorColor: pane.cursor,
         background: pane.bg,
@@ -1837,7 +2149,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                 pane: pane,
                 metrics: m,
                 started: term.started[b.id],
-                onMenu: (at) => _menu(at, b.id),
+                onMenu: (e) => _menuFor(e, b.id),
                 onCopy: () => _copyText(rs.termBlockText(id: id, block: b.id), 'Output copied'),
                 onAgain: () => rs.termRun(id: id, text: b.command),
                 canRun: f.atPrompt,
@@ -1856,9 +2168,18 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       ];
     }
     return Listener(
+      key: _viewport,
+      // A right click on empty space opens the menu too.
+      onPointerDown: (e) => _menuFor(e, null),
       onPointerSignal: (e) {
-        if (e is PointerScrollEvent && _programScrolls) {
+        if (e is! PointerScrollEvent) return;
+        if (_programScrolls) {
           GestureBinding.instance.pointerSignalResolver.register(e, (e) => _wheel((e as PointerScrollEvent).scrollDelta.dy, e.localPosition));
+        } else if (HardwareKeyboard.instance.isShiftPressed && _scroll.hasClients) {
+          // Shift turns the wheel sideways on some systems. Here it still
+          // scrolls the history.
+          final by = e.scrollDelta.dy != 0 ? e.scrollDelta.dy : e.scrollDelta.dx;
+          GestureBinding.instance.pointerSignalResolver.register(e, (_) => _scroll.position.pointerScroll(by));
         }
       },
       onPointerPanZoomUpdate: (e) {
@@ -1891,12 +2212,14 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       color: pane.fg,
       fontFeatures: const [FontFeature.disable('liga'), FontFeature.disable('calt')],
     );
-    final show = f.atPrompt;
+    final closed = f.status == rs.StatusKind.closed;
+    final input = f.atPrompt;
+    final status = TextStyle(fontSize: 12 * context.tk.uiScale, height: 1.2, color: pane.faint);
     return AnimatedSize(
       duration: Motion.medium,
       curve: Motion.easeOut,
       alignment: Alignment.topCenter,
-      child: !show
+      child: closed
           ? const SizedBox(width: double.infinity)
           : Container(
               width: double.infinity,
@@ -1911,10 +2234,11 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                     duration: Motion.fast,
                     curve: Motion.easeOut,
                     alignment: Alignment.bottomCenter,
-                    child: _voiceOffer
+                    child: _voiceOffer && input
                         ? VoiceOffer(pane: pane, onClose: () => setState(() => _voiceOffer = false), onStart: _toggleVoice)
                         : const SizedBox(width: double.infinity),
                   ),
+                  // The chips stay while a command runs.
                   _PromptLine(
                     frame: f,
                     pane: pane,
@@ -1927,65 +2251,103 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                     onChanges: term.local && f.cwd != null ? () => core.work.openChanges(f.cwd!) : null,
                   ),
                   const SizedBox(height: 6),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.only(top: (m.fontSize * 1.4 - 13) / 2, right: 7),
-                        child: Icon(LucideIcons.chevronRight, size: 13, color: _boxFocus.hasFocus ? pane.accent : pane.faint),
-                      ),
-                      Expanded(
-                        child: Stack(
-                          children: [
-                            // The grey rest of a past command, right after what is typed.
-                            if (_ghostShows)
-                              Positioned.fill(
-                                child: IgnorePointer(
-                                  child: Text.rich(
-                                    TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: _box.text,
-                                          style: mono.copyWith(color: const Color(0x00000000)),
+                  AnimatedSize(
+                    duration: Motion.fast,
+                    curve: Motion.easeOut,
+                    alignment: Alignment.topCenter,
+                    // No cross-fade here: two command boxes at once would share
+                    // one controller.
+                    child: input
+                        ? Listener(
+                            onPointerDown: (e) {
+                              // Paste on right click is for the command box.
+                              if (e.buttons & kSecondaryMouseButton != 0 && core.settings.flag('pasteOnRightClick')) _pasteAt(_box.selection);
+                            },
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Padding(
+                                  padding: EdgeInsets.only(top: (m.fontSize * 1.4 - 13) / 2, right: 7),
+                                  child: Icon(LucideIcons.chevronRight, size: 13, color: _boxFocus.hasFocus ? pane.accent : pane.faint),
+                                ),
+                                Expanded(
+                                  child: Stack(
+                                    children: [
+                                      // The grey rest of a past command, right after what is typed.
+                                      if (_ghostShows)
+                                        Positioned.fill(
+                                          child: IgnorePointer(
+                                            child: Text.rich(
+                                              TextSpan(
+                                                children: [
+                                                  TextSpan(
+                                                    text: _box.text,
+                                                    style: mono.copyWith(color: const Color(0x00000000)),
+                                                  ),
+                                                  TextSpan(
+                                                    text: _ghost,
+                                                    style: mono.copyWith(color: pane.faint),
+                                                  ),
+                                                ],
+                                              ),
+                                              maxLines: 1,
+                                              softWrap: false,
+                                              overflow: TextOverflow.clip,
+                                            ),
+                                          ),
                                         ),
-                                        TextSpan(
-                                          text: _ghost,
-                                          style: mono.copyWith(color: pane.faint),
+                                      TextField(
+                                        controller: _box,
+                                        focusNode: _boxFocus,
+                                        // A click on a button elsewhere must not take the keyboard
+                                        // away from the terminal. Another field takes it by itself.
+                                        onTapOutside: (_) {},
+                                        // With paste on right click, a right click pastes and shows no menu.
+                                        contextMenuBuilder: core.settings.flag('pasteOnRightClick') ? null : _boxMenu,
+                                        minLines: 1,
+                                        maxLines: 8,
+                                        style: mono,
+                                        cursorColor: pane.cursor,
+                                        cursorWidth: 1.5,
+                                        autocorrect: false,
+                                        enableSuggestions: false,
+                                        smartDashesType: SmartDashesType.disabled,
+                                        smartQuotesType: SmartQuotesType.disabled,
+                                        decoration: InputDecoration(
+                                          isCollapsed: true,
+                                          border: InputBorder.none,
+                                          hintText: 'Run a command',
+                                          hintStyle: mono.copyWith(color: pane.faint),
                                         ),
-                                      ],
-                                    ),
-                                    maxLines: 1,
-                                    softWrap: false,
-                                    overflow: TextOverflow.clip,
+                                      ),
+                                    ],
                                   ),
                                 ),
-                              ),
-                            TextField(
-                              controller: _box,
-                              focusNode: _boxFocus,
-                              // A click on a button elsewhere must not take the keyboard
-                              // away from the terminal. Another field takes it by itself.
-                              onTapOutside: (_) {},
-                              minLines: 1,
-                              maxLines: 8,
-                              style: mono,
-                              cursorColor: pane.cursor,
-                              cursorWidth: 1.5,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              smartDashesType: SmartDashesType.disabled,
-                              smartQuotesType: SmartQuotesType.disabled,
-                              decoration: InputDecoration(
-                                isCollapsed: true,
-                                border: InputBorder.none,
-                                hintText: 'Run a command',
-                                hintStyle: mono.copyWith(color: pane.faint),
+                              ],
+                            ),
+                          )
+                        : SizedBox(
+                            width: double.infinity,
+                            height: m.fontSize * 1.4,
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              // Fades in a moment late, so a quick command
+                              // does not flash it.
+                              child: TweenAnimationBuilder<double>(
+                                key: ValueKey(f.running),
+                                tween: Tween(begin: 0, end: 1),
+                                duration: const Duration(milliseconds: 300),
+                                curve: const Interval(.45, 1, curve: Curves.easeOut),
+                                builder: (context, v, child) => Opacity(opacity: v, child: child),
+                                child: Text(
+                                  f.running ? 'Running · keys go to the program · Ctrl+C stops it' : 'Starting shell…',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: status,
+                                ),
                               ),
                             ),
-                          ],
-                        ),
-                      ),
-                    ],
+                          ),
                   ),
                 ],
               ),
@@ -2151,6 +2513,126 @@ class _FindBar extends StatelessWidget {
 const double _choiceH = 24;
 
 /// Ways to finish the word being typed, in a small list over the command box.
+/// A past command, and when it ran if that is known (seconds since 1970).
+class _Past {
+  const _Past(this.command, this.time);
+  final String command;
+  final int? time;
+}
+
+/// Up and Down walking the past commands.
+class _Browse {
+  _Browse(this.entries, this.draft);
+
+  /// Matching commands, newest first.
+  final List<_Past> entries;
+  int at = 0;
+
+  /// What was typed before, put back after the newest entry.
+  final String draft;
+}
+
+/// How long ago a time was, in a few words.
+String _ago(int time) {
+  // Some shells write it in milliseconds.
+  final secs = time > 10000000000 ? time ~/ 1000 : time;
+  final passed = DateTime.now().millisecondsSinceEpoch ~/ 1000 - secs;
+  if (passed < 60) return 'just now';
+  if (passed < 3600) return '${passed ~/ 60} min ago';
+  if (passed < 86400) return '${passed ~/ 3600} h ago';
+  if (passed < 172800) return '1 day ago';
+  return '${passed ~/ 86400} days ago';
+}
+
+/// The past commands Up opened, over the command box: the oldest at the
+/// top, the newest at the bottom, next to the box.
+class _HistoryList extends StatelessWidget {
+  const _HistoryList({required this.browse, required this.pane, required this.metrics, required this.onPick});
+  final _Browse browse;
+  final Pane pane;
+  final TermMetrics metrics;
+  final ValueChanged<int> onPick;
+
+  static const _rows = 8;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    final entries = browse.entries;
+    final bottom = math.max(0, browse.at - (_rows - 1));
+    final top = math.min(entries.length, bottom + _rows);
+    final style = TextStyle(
+      fontFamily: metrics.family,
+      fontFamilyFallback: os.monoFontFallback,
+      fontSize: metrics.fontSize,
+      height: 1.2,
+      color: pane.fg,
+      fontFeatures: const [FontFeature.disable('liga'), FontFeature.disable('calt')],
+    );
+    final small = TextStyle(fontSize: 10.5 * t.uiScale, color: pane.faint, fontFeatures: const [FontFeature.tabularFigures()]);
+    return Align(
+      alignment: Alignment.bottomLeft,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: Container(
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            color: Color.alphaBlend(pane.fg.withValues(alpha: .07), pane.bg),
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(color: pane.fg.withValues(alpha: .13), width: .5),
+            boxShadow: const [BoxShadow(color: Color(0x47000000), blurRadius: 22, offset: Offset(0, 8))],
+          ),
+          padding: const EdgeInsets.all(4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(7, 3, 7, 4),
+                child: Text('HISTORY', style: small.copyWith(fontWeight: FontWeight.w600, letterSpacing: .6)),
+              ),
+              for (var i = top - 1; i >= bottom; i--)
+                SizedBox(
+                  height: _choiceH,
+                  child: Pressable(
+                    onTap: () => onPick(i),
+                    radius: 6,
+                    builder: (context, s) {
+                      final past = entries[i];
+                      final lines = past.command.split('\n');
+                      return AnimatedContainer(
+                        duration: const Duration(milliseconds: 80),
+                        padding: const EdgeInsets.symmetric(horizontal: 7),
+                        decoration: BoxDecoration(
+                          color: i == browse.at ? pane.accent.withValues(alpha: .30) : (s.hovered ? pane.fill2 : const Color(0x00000000)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(LucideIcons.squareTerminal, size: 13, color: pane.faint),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(lines.length > 1 ? '${lines.first} …' : past.command, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            ),
+                            if (past.time != null) ...[const SizedBox(width: 10), Text(_ago(past.time!), style: small)],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(7, 5, 7, 3),
+                child: Text('↑ ↓ to move · Enter to run · Esc to close', style: small),
+              ),
+            ],
+          ),
+        ),
+      ).pop(origin: Alignment.bottomLeft),
+    );
+  }
+}
+
 class _ChoiceList extends StatelessWidget {
   const _ChoiceList({
     required this.menu,
@@ -2646,7 +3128,7 @@ class _BlockView extends StatefulWidget {
   final Pane pane;
   final TermMetrics metrics;
   final DateTime? started;
-  final ValueChanged<Offset> onMenu;
+  final ValueChanged<PointerDownEvent> onMenu;
   final VoidCallback onCopy, onAgain;
   final Widget? child;
 
@@ -2730,8 +3212,6 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
                 const SizedBox(height: 1),
                 Text(
                   b.command,
-                  maxLines: 4,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontFamily: m.family,
                     fontFamilyFallback: os.monoFontFallback,
@@ -2750,11 +3230,9 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
       child: Listener(
-        onPointerDown: (e) {
-          // A right click on the header opens the block's menu. On the
-          // output, the terminal handles it.
-          if (e.buttons & kSecondaryMouseButton != 0 && widget.child == null) widget.onMenu(e.position);
-        },
+        // A right click on the header opens the block's menu. On the
+        // output the terminal sees it first, so it opens only once.
+        onPointerDown: widget.onMenu,
         child: AnimatedContainer(
           duration: Motion.fast,
           decoration: BoxDecoration(

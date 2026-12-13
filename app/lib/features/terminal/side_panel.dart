@@ -12,6 +12,7 @@ import '../../widgets/controls.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/pressable.dart';
 import '../../widgets/surfaces.dart';
+import '../settings/parts.dart' show FontPick, NumberField, chooseAppTheme, chooseTermTheme, fontMissingNote;
 import 'term_controller.dart';
 
 const double sidePanelWidth = 284;
@@ -44,13 +45,11 @@ class _SidePanelState extends State<SidePanel> {
   int _round = 0;
 
   late final List<String> _termThemes = [for (final t in rs.termThemes()) t.name];
-  final _font = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     _search.addListener(() => setState(() {}));
-    _font.text = core.settings.fontFamily;
     sidePart.addListener(_partChanged);
     if (_part == SidePart.logs) _readLogs();
   }
@@ -73,7 +72,6 @@ class _SidePanelState extends State<SidePanel> {
   void dispose() {
     sidePart.removeListener(_partChanged);
     _search.dispose();
-    _font.dispose();
     super.dispose();
   }
 
@@ -365,7 +363,7 @@ class _SidePanelState extends State<SidePanel> {
   Widget _look(BuildContext context) {
     final t = context.tk;
     return ListenableBuilder(
-      listenable: core.settings,
+      listenable: Listenable.merge([core.settings, core.look]),
       builder: (context, _) {
         final s = core.settings;
         void set(String name, Object? value) => s.set({name: value});
@@ -385,68 +383,51 @@ class _SidePanelState extends State<SidePanel> {
           ),
         );
         final matching = s.flag('terminalMatchesTheme');
+        final missing = fontMissingNote;
+        // The theme of the mode showing now comes first.
+        final dark = t.dark;
+        Widget themesOf(bool darkOnes) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            head(darkOnes ? 'Dark app theme' : 'Light app theme'),
+            WSelect<String>(
+              value: s.text(darkOnes ? 'darkTheme' : 'lightTheme', darkOnes ? defaultDark : defaultLight),
+              height: 28,
+              choices: [
+                for (final theme in appThemes)
+                  if (theme.dark == darkOnes) Choice(theme.name, theme.name),
+              ],
+              onChanged: (v) => chooseAppTheme(v, dark: darkOnes),
+            ),
+          ],
+        );
         return ListView(
           padding: const EdgeInsets.fromLTRB(9, 0, 9, 12),
           children: [
             head('Font'),
-            WField(
-              controller: _font,
-              hint: 'JetBrains Mono',
-              height: 28,
-              radius: 8,
-              fontSize: 12.5,
-              padding: const EdgeInsets.symmetric(horizontal: 9),
-              onSubmitted: (v) => set('fontFamily', v.trim().isEmpty ? 'JetBrains Mono' : v.trim()),
-            ),
+            const FontPick(),
+            if (missing != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(3, 6, 3, 0),
+                child: Text(missing, style: t.caption.copyWith(height: 1.4)),
+              ),
             const SizedBox(height: 6),
             line('Use for the whole app', WSwitch(value: s.flag('fontEverywhere'), label: 'Use for the whole app', onChanged: (v) => set('fontEverywhere', v))),
-            line(
-              'App size',
-              NumberStepper(
-                text: '${s.uiFontSize.round()}',
-                onLess: s.uiFontSize > 12 ? () => set('uiFontSize', s.uiFontSize - 1) : null,
-                onMore: s.uiFontSize < 18 ? () => set('uiFontSize', s.uiFontSize + 1) : null,
-              ),
-            ),
-            line(
-              'Terminal size',
-              NumberStepper(
-                text: '${s.fontSize.round()}',
-                onLess: s.fontSize > 8 ? () => set('fontSize', s.fontSize - 1) : null,
-                onMore: s.fontSize < 40 ? () => set('fontSize', s.fontSize + 1) : null,
-              ),
-            ),
-            head('Dark app theme'),
-            WSelect<String>(
-              value: s.text('darkTheme', defaultDark),
-              height: 28,
-              choices: [
-                for (final theme in appThemes)
-                  if (theme.dark) Choice(theme.name, theme.name),
-              ],
-              onChanged: (v) => set('darkTheme', v),
-            ),
-            head('Light app theme'),
-            WSelect<String>(
-              value: s.text('lightTheme', defaultLight),
-              height: 28,
-              choices: [
-                for (final theme in appThemes)
-                  if (!theme.dark) Choice(theme.name, theme.name),
-              ],
-              onChanged: (v) => set('lightTheme', v),
-            ),
+            line('App size', NumberField(value: s.uiFontSize, min: 12, max: 24, onChanged: (v) => set('uiFontSize', v))),
+            line('Terminal size', NumberField(value: s.fontSize, min: 8, max: 32, onChanged: (v) => set('fontSize', v))),
+            themesOf(dark),
             head('Terminal colors'),
             line('Match app theme', WSwitch(value: matching, label: 'Match app theme', onChanged: (v) => set('terminalMatchesTheme', v))),
-            if (!matching) ...[
-              const SizedBox(height: 4),
-              WSelect<String>(
-                value: s.text('terminalTheme'),
-                height: 28,
-                choices: [for (final name in _termThemes) Choice(name, name)],
-                onChanged: (v) => set('terminalTheme', v),
-              ),
-            ],
+            const SizedBox(height: 4),
+            // While they follow the app, this shows the scheme in use now.
+            // Picking one by hand stops them following it.
+            WSelect<String>(
+              value: matching ? (core.look.theme?.name ?? '') : s.text('terminalTheme'),
+              height: 28,
+              choices: [for (final name in _termThemes) Choice(name, name)],
+              onChanged: chooseTermTheme,
+            ),
+            themesOf(!dark),
           ],
         );
       },

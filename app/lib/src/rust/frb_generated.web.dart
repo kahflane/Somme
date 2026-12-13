@@ -655,6 +655,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<OpenEntry> dco_decode_list_open_entry(dynamic raw);
 
   @protected
+  List<PastCommand> dco_decode_list_past_command(dynamic raw);
+
+  @protected
   List<PickRow> dco_decode_list_pick_row(dynamic raw);
 
   @protected
@@ -752,6 +755,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MdPlace dco_decode_md_place(dynamic raw);
+
+  @protected
+  MergeDto dco_decode_merge_dto(dynamic raw);
 
   @protected
   MouseButton dco_decode_mouse_button(dynamic raw);
@@ -854,6 +860,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeEntry>? dco_decode_opt_list_tree_entry(dynamic raw);
+
+  @protected
+  PastCommand dco_decode_past_command(dynamic raw);
 
   @protected
   PickAct dco_decode_pick_act(dynamic raw);
@@ -1615,6 +1624,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<OpenEntry> sse_decode_list_open_entry(SseDeserializer deserializer);
 
   @protected
+  List<PastCommand> sse_decode_list_past_command(SseDeserializer deserializer);
+
+  @protected
   List<PickRow> sse_decode_list_pick_row(SseDeserializer deserializer);
 
   @protected
@@ -1712,6 +1724,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MdPlace sse_decode_md_place(SseDeserializer deserializer);
+
+  @protected
+  MergeDto sse_decode_merge_dto(SseDeserializer deserializer);
 
   @protected
   MouseButton sse_decode_mouse_button(SseDeserializer deserializer);
@@ -1814,6 +1829,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeEntry>? sse_decode_opt_list_tree_entry(SseDeserializer deserializer);
+
+  @protected
+  PastCommand sse_decode_past_command(SseDeserializer deserializer);
 
   @protected
   PickAct sse_decode_pick_act(SseDeserializer deserializer);
@@ -2575,6 +2593,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_open_entry(List<OpenEntry> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_past_command(List<PastCommand> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_pick_row(List<PickRow> self, SseSerializer serializer);
 
   @protected
@@ -2672,6 +2693,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_md_place(MdPlace self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_merge_dto(MergeDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_mouse_button(MouseButton self, SseSerializer serializer);
@@ -2774,6 +2798,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_opt_list_tree_entry(List<TreeEntry>? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_past_command(PastCommand self, SseSerializer serializer);
 
   @protected
   void sse_encode_pick_act(PickAct self, SseSerializer serializer);

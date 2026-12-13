@@ -35,6 +35,8 @@ lsp-types = { version = "0.97", features = ["proposed"] }
 memchr = "2"
 notify = "8.2"
 parking_lot = "0.12"
+fontdb.workspace = true
+similar = "2.7"
 percent-encoding = "2"
 rand.workspace = true
 regex = "1"

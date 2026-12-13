@@ -160,8 +160,17 @@ class FilePane extends ChangeNotifier {
 
   void goHome() => go(home);
 
-  void open(fs.FileEntry e) {
-    if (e.isDir) go(e.path);
+  /// Whether [e] opens like a folder. A link on a server does not say what
+  /// it points to, so it is tried as one.
+  bool opens(fs.FileEntry e) => e.isDir || (e.isSymlink && !isLocal);
+
+  /// Opens a folder, or a link on a server that may be one. When the link
+  /// is not a folder, a note says so and the folder on screen stays. False
+  /// when [e] is a plain file, which nothing was done with.
+  bool open(fs.FileEntry e) {
+    if (!opens(e)) return false;
+    go(e.path);
+    return true;
   }
 
   void toggleHidden() {
@@ -302,8 +311,10 @@ class FilePane extends ChangeNotifier {
 
 /// A file or folder being copied from one side to the other.
 class Transfer {
-  Transfer(this.name, this.from, this.to);
-  final String name, from, to;
+  Transfer(this.name, this.from, this.to, this.dir);
+
+  /// [from] and [to] name the two sides. [dir] is the folder it goes into.
+  final String name, from, to, dir;
 
   /// How many files were copied. Null while it runs.
   int? files;
@@ -359,7 +370,7 @@ class FilesModel extends ChangeNotifier {
     final target = to.place;
     if (target == null) return;
     final dir = to.path;
-    final jobs = [for (final e in entries) (e, Transfer(e.name, sourceLabel, to.label))];
+    final jobs = [for (final e in entries) (e, Transfer(e.name, sourceLabel, to.label, dir))];
     transfers.insertAll(0, jobs.map((j) => j.$2));
     notifyListeners();
     for (final (entry, job) in jobs) {

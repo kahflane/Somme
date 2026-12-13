@@ -143,17 +143,21 @@ class _EditorPaneState extends State<EditorPane> {
         item('Close Others', files.where((f) => f != file)),
         item('Close to the Left', files.take(ix)),
         item('Close to the Right', files.skip(ix + 1)),
-        item('Close Saved', files.where((f) => !f.dirty && !f.scratch)),
+        // A file saved nowhere has nothing to lose while it is empty.
+        item('Close Saved', files.where((f) => f.scratch ? f.isEmpty : !f.dirty)),
         item('Close All', files),
-        MenuEntry.divider,
-        MenuEntry(
-          'Copy Path',
-          icon: LucideIcons.copy,
-          onTap: () {
-            Clipboard.setData(ClipboardData(text: file.path));
-            core.notes.show('Copied the path');
-          },
-        ),
+        // A file saved nowhere has no path worth copying.
+        if (!file.scratch) ...[
+          MenuEntry.divider,
+          MenuEntry(
+            'Copy Path',
+            icon: LucideIcons.copy,
+            onTap: () {
+              Clipboard.setData(ClipboardData(text: file.path));
+              core.notes.show('Copied the path');
+            },
+          ),
+        ],
       ],
     );
   }
@@ -463,7 +467,8 @@ class _JqResults extends StatelessWidget {
                       controller: jq.results,
                       readOnly: true,
                       autofocus: false,
-                      wordWrap: false,
+                      // Long lines wrap, as in the code.
+                      wordWrap: true,
                       padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
                       style: CodeEditorStyle(
                         fontSize: size,
@@ -508,6 +513,9 @@ class _CodeState extends State<_Code> {
   EditorFile get file => widget.file;
   VoidCallback get onSave => widget.onSave;
 
+  /// The lines the editor shows now, and where it put them.
+  final _shown = ShownLines();
+
   /// Where the code's letters are on screen, as last built.
   late CodePlaces _places;
 
@@ -538,16 +546,36 @@ class _CodeState extends State<_Code> {
     _leave?.cancel();
     file.scroll.verticalScroller.removeListener(_scrolled);
     if (file.focus.onKeyEvent == _key) file.focus.onKeyEvent = null;
+    _shown.dispose();
     super.dispose();
   }
 
   void _scrolled() => file.help?.closeHover();
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
-    final help = file.help;
-    if (help == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event is KeyUpEvent) return KeyEventResult.ignored;
     final keys = HardwareKeyboard.instance;
     final key = event.logicalKey;
+    // Keys the editor has on top of its own. They win over the window's
+    // keys only while the code has the keyboard.
+    if (!keys.isAltPressed && (os.isMac ? keys.isMetaPressed && !keys.isControlPressed : keys.isControlPressed && !keys.isMetaPressed)) {
+      final shift = keys.isShiftPressed;
+      // With Shift held, the bracket keys come in under either name.
+      if (!shift && key == LogicalKeyboardKey.bracketRight) {
+        indentLines(file);
+        return KeyEventResult.handled;
+      }
+      if (!shift && key == LogicalKeyboardKey.bracketLeft) {
+        outdentLines(file);
+        return KeyEventResult.handled;
+      }
+      if (replaceKey(key, shift: shift)) {
+        file.find.replaceMode();
+        return KeyEventResult.handled;
+      }
+    }
+    final help = file.help;
+    if (help == null) return KeyEventResult.ignored;
     final bare = !keys.isControlPressed && !keys.isMetaPressed && !keys.isAltPressed && !keys.isShiftPressed;
     if (help.suggest != null && bare) {
       switch (key) {
@@ -639,7 +667,7 @@ class _CodeState extends State<_Code> {
         final places = _places = CodePlaces(
           file: file,
           gutter: _gutter,
-          padding: _padding,
+          shown: _shown,
           barHeight: () => _FindBar.heightOf(file),
           style: TextStyle(fontFamily: t.mono, fontFamilyFallback: os.monoFontFallback, fontSize: size, height: 1.5),
         );
@@ -656,7 +684,8 @@ class _CodeState extends State<_Code> {
           findController: file.find,
           focusNode: file.focus,
           toolbarController: _CodeMenu(file, _placeAt),
-          wordWrap: false,
+          // Long lines wrap to the width of the pane.
+          wordWrap: true,
           padding: _padding,
           style: CodeEditorStyle(
             fontSize: size,
@@ -679,19 +708,23 @@ class _CodeState extends State<_Code> {
                     theme: syntaxTheme(t),
                   ),
           ),
-          indicatorBuilder: (context, editing, chunks, notifier) => Row(
-            key: _gutter,
-            children: [
-              DefaultCodeLineNumber(
-                controller: editing,
-                notifier: notifier,
-                textStyle: numbers,
-                focusedTextStyle: numbers.copyWith(color: t.t2),
-                minNumberCount: 3,
-              ),
-              DefaultCodeChunkIndicator(width: 18, controller: chunks, notifier: notifier),
-            ],
-          ),
+          indicatorBuilder: (context, editing, chunks, notifier) {
+            // The editor says here which lines show and where they are.
+            _shown.follow(notifier);
+            return Row(
+              key: _gutter,
+              children: [
+                DefaultCodeLineNumber(
+                  controller: editing,
+                  notifier: notifier,
+                  textStyle: numbers,
+                  focusedTextStyle: numbers.copyWith(color: t.t2),
+                  minNumberCount: 3,
+                ),
+                DefaultCodeChunkIndicator(width: 18, controller: chunks, notifier: notifier),
+              ],
+            );
+          },
           findBuilder: (context, controller, readOnly) => _FindBar(file: file, controller: controller, readOnly: readOnly),
           shortcutOverrideActions: {
             CodeShortcutSaveIntent: CallbackAction<CodeShortcutSaveIntent>(
@@ -728,19 +761,12 @@ class _CodeState extends State<_Code> {
             // Who changed the cursor's line, after its end.
             if (change != null)
               IgnorePointer(
-                child: ListenableBuilder(
-                  listenable: Listenable.merge([file.scroll.verticalScroller, file.scroll.horizontalScroller]),
-                  builder: (context, _) => CustomPaint(
-                    painter: _BlamePainter(
-                      file: file,
-                      gutter: _gutter,
-                      note: change.sha == null ? _whoWhen(change) : '${_whoWhen(change)}  •  ${change.summary}',
-                      row: file.code.selection.extentIndex,
-                      top: _padding.top + _FindBar.heightOf(file),
-                      left: _padding.left,
-                      scrolled: Offset(_offset(file.scroll.horizontalScroller), _offset(file.scroll.verticalScroller)),
-                      style: TextStyle(fontFamily: t.mono, fontFamilyFallback: os.monoFontFallback, fontSize: size, height: 1.5, color: t.t3),
-                    ),
+                child: CustomPaint(
+                  painter: _BlamePainter(
+                    places: places,
+                    note: change.sha == null ? _whoWhen(change) : '${_whoWhen(change)}  •  ${change.summary}',
+                    row: file.code.selection.extentIndex,
+                    style: TextStyle(fontFamily: t.mono, fontFamilyFallback: os.monoFontFallback, fontSize: size, height: 1.5, color: t.t3),
                   ),
                 ),
               ),
@@ -764,8 +790,6 @@ class _CodeState extends State<_Code> {
       },
     );
   }
-
-  static double _offset(ScrollController scroller) => scroller.hasClients ? scroller.offset : 0;
 }
 
 /// The menu a right click in the code opens.
@@ -798,49 +822,27 @@ class _CodeMenu implements SelectionToolbarController {
 }
 
 /// Writes who changed the cursor's line a little after the line's end,
-/// when there is room for it.
+/// when there is room for it. A wrapped line ends on its last row.
 class _BlamePainter extends CustomPainter {
-  _BlamePainter({
-    required this.file,
-    required this.gutter,
-    required this.note,
-    required this.row,
-    required this.top,
-    required this.left,
-    required this.scrolled,
-    required this.style,
-  });
+  _BlamePainter({required this.places, required this.note, required this.row, required this.style}) : super(repaint: places.shown);
 
-  final EditorFile file;
-  final GlobalKey gutter;
+  final CodePlaces places;
   final String note;
 
   /// The cursor's line among the lines that show.
   final int row;
-
-  /// Where the first line starts, before any scrolling.
-  final double top, left;
-  final Offset scrolled;
   final TextStyle style;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final lines = file.code.codeLines;
+    final lines = places.file.code.codeLines;
     if (row < 0 || row >= lines.length) return;
-    final text = lines[row].text;
     // A line this long ends far off the screen.
-    if (text.length > 2000) return;
-    final numbers = gutter.currentContext?.findRenderObject();
-    final gutterWidth = numbers is RenderBox && numbers.hasSize ? numbers.size.width : 0.0;
-    final lineHeight = style.fontSize! * style.height!;
-    final line = TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      maxLines: 1,
-    )..layout();
-    final x = gutterWidth + left + line.width - scrolled.dx + 32;
-    final y = top + row * lineHeight - scrolled.dy;
-    line.dispose();
+    if (lines[row].text.length > 2000) return;
+    final end = places.endOf(row);
+    if (end == null) return;
+    final top = places.top, gutterWidth = places.gutterWidth, lineHeight = places.lineHeight;
+    final x = end.dx + 32, y = end.dy;
     if (y < top - 1 || y + lineHeight > size.height || x + 80 > size.width || x < gutterWidth) return;
     final words = TextPainter(
       text: TextSpan(text: note, style: style),
@@ -853,8 +855,7 @@ class _BlamePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BlamePainter old) =>
-      old.note != note || old.row != row || old.top != top || old.scrolled != scrolled || old.style != style || old.file != file;
+  bool shouldRepaint(_BlamePainter old) => old.note != note || old.row != row || old.style != style || old.places.file != places.file;
 }
 
 /// Find and replace, on top of the code. A JSON file can also be asked
@@ -897,7 +898,7 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
 
     Widget toggle(IconData icon, String label, bool on, VoidCallback onTap) =>
         WIconButton(icon: icon, label: label, size: 24, iconSize: 13, active: on, onTap: onTap);
-    Widget input(TextEditingController text, FocusNode focus, String hint, {VoidCallback? onEnter}) => Expanded(
+    Widget input(TextEditingController text, FocusNode focus, String hint, {VoidCallback? onEnter, VoidCallback? onBack}) => Expanded(
       child: WField(
         controller: text,
         focusNode: focus,
@@ -907,7 +908,9 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
         fontSize: 12.5,
         padding: const EdgeInsets.only(left: 8, right: 4),
         onSubmitted: (_) {
-          onEnter?.call();
+          // Shift+Enter goes back to the match before.
+          final back = onBack != null && HardwareKeyboard.instance.isShiftPressed;
+          (back ? onBack : onEnter)?.call();
           // Enter keeps the keyboard in the box, for the next one.
           focus.requestFocus();
         },
@@ -965,7 +968,13 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
                                       iconSize: 13,
                                       onTap: controller.toggleMode,
                                     ),
-                                  input(controller.findInputController, controller.findInputFocusNode, 'Find', onEnter: controller.nextMatch),
+                                  input(
+                                    controller.findInputController,
+                                    controller.findInputFocusNode,
+                                    'Find',
+                                    onEnter: controller.nextMatch,
+                                    onBack: controller.previousMatch,
+                                  ),
                                   const SizedBox(width: 6),
                                   SizedBox(
                                     width: 62,
@@ -1177,21 +1186,26 @@ class _Status extends StatelessWidget {
                     children: [
                       if (change != null)
                         Flexible(
-                          child: Tooltip(
-                            message: sha == null
-                                ? 'Changed here, not committed yet'
-                                : '${sha.substring(0, 7)} · ${change.summary}\nClick to see what it changed',
-                            waitDuration: const Duration(milliseconds: 500),
-                            child: Pressable(
-                              radius: 5,
-                              onTap: sha == null ? null : () => core.work.openChanges(_folderOf(file.path), commit: sha),
-                              builder: (context, s) => ConstrainedBox(
-                                constraints: const BoxConstraints(maxWidth: 240),
-                                child: Text(
-                                  _whoWhen(change),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: t.caption.copyWith(color: sha != null && s.hovered ? t.tx : null),
+                          // Room between it and the line and column, however
+                          // little is left.
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 14),
+                            child: Tooltip(
+                              message: sha == null
+                                  ? 'Changed here, not committed yet'
+                                  : '${sha.substring(0, 7)} · ${change.summary}\nClick to see what it changed',
+                              waitDuration: const Duration(milliseconds: 500),
+                              child: Pressable(
+                                radius: 5,
+                                onTap: sha == null ? null : () => core.work.openChanges(_folderOf(file.path), commit: sha),
+                                builder: (context, s) => ConstrainedBox(
+                                  constraints: const BoxConstraints(maxWidth: 240),
+                                  child: Text(
+                                    _whoWhen(change),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: t.caption.copyWith(color: sha != null && s.hovered ? t.tx : null),
+                                  ),
                                 ),
                               ),
                             ),
@@ -1211,6 +1225,14 @@ class _Status extends StatelessWidget {
                       if (file.place != null) part(file.place!),
                       if (crlf) part('CRLF'),
                       if (help != null) Flexible(child: HelpState(help: help)),
+                      // Language servers run here, and read files from this computer.
+                      if (help == null && file.disk != 0 && !file.big && !file.scratch && file.lang != null)
+                        Flexible(
+                          child: Padding(
+                            padding: const EdgeInsets.only(left: 14),
+                            child: Text('Code help runs for files on this computer', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
+                          ),
+                        ),
                       part(kind),
                       if (file.isMarkdown) ...[
                         const SizedBox(width: 8),

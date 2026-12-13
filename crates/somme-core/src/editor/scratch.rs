@@ -20,6 +20,12 @@ pub fn dir(data_dir: &Path) -> PathBuf {
     data_dir.join("scratch")
 }
 
+/// Whether `path` is a file right inside the folder of unsaved files. A path
+/// that only starts there and then climbs out with `..` is not.
+pub fn holds(dir: &Path, path: &Path) -> bool {
+    path.parent() == Some(dir) && matches!(path.components().next_back(), Some(std::path::Component::Normal(_)))
+}
+
 /// Makes a new empty scratch file, named after the first free number.
 pub fn create(dir: &Path) -> std::io::Result<PathBuf> {
     std::fs::create_dir_all(dir)?;
@@ -53,6 +59,18 @@ pub fn save_list(data_dir: &Path, entries: &[OpenEntry]) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_files_right_inside_the_folder_count() {
+        let dir = Path::new("/data/scratch");
+        assert!(holds(dir, Path::new("/data/scratch/untitled-1.txt")));
+        assert!(!holds(dir, Path::new("/data/scratch/../settings.json")));
+        assert!(!holds(dir, Path::new("/data/scratch/a/../../settings.json")));
+        assert!(!holds(dir, Path::new("/data/scratch/sub/file.txt")));
+        assert!(!holds(dir, Path::new("/data/scratch/..")));
+        assert!(!holds(dir, Path::new("/data/scratch")));
+        assert!(!holds(dir, Path::new("/etc/passwd")));
+    }
 
     #[test]
     fn scratch_files_take_the_first_free_number_and_the_list_round_trips() {

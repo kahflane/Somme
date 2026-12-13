@@ -307,7 +307,7 @@ class GraphPanel extends StatelessWidget {
               padding: const EdgeInsets.only(bottom: 8),
               child: SelectableText(rest, style: t.small.copyWith(color: t.t2)),
             ),
-          Text(plural(details.files.length, 'file') + ' changed', style: t.caption.copyWith(color: t.t3)),
+          Text('${plural(details.files.length, 'file')} changed', style: t.caption.copyWith(color: t.t3)),
           const SizedBox(height: 4),
           for (final file in details.files)
             Pressable(

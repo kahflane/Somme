@@ -72,8 +72,18 @@ class TermController extends ChangeNotifier {
 
   bool command(TermCommand what) => commander?.call(what) ?? false;
 
-  /// Runs a script, as if it was typed and Enter pressed.
-  void run(String script) => rs.termRun(id: id, text: script);
+  /// Set by the tab that holds this terminal: the tab's other terminals,
+  /// when what goes to one goes to all of them. Empty with broadcast off.
+  List<int> Function()? mirrors;
+
+  /// Runs a script, as if it was typed and Enter pressed. With broadcast
+  /// on, it runs in the tab's other terminals too.
+  void run(String script) {
+    rs.termRun(id: id, text: script);
+    for (final other in mirrors?.call() ?? const <int>[]) {
+      rs.termRun(id: other, text: script);
+    }
+  }
 
   String? _whenConnected;
 
@@ -183,6 +193,10 @@ class TermController extends ChangeNotifier {
   /// around it, and the keyboard may have been left with none of them.
   final focusAsk = ValueNotifier<int>(0);
 
+  /// Rings when the shell takes a command, starts it, or is back at its
+  /// prompt. The frame that shows it comes right after.
+  final phase = ValueNotifier<int>(0);
+
   bool _scheduled = false;
   bool _disposed = false;
   final Map<int, _Screen> _screens = {};
@@ -207,6 +221,7 @@ class TermController extends ChangeNotifier {
 
   void signal(TermSignal signal) {
     if (signal == TermSignal.bell) bell.value++;
+    if (signal == TermSignal.phaseChanged) phase.value++;
     changed();
   }
 
@@ -294,6 +309,7 @@ class TermController extends ChangeNotifier {
     _disposed = true;
     bell.dispose();
     focusAsk.dispose();
+    phase.dispose();
     notes.dispose();
     super.dispose();
   }

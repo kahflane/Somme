@@ -1,4 +1,3 @@
-import 'dart:collection';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -87,7 +86,8 @@ class TermPaintCache {
   TermPaintCache(this.metrics);
 
   final TermMetrics metrics;
-  final _rows = LinkedHashMap<int, _RowPaint>();
+  // A map literal keeps the order rows came in, so the oldest go first.
+  final _rows = <int, _RowPaint>{};
   static const _most = 4000;
 
   ui.Paragraph paragraph(String text, int fg, int flags) {

@@ -257,6 +257,9 @@ class WField extends StatefulWidget {
   final List<Widget> trailing;
   final double height, radius, fontSize;
   final ValueChanged<String>? onSubmitted, onChanged;
+
+  /// [obscure] hides what is typed, for passwords and keys. Such a field
+  /// gets a button that shows the text and hides it again.
   final bool autofocus, bare, obscure;
   final EdgeInsets padding;
   final List<TextInputFormatter>? formatters;
@@ -286,6 +289,9 @@ class _WFieldState extends State<WField> {
 
   void _changed() => setState(() {});
 
+  /// True while a hidden field shows its text.
+  bool _shown = false;
+
   @override
   void dispose() {
     _node.removeListener(_changed);
@@ -301,7 +307,7 @@ class _WFieldState extends State<WField> {
       controller: widget.controller,
       focusNode: _node,
       autofocus: widget.autofocus,
-      obscureText: widget.obscure,
+      obscureText: widget.obscure && !_shown,
       onSubmitted: widget.onSubmitted,
       onChanged: widget.onChanged,
       inputFormatters: widget.formatters,
@@ -335,6 +341,14 @@ class _WFieldState extends State<WField> {
         if (widget.leading != null) ...[widget.leading!, const SizedBox(width: 8)],
         Expanded(child: field),
         ...widget.trailing,
+        if (widget.obscure)
+          WIconButton(
+            icon: _shown ? LucideIcons.eyeOff : LucideIcons.eye,
+            label: _shown ? 'Hide' : 'Show',
+            size: (widget.height - 8).clamp(20.0, 28.0),
+            iconSize: 14,
+            onTap: () => setState(() => _shown = !_shown),
+          ),
       ],
     );
     if (widget.bare) return SizedBox(height: widget.height, child: row);

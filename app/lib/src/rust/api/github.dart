@@ -508,6 +508,9 @@ class GhProfile {
   /// The README the user shows on their profile, as Markdown.
   final String? readme;
 
+  /// Why the README could not be read. The rest of the profile still shows.
+  final String? readmeError;
+
   const GhProfile({
     required this.login,
     this.name,
@@ -520,6 +523,7 @@ class GhProfile {
     required this.followers,
     required this.following,
     this.readme,
+    this.readmeError,
   });
 
   @override
@@ -534,7 +538,8 @@ class GhProfile {
       twitter.hashCode ^
       followers.hashCode ^
       following.hashCode ^
-      readme.hashCode;
+      readme.hashCode ^
+      readmeError.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -551,7 +556,8 @@ class GhProfile {
           twitter == other.twitter &&
           followers == other.followers &&
           following == other.following &&
-          readme == other.readme;
+          readme == other.readme &&
+          readmeError == other.readmeError;
 }
 
 class GhRepo {

@@ -64,11 +64,14 @@ class _ForwardsPageState extends State<ForwardsPage> {
       listenable: core.library,
       builder: (context, _) {
         final lib = core.library;
+        final running = lib.forwards.where((f) => f.active).length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             PageHeader(
               title: 'Port Forwarding',
+              // How many are running now.
+              note: running > 0 ? '$running on' : null,
               actions: [WButton(label: 'New forward', icon: LucideIcons.plus, primary: true, height: 28, onTap: lib.hosts.isEmpty ? null : () => edit(null))],
             ),
             Expanded(

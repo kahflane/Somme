@@ -13,6 +13,7 @@ pub mod fonts;
 pub mod git;
 pub mod github;
 pub mod host_os;
+pub mod look;
 pub mod mcp;
 pub mod open_with;
 pub mod pinned;

@@ -40,6 +40,7 @@ enum EditorShow { beside, maximized, minimized }
 class TermTab extends WorkTab {
   TermTab(TermController first) : root = PaneLeaf(first), _pane = first {
     first.addListener(notifyListeners);
+    first.mirrors = () => mirrors(first);
     addListener(_followGraph);
     addListener(_followRepo);
     _followRepo();
@@ -336,6 +337,7 @@ class TermTab extends WorkTab {
   /// keyboard. `before` puts it on the left or on top.
   void split(TermController made, Axis axis, {bool before = false}) {
     made.addListener(notifyListeners);
+    made.mirrors = () => mirrors(made);
     root = _split(root, _pane, made, axis, before);
     // The new pane goes beside the old one, so both must show.
     maximized = null;
@@ -370,6 +372,7 @@ class TermTab extends WorkTab {
   /// Takes a terminal out. False when it was the last one: the tab is empty.
   bool remove(TermController term) {
     term.removeListener(notifyListeners);
+    term.mirrors = null;
     minimized.remove(term);
     if (maximized == term) maximized = null;
     final left = _remove(root, term);

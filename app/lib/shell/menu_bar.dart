@@ -103,7 +103,8 @@ class AppMenuBar extends StatelessWidget {
       listenable: Listenable.merge([core.work, core.vault]),
       builder: (context, _) {
         final work = core.work;
-        final open = core.vault.unlocked;
+        // Menus work once the first tabs are up. Only locking needs the vault.
+        final open = core.up;
         final tab = open ? work.active : null;
         final terms = tab is TermTab ? tab : null;
         final live = terms != null && !terms.pane.replay;
@@ -321,7 +322,7 @@ class AppMenuBar extends StatelessWidget {
                   members: [
                     item(
                       'Lock Saved Servers and Keys',
-                      when(open, () async {
+                      when(core.vault.unlocked, () async {
                         final error = await core.vault.lock();
                         if (error != null) core.notes.show(error, bad: true);
                       }),

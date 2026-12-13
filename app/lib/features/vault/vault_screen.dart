@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:window_manager/window_manager.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -9,6 +8,69 @@ import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/motion.dart';
 import '../../widgets/surfaces.dart';
+
+/// Stands in front of a page of saved things until the vault is open.
+/// Terminals and Settings never wait for it, and locking leaves terminals
+/// as they are.
+class VaultGate extends StatelessWidget {
+  const VaultGate({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return ListenableBuilder(
+      listenable: Listenable.merge([core.vault, core.work]),
+      builder: (context, _) {
+        final vault = core.vault;
+        final Widget shown;
+        if (vault.unlocked) {
+          shown = KeyedSubtree(key: const ValueKey('open'), child: child);
+        } else if (core.work.active != null) {
+          // Behind a tab nothing is drawn, so the password box never takes
+          // the keyboard from a terminal.
+          shown = const SizedBox.expand(key: ValueKey('behind'));
+        } else if (vault.ready) {
+          shown = const VaultScreen(key: ValueKey('vault'));
+        } else if (vault.error != null) {
+          shown = Center(
+            key: const ValueKey('error'),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 420),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    vault.error!,
+                    textAlign: TextAlign.center,
+                    style: t.body.copyWith(color: t.bad, height: 1.45),
+                  ),
+                  const SizedBox(height: 14),
+                  WButton(label: 'Try Again', height: 28, onTap: vault.refresh),
+                ],
+              ),
+            ),
+          );
+        } else {
+          shown = const Center(
+            key: ValueKey('wait'),
+            child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+          );
+        }
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 320),
+          switchInCurve: Motion.easeOut,
+          switchOutCurve: Curves.easeIn,
+          transitionBuilder: (child, animation) => FadeTransition(
+            opacity: animation,
+            child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(animation), child: child),
+          ),
+          child: shown,
+        );
+      },
+    );
+  }
+}
 
 /// Makes the master password the first time, and asks for it after that.
 class VaultScreen extends StatefulWidget {
@@ -126,25 +188,16 @@ class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStat
         ],
       ),
     );
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const Align(
-          alignment: Alignment.topCenter,
-          child: DragToMoveArea(child: SizedBox(height: 52, width: double.infinity)),
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        // A wrong password shakes the card.
+        child: AnimatedBuilder(
+          animation: _shake,
+          builder: (context, child) => Transform.translate(offset: Offset(math.sin(_shake.value * math.pi * 5) * 7 * (1 - _shake.value), 0), child: child),
+          child: GlassPanel(radius: 18, padding: const EdgeInsets.fromLTRB(28, 28, 28, 24), child: card),
         ),
-        Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            // A wrong password shakes the card.
-            child: AnimatedBuilder(
-              animation: _shake,
-              builder: (context, child) => Transform.translate(offset: Offset(math.sin(_shake.value * math.pi * 5) * 7 * (1 - _shake.value), 0), child: child),
-              child: GlassPanel(radius: 18, padding: const EdgeInsets.fromLTRB(28, 28, 28, 24), child: card),
-            ),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }

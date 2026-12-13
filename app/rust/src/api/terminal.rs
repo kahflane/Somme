@@ -149,11 +149,14 @@ pub struct _Frame {
     pub alt_screen: bool,
     pub mouse_clicks: bool,
     pub mouse_motion: bool,
+    pub mouse_hover: bool,
+    pub alt_scroll: bool,
     pub columns: u32,
     pub lines: u32,
     pub main_rows: u32,
     pub cursor: Option<CursorView>,
     pub selection: Option<SelectionView>,
+    pub all_selected: bool,
     pub blocks_len: u32,
     pub blocks: Vec<BlockInfo>,
     pub cwd: Option<String>,
@@ -260,7 +263,8 @@ pub fn term_close(id: u64) {
 /// Connects again after the session closed or failed. The screen is kept.
 #[frb(sync)]
 pub fn term_reconnect(id: u64) {
-    if let Some(session) = session(id) {
+    // A played-back log has nothing to connect to: its text would show twice.
+    if let Some(session) = session(id).filter(|session| !session.with(|state| state.is_replay())) {
         session.connect();
     }
 }
@@ -452,6 +456,14 @@ pub fn term_select_all(id: u64, block: Option<u64>) {
     }
 }
 
+/// Selects the output of every block.
+#[frb(sync)]
+pub fn term_select_all_blocks(id: u64) {
+    if let Some(session) = session(id) {
+        session.with(|state| state.select_all_blocks());
+    }
+}
+
 #[frb(sync)]
 pub fn term_select_clear(id: u64) {
     if let Some(session) = session(id) {
@@ -587,9 +599,16 @@ pub fn term_forget_listings(id: u64) {
     }
 }
 
+/// A command from the shell's own history file.
+pub struct PastCommand {
+    pub command: String,
+    /// When it ran, in seconds since 1970. Not every shell writes this down.
+    pub time: Option<i64>,
+}
+
 /// Commands from the shell's own history file, oldest first: this computer's
 /// zsh history for a local shell, the server's for a remote one.
-pub async fn term_file_history(id: u64) -> Vec<String> {
+pub async fn term_file_history(id: u64) -> Vec<PastCommand> {
     let Some((local, disk)) = session(id).map(|session| session.look(|state| (state.is_local(), state.disk()))) else {
         return Vec::new();
     };
@@ -605,7 +624,7 @@ pub async fn term_file_history(id: u64) -> Vec<String> {
                 None => Vec::new(),
             }
         };
-        entries.into_iter().map(|entry| entry.command).collect()
+        entries.into_iter().map(|entry| PastCommand { command: entry.command, time: entry.time }).collect()
     })
     .await
 }

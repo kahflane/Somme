@@ -250,6 +250,8 @@ pub struct State {
     pub layout_epoch: u64,
     /// The screen that holds the selection, if there is one.
     pub selected: Option<ScreenRef>,
+    /// Every block's output is selected, after Select All.
+    pub selected_all: bool,
 }
 
 struct Shared {
@@ -344,6 +346,7 @@ impl Session {
                 generation: 0,
                 layout_epoch: 0,
                 selected: None,
+                selected_all: false,
             }),
             told: AtomicBool::new(false),
             watcher,
@@ -747,6 +750,7 @@ impl State {
                         blocks.list.clear();
                         self.layout_epoch += 1;
                         self.selected = None;
+                        self.selected_all = false;
                     }
                 }
                 blocks.pending = None;
@@ -938,6 +942,7 @@ impl State {
             blocks.list.retain(Block::is_live);
             self.layout_epoch += 1;
             self.selected = None;
+            self.selected_all = false;
             self.notify();
         }
     }
@@ -1146,7 +1151,34 @@ impl State {
         self.notify();
     }
 
+    /// Selects the output of every block. Copy then joins them.
+    pub fn select_all_blocks(&mut self) {
+        self.clear_selection();
+        let Some(blocks) = self.blocks.as_mut() else { return };
+        for block in &mut blocks.list {
+            let rows = block.rows();
+            if rows == 0 {
+                continue;
+            }
+            let first = block.first_line();
+            let last_column = block.term.last_column();
+            let mut selection = Selection::new(SelectionType::Simple, GridPoint::new(first, Column(0)), Side::Left);
+            selection.update(GridPoint::new(first + (rows - 1) as i32, last_column), Side::Right);
+            block.term.selection = Some(selection);
+        }
+        self.selected_all = true;
+        self.notify();
+    }
+
     pub fn clear_selection(&mut self) {
+        if std::mem::take(&mut self.selected_all) {
+            if let Some(blocks) = self.blocks.as_mut() {
+                for block in &mut blocks.list {
+                    block.term.selection = None;
+                }
+            }
+            self.notify();
+        }
         if let Some(screen) = self.selected.take() {
             if let Some(term) = self.screen_mut(screen) {
                 term.selection = None;
@@ -1156,6 +1188,17 @@ impl State {
     }
 
     pub fn selection_text(&self) -> Option<String> {
+        if self.selected_all {
+            let parts: Vec<String> = self
+                .blocks
+                .as_ref()?
+                .list
+                .iter()
+                .filter_map(|block| block.term.selection_to_string())
+                .filter(|text| !text.is_empty())
+                .collect();
+            return (!parts.is_empty()).then(|| parts.join("\n"));
+        }
         let term = self.screen(self.selected?)?;
         term.selection_to_string().filter(|text| !text.is_empty())
     }

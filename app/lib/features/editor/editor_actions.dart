@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -192,20 +193,23 @@ Future<bool> saveFile(EditorFile file) async {
   if (file.scratch) return _saveScratch(file);
   final big = file.bigDoc?.id;
   final lines = file.code.codeLines;
-  final text = big == null ? file.code.text : '';
+  final edited = big == null ? file.code.text : '';
   final name = file.name;
+  late final String text;
   // A big file's text is written by the core, which has it.
   Future<void> write({required bool sudo, String? password}) => big == null
       ? ed.editorWrite(disk: file.disk, path: file.path, text: text, sudo: sudo, password: password)
       : bg.bigSave(id: big, disk: file.disk, path: file.path, sudo: sudo, password: password);
   void saved() {
-    big == null ? file.markSaved(lines) : file.markBigSaved();
+    big == null ? file.markSaved(lines, written: text) : file.markBigSaved();
     // Some language servers only look at the code when it is saved.
     file.help?.saved();
   }
 
   file.saving = true;
   try {
+    // Lines nobody touched keep the endings they had.
+    text = big == null ? await file.withEndings(edited) : '';
     if (!file.asRoot) {
       try {
         await write(sudo: false);
@@ -394,14 +398,8 @@ Future<void> formatDocument(EditorFile file) async {
   }
   if (made == null) return;
   if (!identical(code.codeLines, before)) return cant('The file changed while it ran. Try again.');
-  // The cursor stays on its line.
-  final line = code.index2lineIndex(code.selection.extentIndex), offset = code.selection.extentOffset;
-  code.runRevocableOp(() {
-    code.selectAll();
-    code.replaceSelection(made!);
-    final at = code.lineIndex2Index(line.clamp(0, code.lineCount - 1));
-    code.selection = CodeLineSelection.collapsed(index: at.index, offset: offset.clamp(0, code.codeLines[at.index].text.length));
-  });
+  // The cursor stays where it was.
+  _replace(code, made, whole: true);
 }
 
 /// Runs a text tool on the picked text, or on the whole file when nothing
@@ -433,8 +431,92 @@ Future<void> runTool(EditorFile file, ed.TextTool tool, String label, {bool whol
     return;
   }
   if (made == text) return;
+  _replace(code, made, whole: whole);
+}
+
+/// Puts `made` in place of the picked text, or of the whole file, as one
+/// change to undo. New text in a selection stays selected; a whole new file
+/// keeps the cursor's place.
+void _replace(CodeLineEditingController code, String made, {required bool whole}) {
   code.runRevocableOp(() {
-    if (whole) code.selectAll();
+    if (whole) {
+      final line = code.index2lineIndex(code.selection.extentIndex), offset = code.selection.extentOffset;
+      code.selectAll();
+      code.replaceSelection(made);
+      final at = code.lineIndex2Index(line.clamp(0, code.lineCount - 1));
+      code.selection = CodeLineSelection.collapsed(index: at.index, offset: offset.clamp(0, code.codeLines[at.index].text.length));
+      return;
+    }
+    final start = code.selection.start;
     code.replaceSelection(made);
+    final end = code.selection.end;
+    code.selection = CodeLineSelection(baseIndex: start.index, baseOffset: start.offset, extentIndex: end.index, extentOffset: end.offset);
   });
+}
+
+/// Moves the lines the cursor or the selection is on one step of indent
+/// right, as whole lines. The cursor moves with its text.
+void indentLines(EditorFile file) => _shiftLines(file, out: false);
+
+/// Moves the lines one step of indent left, as far as they have room.
+void outdentLines(EditorFile file) => _shiftLines(file, out: true);
+
+void _shiftLines(EditorFile file, {required bool out}) {
+  final code = file.code;
+  final selection = code.selection;
+  final indent = code.options.indent;
+  final lines = CodeLines.from(code.codeLines);
+  // How far each line's text moved: more for indent, less for outdent.
+  final moved = <int, int>{};
+  String shift(String text) {
+    if (!out) return indent + text;
+    var cut = 0;
+    while (cut < indent.length && cut < text.length && text[cut] == ' ') {
+      cut++;
+    }
+    if (cut == 0 && text.startsWith('\t')) cut = 1;
+    return text.substring(cut);
+  }
+
+  // A folded block moves with the line that holds it.
+  CodeLine shiftAll(CodeLine line) =>
+      line.copyWith(text: shift(line.text), chunks: line.chunks.isEmpty ? null : [for (final chunk in line.chunks) shiftAll(chunk)]);
+
+  for (var i = selection.startIndex; i <= selection.endIndex; i++) {
+    // A selection that ends at the very start of a line leaves that line be.
+    if (i == selection.endIndex && i != selection.startIndex && selection.endOffset == 0) continue;
+    final before = lines[i];
+    final after = shiftAll(before);
+    final by = after.text.length - before.text.length;
+    if (by == 0) continue;
+    lines[i] = after;
+    moved[i] = by;
+  }
+  if (moved.isEmpty) return;
+  int place(int index, int offset) => (offset + (moved[index] ?? 0)).clamp(0, lines[index].text.length);
+  code.runRevocableOp(() {
+    code.value = code.value.copyWith(
+      codeLines: lines,
+      selection: CodeLineSelection(
+        baseIndex: selection.baseIndex,
+        baseOffset: place(selection.baseIndex, selection.baseOffset),
+        extentIndex: selection.extentIndex,
+        extentOffset: place(selection.extentIndex, selection.extentOffset),
+      ),
+    );
+  });
+}
+
+/// Whether a key, with the main shortcut key held, opens find and replace:
+/// ⌘⇧F on the Mac, Ctrl+H elsewhere.
+bool replaceKey(LogicalKeyboardKey key, {required bool shift}) => os.isMac ? shift && key == LogicalKeyboardKey.keyF : !shift && key == LogicalKeyboardKey.keyH;
+
+/// Writes every file saved nowhere yet that has text not written down, so
+/// what was typed just before quitting is still there next time.
+Future<void> keepAllScratch() async {
+  await Future.wait([
+    for (final group in core.work.editors)
+      for (final file in group.files)
+        if (file.scratch) file.keepIfUnkept(),
+  ]);
 }

@@ -7,7 +7,6 @@ import 'package:window_manager/window_manager.dart';
 
 import 'core/core.dart';
 import 'features/agents/guard_layer.dart';
-import 'features/vault/vault_screen.dart';
 import 'platform/open_with.dart';
 import 'platform/platform_info.dart' show initWindowChrome;
 import 'platform/window_buttons.dart';
@@ -34,7 +33,7 @@ Future<void> main(List<String> args) async {
 
   // On the Mac the window itself is set up in MainFlutterWindow.swift.
   if (!Platform.isMacOS) {
-    const options = WindowOptions(size: Size(1320, 840), minimumSize: Size(900, 560), center: true, titleBarStyle: TitleBarStyle.hidden, title: 'Somme');
+    const options = WindowOptions(size: Size(1320, 840), minimumSize: Size(720, 480), center: true, titleBarStyle: TitleBarStyle.hidden, title: 'Somme');
     await windowManager.waitUntilReadyToShow(options, () async {
       await windowManager.show();
       await windowManager.focus();
@@ -76,6 +75,8 @@ class _SommeAppState extends State<SommeApp> with WidgetsBindingObserver {
       await core.start(testDir: widget.testDir.isEmpty ? null : widget.testDir);
       _syncLook();
       if (mounted) setState(() => _ready = true);
+      // The terminal colours are set by now, so the first tabs can open.
+      unawaited(core.begin());
     } on Object catch (e) {
       if (mounted) setState(() => _error = sayError(e));
     }
@@ -135,7 +136,8 @@ class _SommeAppState extends State<SommeApp> with WidgetsBindingObserver {
   }
 }
 
-/// The vault screen until the vault is open, then the app.
+/// The app, once the core is up. It starts in a terminal: the master
+/// password is asked for only on the pages of saved things.
 class _Root extends StatelessWidget {
   const _Root({required this.ready, required this.error});
   final bool ready;
@@ -148,19 +150,16 @@ class _Root extends StatelessWidget {
       backgroundColor: t.windowBase,
       body: WindowGround(
         child: AppMenuBar(
-          child: ListenableBuilder(
-            listenable: core.vault,
-            builder: (context, _) {
+          child: Builder(
+            builder: (context) {
               final Widget child;
               if (error != null) {
                 child = Center(
                   key: const ValueKey('error'),
                   child: Text(error!, style: t.body.copyWith(color: t.bad)),
                 );
-              } else if (!ready || !core.vault.ready) {
+              } else if (!ready) {
                 child = const SizedBox.expand(key: ValueKey('wait'));
-              } else if (!core.vault.unlocked) {
-                child = const VaultScreen(key: ValueKey('vault'));
               } else {
                 child = const AppShell(key: ValueKey('app'));
               }

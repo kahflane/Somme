@@ -10,14 +10,11 @@ members = [
     "crates/somme-computer",
     "crates/somme-cloud",
     "crates/somme-core",
-    "crates/somme-desktop",
     "app/rust",
 ]
-# Copies of other people's crates with a small change; see vendor/README.md.
-exclude = ["vendor/gpui-component"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "AGPL-3.0-only"
 rust-version = "1.88"
@@ -89,5 +86,3 @@ strip = true
 [profile.release.build-override]
 strip = false
 
-[patch.crates-io]
-gpui-component = { path = "vendor/gpui-component" }

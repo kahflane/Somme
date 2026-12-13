@@ -36,6 +36,15 @@ bool editorOpensOutside({required String path}) => RustLib.instance.api.crateApi
 /// on a server is downloaded first. Returns where the copy is.
 Future<String> editorLocalCopy({required int disk, required String path}) => RustLib.instance.api.crateApiEditorEditorLocalCopy(disk: disk, path: path);
 
+/// Whether the lines of a file end in more than one way (`\r\n` and `\n`,
+/// say). Such a file is saved through [`editor_keep_endings`].
+bool editorMixedEndings({required String text}) => RustLib.instance.api.crateApiEditorEditorMixedEndings(text: text);
+
+/// The edited text with the line endings the file had when it was read:
+/// lines nobody touched keep their own. `original` is the text as read.
+Future<String> editorKeepEndings({required String original, required String edited}) =>
+    RustLib.instance.api.crateApiEditorEditorKeepEndings(original: original, edited: edited);
+
 /// Makes a new empty file that is not saved anywhere yet. It is kept in the
 /// app's own folder, so its text is still there after a restart.
 Future<String> editorScratchNew() => RustLib.instance.api.crateApiEditorEditorScratchNew();

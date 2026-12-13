@@ -89,6 +89,9 @@ void termSelectUpdate({required int id, required int row, required int col, requ
 
 void termSelectAll({required int id, int? block}) => RustLib.instance.api.crateApiTerminalTermSelectAll(id: id, block: block);
 
+/// Selects the output of every block.
+void termSelectAllBlocks({required int id}) => RustLib.instance.api.crateApiTerminalTermSelectAllBlocks(id: id);
+
 void termSelectClear({required int id}) => RustLib.instance.api.crateApiTerminalTermSelectClear(id: id);
 
 String? termSelectionText({required int id}) => RustLib.instance.api.crateApiTerminalTermSelectionText(id: id);
@@ -111,7 +114,7 @@ void termForgetListings({required int id}) => RustLib.instance.api.crateApiTermi
 
 /// Commands from the shell's own history file, oldest first: this computer's
 /// zsh history for a local shell, the server's for a remote one.
-Future<List<String>> termFileHistory({required int id}) => RustLib.instance.api.crateApiTerminalTermFileHistory(id: id);
+Future<List<PastCommand>> termFileHistory({required int id}) => RustLib.instance.api.crateApiTerminalTermFileHistory(id: id);
 
 /// The folder a live local shell is in now.
 String? termCurrentDir({required int id}) => RustLib.instance.api.crateApiTerminalTermCurrentDir(id: id);
@@ -399,11 +402,14 @@ class Frame {
   final bool altScreen;
   final bool mouseClicks;
   final bool mouseMotion;
+  final bool mouseHover;
+  final bool altScroll;
   final int columns;
   final int lines;
   final int mainRows;
   final CursorView? cursor;
   final SelectionView? selection;
+  final bool allSelected;
   final int blocksLen;
   final List<BlockInfo> blocks;
   final String? cwd;
@@ -428,11 +434,14 @@ class Frame {
     required this.altScreen,
     required this.mouseClicks,
     required this.mouseMotion,
+    required this.mouseHover,
+    required this.altScroll,
     required this.columns,
     required this.lines,
     required this.mainRows,
     this.cursor,
     this.selection,
+    required this.allSelected,
     required this.blocksLen,
     required this.blocks,
     this.cwd,
@@ -459,11 +468,14 @@ class Frame {
       altScreen.hashCode ^
       mouseClicks.hashCode ^
       mouseMotion.hashCode ^
+      mouseHover.hashCode ^
+      altScroll.hashCode ^
       columns.hashCode ^
       lines.hashCode ^
       mainRows.hashCode ^
       cursor.hashCode ^
       selection.hashCode ^
+      allSelected.hashCode ^
       blocksLen.hashCode ^
       blocks.hashCode ^
       cwd.hashCode ^
@@ -492,11 +504,14 @@ class Frame {
           altScreen == other.altScreen &&
           mouseClicks == other.mouseClicks &&
           mouseMotion == other.mouseMotion &&
+          mouseHover == other.mouseHover &&
+          altScroll == other.altScroll &&
           columns == other.columns &&
           lines == other.lines &&
           mainRows == other.mainRows &&
           cursor == other.cursor &&
           selection == other.selection &&
+          allSelected == other.allSelected &&
           blocksLen == other.blocksLen &&
           blocks == other.blocks &&
           cwd == other.cwd &&
@@ -564,6 +579,23 @@ class LinkDto {
 enum MouseButton { left, middle, right, none, wheelUp, wheelDown }
 
 enum MouseKind { press, release, motion }
+
+/// A command from the shell's own history file.
+class PastCommand {
+  final String command;
+
+  /// When it ran, in seconds since 1970. Not every shell writes this down.
+  final int? time;
+
+  const PastCommand({required this.command, this.time});
+
+  @override
+  int get hashCode => command.hashCode ^ time.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is PastCommand && runtimeType == other.runtimeType && command == other.command && time == other.time;
+}
 
 @freezed
 sealed class PickAct with _$PickAct {

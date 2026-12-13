@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:re_editor/re_editor.dart';
 
@@ -13,11 +14,61 @@ import '../../widgets/surfaces.dart';
 import 'code_help.dart';
 import 'editor_model.dart';
 
-/// Where the code's lines and letters are on screen. The editor does not
-/// say, so this measures them the way it lays them out: one line under
-/// the other, never wrapped.
+/// A bell that others ring.
+class _Bell extends ChangeNotifier {
+  void ring() => notifyListeners();
+}
+
+/// The lines of code on screen, as the editor last laid them out. It wraps
+/// long lines, so only the editor knows where each line and letter is.
+///
+/// It rings when the lines move, which is while the editor lays itself
+/// out: in time for what is painted, too late for what is built. Widgets
+/// listen to [settled], which rings right after that frame.
+class ShownLines extends ChangeNotifier {
+  CodeIndicatorValueNotifier? _from;
+  bool _waiting = false, _gone = false;
+  final _settled = _Bell();
+
+  /// Rings a frame after the lines moved, when widgets may build again.
+  Listenable get settled => _settled;
+
+  /// Follows what the editor says is on screen. It tells the builder of
+  /// its line numbers, which hands that on to here.
+  void follow(CodeIndicatorValueNotifier from) {
+    if (identical(from, _from)) return;
+    _from?.removeListener(_moved);
+    _from = from..addListener(_moved);
+  }
+
+  List<CodeLineRenderParagraph> get lines => _from?.value?.paragraphs ?? const [];
+
+  void _moved() {
+    if (_gone) return;
+    notifyListeners();
+    if (_waiting) return;
+    _waiting = true;
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      _waiting = false;
+      if (!_gone) _settled.ring();
+    });
+    SchedulerBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void dispose() {
+    _gone = true;
+    _from?.removeListener(_moved);
+    _settled.dispose();
+    super.dispose();
+  }
+}
+
+/// Where the code's lines and letters are on screen, by the editor's own
+/// word on it. Places are counted from the top left of the editor, line
+/// numbers and all.
 class CodePlaces {
-  const CodePlaces({required this.file, required this.gutter, required this.style, required this.padding, required this.barHeight});
+  const CodePlaces({required this.file, required this.gutter, required this.style, required this.shown, required this.barHeight});
 
   final EditorFile file;
 
@@ -26,7 +77,9 @@ class CodePlaces {
 
   /// How the code's letters are drawn.
   final TextStyle style;
-  final EdgeInsets padding;
+
+  /// The lines on screen now.
+  final ShownLines shown;
 
   /// How much room the find bar takes over the code now.
   final double Function() barHeight;
@@ -39,21 +92,7 @@ class CodePlaces {
     return numbers is RenderBox && numbers.hasSize ? numbers.size.width : 0;
   }
 
-  static double _offset(ScrollController scroller) => scroller.hasClients ? scroller.offset : 0;
-
-  Offset get scrolled => Offset(_offset(file.scroll.horizontalScroller), _offset(file.scroll.verticalScroller));
-
-  /// Rings when the code is scrolled.
-  Listenable get scrolls => Listenable.merge([file.scroll.verticalScroller, file.scroll.horizontalScroller]);
-
-  /// Where the lines' text starts.
-  double get textLeft => gutterWidth + padding.left - scrolled.dx;
-
-  /// The top of a line that shows, by its place among them.
-  double rowTop(int row) => top + padding.top + row * lineHeight - scrolled.dy;
-
   static final _cells = <String, double>{};
-  static final _plain = RegExp(r'^[\x20-\x7e]*$');
 
   /// How wide one letter is.
   double get cell => _cells['${style.fontFamily} ${style.fontSize}'] ??= _measure('0');
@@ -69,50 +108,66 @@ class CodePlaces {
     return width;
   }
 
-  double widthOf(String text) => text.isEmpty ? 0 : (_plain.hasMatch(text) ? cell * text.length : _measure(text));
+  /// Where a line on screen starts. The code comes after the line numbers,
+  /// and under the find bar when that is open: the editor gives each line's
+  /// place from its own top left, scrolling taken off already.
+  Offset originOf(CodeLineRenderParagraph line) => Offset(gutterWidth + line.offset.dx, top + line.offset.dy);
+
+  /// A line on screen, by its place among the lines that are not folded
+  /// away. Null when it is scrolled off.
+  CodeLineRenderParagraph? row(int index) {
+    for (final line in shown.lines) {
+      if (line.index == index) return line;
+    }
+    return null;
+  }
 
   /// The top left of a place in the text. Null when its line is folded
-  /// away or not there.
+  /// away, not there, or not on screen.
   Offset? at(int line, int character) {
     final code = file.code;
     if (line < 0 || line >= code.lineCount) return null;
     final index = code.lineIndex2Index(line);
     if (index.chunkIndex >= 0) return null;
-    final text = code.codeLines[index.index].text;
-    return Offset(textLeft + widthOf(text.substring(0, character.clamp(0, text.length))), rowTop(index.index));
+    final found = row(index.index);
+    if (found == null) return null;
+    final inLine = found.getOffset(TextPosition(offset: character.clamp(0, found.length)));
+    return inLine == null ? null : originOf(found) + inLine;
+  }
+
+  /// The top left of the end of a line on screen: of its last row, when
+  /// it is wrapped.
+  Offset? endOf(int index) {
+    final found = row(index);
+    final inLine = found?.getOffset(TextPosition(offset: found.length));
+    return found == null || inLine == null ? null : originOf(found) + inLine;
   }
 
   /// The place in the text under a point. Null when no letter is there.
   (int, int)? under(Offset point) {
-    final lines = file.code.codeLines;
-    final row = ((point.dy - top - padding.top + scrolled.dy) / lineHeight).floor();
-    final x = point.dx - textLeft;
-    if (point.dy < top || point.dx < gutterWidth || x < 0 || row < 0 || row >= lines.length) return null;
-    final text = lines[row].text;
-    if (text.length > 4000) return null;
-    final int character;
-    if (_plain.hasMatch(text)) {
-      character = (x / cell).floor();
-    } else {
-      final painter = TextPainter(
-        text: TextSpan(text: text, style: style),
-        textDirection: TextDirection.ltr,
-        maxLines: 1,
-      )..layout();
-      final near = painter.getPositionForOffset(Offset(x, lineHeight / 2)).offset;
-      // The nearest gap between letters may be the one after the letter.
-      character = near > 0 && painter.getOffsetForCaret(TextPosition(offset: near), Rect.zero).dx > x ? near - 1 : near;
-      painter.dispose();
+    if (point.dy < top || point.dx < gutterWidth) return null;
+    for (final line in shown.lines) {
+      final local = point - originOf(line);
+      if (local.dy < 0 || local.dy >= line.height) continue;
+      final length = line.length;
+      if (local.dx < 0 || length == 0 || length > 4000) return null;
+      final near = line.getPosition(local).offset;
+      // The nearest gap between letters is before the letter or after it.
+      for (final letter in [near, near - 1]) {
+        if (letter < 0 || letter >= length) continue;
+        final boxes = line.getRangeRects(TextRange(start: letter, end: letter + 1));
+        if (boxes.any((box) => box.contains(local))) return (file.code.index2lineIndex(line.index), letter);
+      }
+      return null;
     }
-    if (character >= text.length) return null;
-    return (file.code.index2lineIndex(row), character);
+    return null;
   }
 }
 
 /// Draws a wavy line under what a language server found wrong.
 class ProblemsPainter extends CustomPainter {
   ProblemsPainter({required this.help, required this.places, required this.error, required this.warning, required this.other})
-    : super(repaint: Listenable.merge([help, places.file.code, places.scrolls]));
+    : super(repaint: Listenable.merge([help, places.file.code, places.shown]));
 
   final CodeHelp help;
   final CodePlaces places;
@@ -123,14 +178,18 @@ class ProblemsPainter extends CustomPainter {
     final problems = help.problems;
     final code = places.file.code;
     final lines = code.codeLines;
-    if (problems.isEmpty || lines.length == 0) return;
-    final lineHeight = places.lineHeight, top = places.top, left = places.textLeft;
-    // The lines on screen.
-    final firstRow = ((places.scrolled.dy - places.padding.top) / lineHeight).floor().clamp(0, lines.length - 1);
-    final lastRow = (firstRow + (size.height / lineHeight).ceil() + 1).clamp(0, lines.length - 1);
+    final shown = places.shown.lines;
+    if (problems.isEmpty || shown.isEmpty || lines.length == 0) return;
+    // The lines on screen, by their place among the lines not folded away.
+    final rows = {
+      for (final line in shown)
+        if (line.index < lines.length) line.index: line,
+    };
+    if (rows.isEmpty) return;
+    final lineHeight = places.lineHeight, top = places.top;
+    final firstRow = shown.first.index.clamp(0, lines.length - 1), lastRow = shown.last.index.clamp(0, lines.length - 1);
     final first = code.index2lineIndex(firstRow);
-    final lastLine = lines[lastRow];
-    final last = code.index2lineIndex(lastRow) + lastLine.lineCount - 1;
+    final last = code.index2lineIndex(lastRow) + lines[lastRow].lineCount - 1;
     canvas.save();
     canvas.clipRect(Rect.fromLTRB(places.gutterWidth, top, size.width, size.height));
     for (final problem in problems) {
@@ -147,14 +206,32 @@ class ProblemsPainter extends CustomPainter {
       for (var line = math.max(span.line, first); line <= math.min(span.endLine, last); line++) {
         final index = code.lineIndex2Index(line);
         if (index.chunkIndex >= 0) continue;
+        final row = rows[index.index];
+        if (row == null) continue;
         final text = lines[index.index].text;
+        // A line too long to draw whole is cut short on screen.
+        final length = math.min(text.length, row.length);
         // A line in the middle of a problem is marked from its first letter.
-        final from = (line == span.line ? span.character : text.length - text.trimLeft().length).clamp(0, text.length);
-        final to = (line == span.endLine ? span.endCharacter : text.length).clamp(0, text.length);
-        final start = left + places.widthOf(text.substring(0, from));
-        // A problem with no width still shows, one letter wide.
-        final end = to > from ? left + places.widthOf(text.substring(0, to)) : start + places.cell;
-        _wave(canvas, start, end, places.rowTop(index.index) + lineHeight - 2.5, paint);
+        final from = (line == span.line ? span.character : text.length - text.trimLeft().length).clamp(0, length);
+        final to = (line == span.endLine ? span.endCharacter : text.length).clamp(0, length);
+        final origin = places.originOf(row);
+        if (to <= from) {
+          // A problem with no width still shows, one letter wide.
+          final at = row.getOffset(TextPosition(offset: from));
+          if (at != null) _wave(canvas, origin.dx + at.dx, origin.dx + at.dx + places.cell, origin.dy + at.dy + lineHeight - 2.5, paint);
+          continue;
+        }
+        // A wrapped line has the problem on more than one row. Each color
+        // of the code has a box of its own: the boxes of a row are one wave.
+        final byRow = <int, (double, double)>{};
+        for (final box in row.getRangeRects(TextRange(start: from, end: to))) {
+          final key = (box.top / lineHeight).round();
+          final had = byRow[key];
+          byRow[key] = had == null ? (box.left, box.right) : (math.min(had.$1, box.left), math.max(had.$2, box.right));
+        }
+        for (final MapEntry(key: at, value: (left, right)) in byRow.entries) {
+          _wave(canvas, origin.dx + left, origin.dx + right, origin.dy + (at + 1) * lineHeight - 2.5, paint);
+        }
       }
     }
     canvas.restore();
@@ -242,7 +319,7 @@ class _SuggestListState extends State<SuggestList> {
   Widget build(BuildContext context) {
     final help = widget.help, places = widget.places;
     return ListenableBuilder(
-      listenable: Listenable.merge([help, places.scrolls]),
+      listenable: Listenable.merge([help, places.shown.settled]),
       builder: (context, _) {
         final shown = help.suggest;
         final cursor = shown == null ? null : places.at(shown.line, shown.character);
@@ -381,7 +458,7 @@ class HoverCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([help, places.scrolls]),
+      listenable: Listenable.merge([help, places.shown.settled]),
       builder: (context, _) {
         final note = help.hover;
         final at = note == null ? null : places.at(note.line, note.character);

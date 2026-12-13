@@ -29,8 +29,12 @@ enum MdView {
 class EditorFile extends ChangeNotifier {
   EditorFile({required this.path, required this.disk, required this.place, required String text, required this.asRoot, required this.scratch, int? big})
     : big = big != null {
-    final crlf = text.contains('\r\n');
-    code = CodeLineEditingController.fromText(text, CodeLineOptions(lineBreak: crlf ? TextLineBreak.crlf : TextLineBreak.lf, indentSize: _indentOf(text)));
+    // The editor ends every line the same way. A file that mixes endings
+    // keeps its text as read, so the lines nobody touched keep their own.
+    final cr = text.contains('\r');
+    final lineBreak = text.contains('\r\n') ? TextLineBreak.crlf : (cr ? TextLineBreak.cr : TextLineBreak.lf);
+    if (cr && !this.big && ed.editorMixedEndings(text: text)) _asRead = text;
+    code = CodeLineEditingController.fromText(text, CodeLineOptions(lineBreak: lineBreak, indentSize: _indentOf(text)));
     find = CodeFindController(code);
     _saved = code.codeLines;
     _seen = _saved;
@@ -114,6 +118,26 @@ class EditorFile extends ChangeNotifier {
 
   late CodeLines _saved;
   late CodeLines _seen;
+
+  /// The text as it was read or last saved, for a file whose lines end in
+  /// more than one way. Null for the rest.
+  String? _asRead;
+
+  /// The text to write for `edited`, the editor's text now: with the line
+  /// endings the file had, where it mixes them.
+  Future<String> withEndings(String edited) async {
+    final original = _asRead;
+    if (original == null) return edited;
+    try {
+      return await ed.editorKeepEndings(original: original, edited: edited);
+    } on Object {
+      return edited;
+    }
+  }
+
+  /// Changes to a file saved nowhere, and how many of them are written down.
+  int _edits = 0, _keptAt = 0;
+
   bool _dirty = false;
   bool _saving = false;
   bool _gone = false;
@@ -290,6 +314,7 @@ class EditorFile extends ChangeNotifier {
     _setDirty(!now.equals(_saved));
     // A file that is saved nowhere keeps its text by itself.
     if (scratch) {
+      _edits++;
       _keep?.cancel();
       _keep = Timer(const Duration(milliseconds: 800), keepScratch);
     }
@@ -305,6 +330,7 @@ class EditorFile extends ChangeNotifier {
     if (state.changes != _bigChanges) {
       _bigChanges = state.changes;
       if (scratch) {
+        _edits++;
         _keep?.cancel();
         _keep = Timer(const Duration(milliseconds: 800), keepScratch);
       }
@@ -319,21 +345,30 @@ class EditorFile extends ChangeNotifier {
     _keep?.cancel();
     _keep = null;
     if (!scratch) return;
+    final at = _edits;
     try {
       if (bigDoc case final doc?) {
         await bg.bigSave(id: doc.id, disk: 0, path: path, sudo: false);
         doc.refresh();
-        return;
+      } else {
+        await ed.editorWrite(disk: 0, path: path, text: code.text, sudo: false);
       }
-      await ed.editorWrite(disk: 0, path: path, text: code.text, sudo: false);
+      _keptAt = at;
     } on Object {
-      // It is tried again with the next change.
+      // It is tried again with the next change, and at quit.
     }
   }
 
-  /// The text was saved as it is now.
-  void markSaved(CodeLines saved) {
+  /// Writes a not-saved-anywhere file now when it has text not written
+  /// down yet, as when the app quits.
+  Future<void> keepIfUnkept() async {
+    if (scratch && !_gone && _keptAt != _edits) await keepScratch();
+  }
+
+  /// The text was saved as it is now. `written` is what went to the disk.
+  void markSaved(CodeLines saved, {String? written}) {
     _saved = saved;
+    if (_asRead != null && written != null) _asRead = written;
     _setDirty(!code.codeLines.equals(saved));
     blameSoon(Duration.zero);
     _tell();

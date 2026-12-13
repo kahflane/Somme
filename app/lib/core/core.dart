@@ -22,6 +22,7 @@ import '../features/voice/voice.dart';
 import '../platform/native.dart';
 import '../platform/open_with.dart';
 import '../platform/open_with_ask.dart';
+import '../shell/ask_user.dart';
 import '../src/rust/api/app.dart' as api;
 import '../src/rust/api/data.dart' as data;
 import '../src/rust/api/editor.dart' as ed;
@@ -50,10 +51,23 @@ class Core {
   final sync = ValueNotifier<api.SyncStatusDto?>(null);
   final account = ValueNotifier<data.AccountDto?>(null);
 
+  /// The part of Settings to show when the page opens next, by its title,
+  /// like `Account`. The settings page reads it and sets it back to null.
+  final settingsPart = ValueNotifier<String?>(null);
+
+  /// Shows Settings at one of its parts.
+  void openSettings(String part) {
+    settingsPart.value = part;
+    work.go(Section.settings);
+  }
+
   final _terms = <int, TermController>{};
 
   /// A test runs the app: nothing is shown outside its window.
   bool testing = false;
+
+  /// True once the app has opened what it starts with.
+  bool up = false;
 
   // Kept so it is not thrown away while the app runs.
   // ignore: unused_field
@@ -78,6 +92,13 @@ class Core {
     if (!testing) {
       _quitting = AppLifecycleListener(
         onExitRequested: () async {
+          // Typing just before quitting would miss the autosave of files
+          // saved nowhere, so they are written down first.
+          try {
+            await keepAllScratch().timeout(const Duration(seconds: 2));
+          } on Object {
+            // What was written before stays.
+          }
           try {
             await api.shutdown().timeout(const Duration(seconds: 3));
           } on Object {
@@ -89,7 +110,12 @@ class Core {
     }
     agentsModel.start();
     automations.start();
-    await vault.refresh();
+    // Who is signed in shows at once. This reads the saved profile, not the
+    // keychain: that is left alone until a page that needs the vault opens.
+    unawaited(_peekAccount());
+    // Snippets are not secret. Terminals use them with the vault still shut.
+    unawaited(library.reload());
+    unawaited(pullLook());
     HardwareKeyboard.instance.addHandler((_) {
       touched();
       return false;
@@ -128,6 +154,8 @@ class Core {
     switch (event) {
       case api.AppEvent_DataChanged():
         library.reload();
+        // Themes and fonts can arrive from another device too.
+        unawaited(pullLook());
       case api.AppEvent_SyncStatus(:final field0):
         sync.value = field0;
       case api.AppEvent_ForwardStopped(:final ruleId, :final reason):
@@ -153,22 +181,54 @@ class Core {
     }
   }
 
-  /// After the vault opens: read what is saved, then the account.
-  Future<void> opened() async {
-    await library.reload();
-    // Saved automations are sealed too, so they are read only now.
-    unawaited(automations.reload());
-    // Pinned tabs name saved hosts, so they open once those are read.
-    await work.openPinned();
+  /// The window is up: opens what the app starts with. A terminal shows at
+  /// once and needs no master password. The vault is read only when a page
+  /// that needs it opens.
+  Future<void> begin() async {
+    up = true;
+    await work.openStart();
     await work.openLastFiles();
     await work.openAsked();
     unawaited(askOpenWith());
+  }
+
+  Future<void> _peekAccount() async {
+    try {
+      account.value = await data.account();
+    } on Object {
+      // No account is fine: the app works without one.
+    }
+  }
+
+  /// Reads the sign-in from the keychain and starts sync, once, the first
+  /// time the vault is used.
+  Future<void> loadAccount() async {
     try {
       account.value = await data.accountLoad();
       sync.value = await data.syncStatus();
     } on Object {
       // No account is fine: the app works without one.
     }
+  }
+
+  /// Uses the themes and fonts the account has, when they differ from here.
+  Future<void> pullLook() async {
+    try {
+      if (await rs.lookPull()) settings.load();
+    } on Object {
+      // The look here stays.
+    }
+  }
+
+  /// After the vault opens: read what is saved.
+  Future<void> opened() async {
+    await library.reload();
+    // Saved automations are sealed too, so they are read only now.
+    unawaited(automations.reload());
+    // Pinned tabs name saved hosts, so those open once the hosts are read.
+    work.openWaitingPins();
+    // The account's themes and fonts may be readable only now.
+    unawaited(pullLook());
   }
 }
 
@@ -192,7 +252,32 @@ class SettingsModel extends ChangeNotifier {
   void load() {
     _all = jsonDecode(rs.settingsGet()) as Map<String, dynamic>;
     notifyListeners();
+    readFonts();
   }
+
+  /// The fixed-width fonts this computer has, by name. Null until they are
+  /// read, which takes a moment.
+  List<String>? fonts;
+  bool _fontsAsked = false;
+
+  /// Reads the font list, once. Nothing waits for it.
+  void readFonts() {
+    if (_fontsAsked) return;
+    _fontsAsked = true;
+    rs.fontsList().then(
+      (got) {
+        fonts = got;
+        notifyListeners();
+      },
+      onError: (Object _) {
+        _fontsAsked = false;
+      },
+    );
+  }
+
+  /// Whether this computer can show `family`. Until the list is read, every
+  /// font counts.
+  bool hasFont(String family) => fonts?.any((name) => name.toLowerCase() == family.toLowerCase()) ?? true;
 
   /// Changes some settings and saves them.
   void set(Map<String, dynamic> patch) {
@@ -207,7 +292,14 @@ class SettingsModel extends ChangeNotifier {
 
   /// `dark`, `light` or `system`.
   String get appearance => text('appearance', 'dark');
-  String get fontFamily => text('fontFamily', 'JetBrains Mono');
+
+  /// The font the settings name. It follows the account, so it may come
+  /// from a computer that has it when this one does not.
+  String get savedFont => text('fontFamily', 'JetBrains Mono');
+
+  /// The font to draw with: the saved one, or the one Somme carries when
+  /// this computer does not have it.
+  String get fontFamily => hasFont(savedFont) ? savedFont : 'JetBrains Mono';
   double get fontSize => number('fontSize', 12);
   double get uiFontSize => number('uiFontSize', 14);
   double get lineHeight => number('lineHeight', 1.25);
@@ -233,22 +325,44 @@ class VaultModel extends ChangeNotifier {
   bool get ready => status != null;
   bool get unlocked => status?.unlocked ?? false;
 
+  bool _asked = false;
+
+  /// Reads the vault's state the first time a page that needs it shows.
+  /// This is the first thing to touch the system keychain, which may stop
+  /// and ask the user, so it waits until then.
+  Future<void> open() async {
+    if (_asked) return;
+    _asked = true;
+    await refresh();
+    unawaited(core.loadAccount());
+  }
+
   Future<void> refresh() async {
+    _asked = true;
     try {
       status = await api.vaultStatus();
       error = null;
     } on Object catch (e) {
       error = sayError(e);
     }
+    _changed();
+  }
+
+  /// The state was read again: lists follow it.
+  void _changed() {
     notifyListeners();
-    if (unlocked) unawaited(core.opened());
+    if (unlocked) {
+      unawaited(core.opened());
+    } else {
+      core.library.shut();
+    }
   }
 
   Future<String?> _do(Future<api.VaultStatusDto> work) async {
     try {
       status = await work;
-      notifyListeners();
-      if (unlocked) unawaited(core.opened());
+      error = null;
+      _changed();
       return null;
     } on Object catch (e) {
       return sayError(e);
@@ -257,11 +371,36 @@ class VaultModel extends ChangeNotifier {
 
   /// Each gives null when it worked, else why it did not.
   Future<String?> setup(String password, {required bool remember}) => _do(api.vaultSetup(password: password, remember: remember));
-  Future<String?> unlock(String password, {required bool remember}) => _do(api.vaultUnlock(password: password, remember: remember));
+  Future<String?> unlock(String password, {required bool remember}) async {
+    final failed = await _do(api.vaultUnlock(password: password, remember: remember));
+    if (failed == null) unawaited(_mergePrevious(password));
+    return failed;
+  }
+
+  /// What this device had before it joined an account moves in, now that
+  /// the account's vault is open.
+  Future<void> _mergePrevious(String password) async {
+    try {
+      final report = await api.vaultMergePrevious(password: password);
+      if (report.secretsLost > 0) {
+        core.notes.show(
+          'Some saved passwords stayed behind: ${report.secretsLost} passwords or keys from this device use a different master password, '
+          'so they were not added to your account.',
+          bad: true,
+        );
+      } else if (report.added > 0) {
+        core.notes.show('Added ${report.added} ${report.added == 1 ? 'item' : 'items'} from this device to your account.');
+      }
+    } on Object catch (e) {
+      core.notes.show("Could not add this device's data: ${sayError(e)}", bad: true);
+    }
+  }
+
+  /// Locking only closes the vault. Terminals stay as they are.
   Future<String?> lock() async {
     final failed = await _do(api.vaultLock());
-    // Connections made with the vault's keys do not outlive it.
     if (failed == null) {
+      // The file panes hold connections made with the vault's keys.
       core.files.reset();
       core.palette.value = false;
     }
@@ -282,8 +421,35 @@ class Library extends ChangeNotifier {
   bool loaded = false;
   int _round = 0;
 
+  /// The vault shut: what it guards goes out of sight. Snippets stay: they
+  /// are not secret, and terminals use them without the master password.
+  void shut() {
+    _round++;
+    hosts = const [];
+    groups = const [];
+    identities = const [];
+    keys = const [];
+    forwards = const [];
+    knownHosts = const [];
+    loaded = false;
+    notifyListeners();
+    unawaited(reload());
+  }
+
   Future<void> reload() async {
     final round = ++_round;
+    // With the vault shut only snippets are read.
+    if (!core.vault.unlocked) {
+      try {
+        final got = await data.snippetsList();
+        if (round != _round) return;
+        snippets = got;
+        notifyListeners();
+      } on Object {
+        // The next change reads again.
+      }
+      return;
+    }
     try {
       final got = await Future.wait([
         data.hostsList(),
@@ -395,7 +561,14 @@ class Workspace extends ChangeNotifier {
     if (section == s && active == null) return;
     section = s;
     active = null;
+    _pageShows();
     notifyListeners();
+  }
+
+  /// A page of saved things came into view. Those need the vault, so its
+  /// state is read now, the first time. Settings does not need it.
+  void _pageShows() {
+    if (active == null && section != Section.settings) unawaited(core.vault.open());
   }
 
   void show(WorkTab tab) {
@@ -449,18 +622,18 @@ class Workspace extends ChangeNotifier {
     _addEditor(tab, front: front);
   }
 
-  /// What Somme was asked to open while the vault was locked.
+  /// What Somme was asked to open before its own first tabs were up.
   final List<String> _asked = [];
+  bool _started = false;
 
   /// When each path was last asked for. The system can ask twice for one.
   final Map<String, DateTime> _askedAt = {};
 
   /// Opens what Somme is asked to open from outside it: a folder in a new
   /// terminal there, a file in the editor. Files are never handed back to
-  /// the system, which may send them here again. While the vault is locked
-  /// they wait for it to open.
+  /// the system, which may send them here again. The vault is not needed.
   Future<void> openPaths(List<String> paths) async {
-    if (!core.vault.unlocked) {
+    if (!_started) {
       _asked.addAll(paths);
       return;
     }
@@ -477,8 +650,9 @@ class Workspace extends ChangeNotifier {
     }
   }
 
-  /// The vault opened: opens what was asked for while it was locked.
+  /// The app is up: opens what was asked for while it started.
   Future<void> openAsked() {
+    _started = true;
     final paths = [..._asked];
     _asked.clear();
     return openPaths(paths);
@@ -556,6 +730,17 @@ class Workspace extends ChangeNotifier {
   TermTab _add(TermController term) {
     core.register(term);
     final tab = TermTab(term);
+    // A pinned terminal comes back in the folder its shell is in, so a move
+    // to another folder is written down.
+    if (term.local) {
+      String? dir;
+      term.addListener(() {
+        final now = term.frame?.cwd;
+        if (now == dir) return;
+        dir = now;
+        if (tab.pinned) savePinned();
+      });
+    }
     // Pinned tabs stay in front of the rest.
     tabs.add(tab);
     active = tab;
@@ -565,13 +750,30 @@ class Workspace extends ChangeNotifier {
     return tab;
   }
 
-  TermTab? openLocal({String? dir}) {
+  /// A new terminal on this computer. With no `dir` it starts where the
+  /// local shell used last is now.
+  TermTab? openLocal({String? dir}) => _local(dir ?? _lastLocalDir());
+
+  TermTab? _local(String? dir) {
     try {
       return _add(TermController(term.termOpenLocal(dir: dir), label: 'Terminal', local: true));
     } on Object catch (e) {
       core.notes.show(sayError(e), bad: true);
       return null;
     }
+  }
+
+  /// The folder a local shell is in now: the tab in front first, then the
+  /// newest tab back to the oldest.
+  String? _lastLocalDir() {
+    for (final tab in [?termTab, ...termTabs.toList().reversed]) {
+      for (final pane in [tab.pane, ...tab.panes]) {
+        if (!pane.local) continue;
+        final dir = term.termCurrentDir(id: pane.id);
+        if (dir != null) return dir;
+      }
+    }
+    return null;
   }
 
   /// Opens a file that a terminal named: in its output, in a list or in
@@ -628,7 +830,8 @@ class Workspace extends ChangeNotifier {
     final tab = last;
     if (tab != null) {
       show(tab);
-      term.termRun(id: tab.pane.id, text: script);
+      // With broadcast on, it runs in the tab's other panes too.
+      tab.pane.run(script);
       return;
     }
     final made = openLocal()?.pane;
@@ -642,7 +845,29 @@ class Workspace extends ChangeNotifier {
     go(Section.files);
   }
 
+  /// Connects to a host in a new tab. A host with no user name yet asks
+  /// for one first: then nothing is opened now, and null comes back.
   TermTab? openHost(data.HostDto host) {
+    if (!_hasUser(host)) {
+      unawaited(connect(host));
+      return null;
+    }
+    return _host(host);
+  }
+
+  /// Like [openHost], and waits for the user name when one is asked for.
+  /// Null when the user backed out.
+  Future<TermTab?> connect(data.HostDto host) async {
+    if (_hasUser(host)) return _host(host);
+    final saved = await askUserName(host);
+    if (saved == null) return null;
+    await core.library.reload();
+    return _host(saved);
+  }
+
+  bool _hasUser(data.HostDto host) => (host.username?.trim().isNotEmpty ?? false) || host.identityId != null;
+
+  TermTab? _host(data.HostDto host) {
     try {
       return _add(_ssh(host.id, host.label));
     } on Object catch (e) {
@@ -687,7 +912,12 @@ class Workspace extends ChangeNotifier {
       if (host != null) {
         made = _ssh(host, from.label);
       } else if (from.local) {
-        made = TermController(term.termOpenLocal(dir: from.frame?.cwd), label: 'Terminal', local: true);
+        // The shell's real folder, which is known even without command blocks.
+        made = TermController(
+          term.termOpenLocal(dir: term.termCurrentDir(id: from.id) ?? from.frame?.cwd),
+          label: 'Terminal',
+          local: true,
+        );
       } else {
         return;
       }
@@ -723,6 +953,7 @@ class Workspace extends ChangeNotifier {
     tabs.removeAt(at);
     if (active == tab) active = tabs.isEmpty ? null : tabs[at.clamp(0, tabs.length - 1)];
     if (_last == tab) _last = termTab;
+    _pageShows();
     notifyListeners();
     if (tab is TermTab) {
       final panes = tab.panes;
@@ -757,11 +988,20 @@ class Workspace extends ChangeNotifier {
     _ => false,
   };
 
-  void move(int from, int to) {
-    if (from == to || from < 0 || from >= tabs.length) return;
-    final tab = tabs.removeAt(from);
-    tabs.insert(to.clamp(0, tabs.length), tab);
-    _sortPinned();
+  /// Moves a tab to another place in the row. The tab in front stays in
+  /// front, and pinned tabs stay ahead of the rest.
+  void move(WorkTab tab, int to) {
+    final from = tabs.indexOf(tab);
+    if (from < 0) return;
+    final pinned = tabs.where((t) => t.pinned).length;
+    final last = tabs.length - 1;
+    to = tab.pinned ? to.clamp(0, (pinned - 1).clamp(0, last)) : to.clamp(pinned.clamp(0, last), last);
+    if (from == to) return;
+    tabs
+      ..removeAt(from)
+      ..insert(to, tab);
+    if (tab is EditorTab) saveOpenFiles();
+    if (tab.pinned) savePinned();
     notifyListeners();
   }
 
@@ -796,50 +1036,82 @@ class Workspace extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Writes the pinned terminals down for the next start.
+  /// What was written down last, so the same pins are not written again.
+  String? _pinsSaved;
+
+  /// Writes the pinned terminals down for the next start. Only terminals
+  /// come back: a pinned file or changes tab stays put for this run.
   void savePinned() {
+    if (!_pinsOpened) return;
     final pins = <data.PinnedTab>[];
     for (final tab in termTabs.where((t) => t.pinned)) {
       final first = tab.panes.first;
       if (first.hostId != null) {
         pins.add(data.PinnedTab(hostId: first.hostId));
       } else if (first.local) {
-        pins.add(data.PinnedTab(dir: first.frame?.cwd));
+        pins.add(data.PinnedTab(dir: first.frame?.cwd ?? term.termCurrentDir(id: first.id)));
       }
     }
+    // Servers that still wait for the vault stay pinned.
+    pins.addAll(_waitingPins.map((host) => data.PinnedTab(hostId: host)));
+    final key = pins.map((pin) => '${pin.hostId}|${pin.dir}').join('\n');
+    if (key == _pinsSaved) return;
+    _pinsSaved = key;
     data.pinnedSave(tabs: pins).catchError((Object _) {});
   }
 
   bool _pinsOpened = false;
 
-  /// Opens the tabs that were pinned, once, when the vault opens.
-  Future<void> openPinned() async {
+  /// Pinned servers that wait for the vault to open.
+  final List<String> _waitingPins = [];
+
+  /// Opens what the app starts with: the terminals pinned when it last ran,
+  /// or a new one on this computer. Pinned servers wait for the vault.
+  Future<void> openStart() async {
     if (_pinsOpened) return;
-    _pinsOpened = true;
-    final List<data.PinnedTab> pins;
+    var pins = const <data.PinnedTab>[];
     try {
       pins = await data.pinnedLoad();
     } on Object {
-      return;
+      // Nothing was pinned.
     }
-    if (pins.isEmpty) return;
-    final front = active;
-    final section = this.section;
+    _pinsOpened = true;
+    _pinsSaved = pins.map((pin) => '${pin.hostId}|${pin.dir}').join('\n');
     for (final pin in pins) {
       final hostId = pin.hostId;
-      TermTab? tab;
-      if (hostId == null) {
-        tab = openLocal(dir: pin.dir);
-      } else {
-        final host = core.library.host(hostId);
-        if (host != null) tab = openHost(host);
+      if (hostId != null) {
+        _waitingPins.add(hostId);
+        continue;
       }
-      tab?.setPinned(true);
+      final dir = pin.dir;
+      _local(dir != null && FileSystemEntity.isDirectorySync(dir) ? dir : null)?.setPinned(true);
+    }
+    if (tabs.isEmpty) {
+      openLocal();
+    } else {
+      active = tabs.first;
+      _last = termTab;
+      notifyListeners();
+    }
+    openWaitingPins();
+  }
+
+  /// Connects the pinned servers once the vault is open and its hosts are
+  /// read. They wait behind what is showing.
+  void openWaitingPins() {
+    if (_waitingPins.isEmpty || !core.vault.unlocked || core.library.hosts.isEmpty) return;
+    final front = active, last = _last;
+    final waiting = [..._waitingPins];
+    _waitingPins.clear();
+    for (final hostId in waiting) {
+      // Hosts deleted since are dropped. One with no user name is not asked for now.
+      final host = core.library.host(hostId);
+      if (host != null && _hasUser(host)) _host(host)?.setPinned(true);
     }
     _sortPinned();
-    // Pinned tabs wait behind the page that was showing.
     active = front;
-    this.section = section;
+    _last = last;
+    savePinned();
     notifyListeners();
   }
 }

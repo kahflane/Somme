@@ -127,6 +127,20 @@ pub async fn editor_local_copy(disk: u64, path: String) -> Result<String, ApiErr
         .map_err(|err| refusal(err, false))
 }
 
+/// Whether the lines of a file end in more than one way (`\r\n` and `\n`,
+/// say). Such a file is saved through [`editor_keep_endings`].
+#[frb(sync)]
+pub fn editor_mixed_endings(text: String) -> bool {
+    somme_core::editor::endings::mixed(&text)
+}
+
+/// The edited text with the line endings the file had when it was read:
+/// lines nobody touched keep their own. `original` is the text as read.
+pub async fn editor_keep_endings(original: String, edited: String) -> String {
+    let fallback = edited.clone();
+    run(async move { tokio::task::spawn_blocking(move || somme_core::editor::endings::keep(&original, &edited)).await.unwrap_or(fallback) }).await
+}
+
 /// Makes a new empty file that is not saved anywhere yet. It is kept in the
 /// app's own folder, so its text is still there after a restart.
 pub async fn editor_scratch_new() -> Result<String, ApiError> {
@@ -140,7 +154,7 @@ pub async fn editor_scratch_new() -> Result<String, ApiError> {
 /// Whether a file is one of the app's own, not saved anywhere yet.
 #[frb(sync)]
 pub fn editor_is_scratch(path: String) -> bool {
-    state::app().is_ok_and(|app| Path::new(&path).starts_with(scratch::dir(&app.services.data_dir)))
+    state::app().is_ok_and(|app| scratch::holds(&scratch::dir(&app.services.data_dir), Path::new(&path)))
 }
 
 /// Throws a not-saved-anywhere file away, when its tab is closed.
@@ -149,7 +163,7 @@ pub async fn editor_scratch_drop(path: String) {
     let dir = scratch::dir(&app.services.data_dir);
     let path = PathBuf::from(path);
     // Only the app's own files are ever removed here.
-    if path.starts_with(&dir) {
+    if scratch::holds(&dir, &path) {
         let _ = run(async move { std::fs::remove_file(path) }).await;
     }
 }

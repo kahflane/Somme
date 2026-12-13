@@ -1,7 +1,16 @@
-import 'package:flutter/material.dart';
+import 'dart:convert';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/core.dart';
+import '../../src/rust/api/settings.dart' as rs;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
+import '../../widgets/pick_menu.dart';
+import '../../widgets/pressable.dart';
 import '../github/github_widgets.dart' show Busy;
 import '../library/common.dart';
 
@@ -160,4 +169,219 @@ class ThinLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(height: .5, color: context.tk.line);
+}
+
+// ---------------------------------------------------------------- shared with the terminal's side panel
+
+Map<String, dynamic>? _defaults;
+
+/// The settings a new install starts with, by the names the settings file
+/// uses. Read from the core once.
+Map<String, dynamic> get settingDefaults => _defaults ??= jsonDecode(rs.settingsDefaults()) as Map<String, dynamic>;
+
+/// Whether a setting is not what a new install starts with.
+bool settingChanged(String name) {
+  final now = core.settings[name], start = settingDefaults[name];
+  // A size saved as 12 and one read as 12.0 are the same.
+  if (now is num && start is num) return (now - start).abs() > 1e-4;
+  return now != start;
+}
+
+/// Puts settings back to what a new install starts with.
+void resetSettings(Iterable<String> names) => core.settings.set({for (final name in names) name: settingDefaults[name]});
+
+/// Makes a theme the one for its mode. Unless the app follows the system,
+/// it also switches to that mode, so the pick shows right away.
+void chooseAppTheme(String name, {required bool dark}) {
+  final s = core.settings;
+  s.set({dark ? 'darkTheme' : 'lightTheme': name, if (s.appearance != 'system') 'appearance': dark ? 'dark' : 'light'});
+}
+
+/// Uses a terminal color scheme. Picking colors by hand stops them
+/// following the app theme.
+void chooseTermTheme(String name) => core.settings.set({'terminalTheme': name, 'terminalMatchesTheme': false});
+
+/// Says so when this computer lacks the saved font. Null when it has it.
+/// The font follows the account, so it may come from a computer that has it.
+String? get fontMissingNote {
+  final s = core.settings;
+  return s.hasFont(s.savedFont) ? null : "This computer doesn't have ${s.savedFont}, so Somme shows JetBrains Mono.";
+}
+
+/// The font for terminals and code, picked from the fixed-width fonts this
+/// computer has. The list can be searched, since it is often long.
+class FontPick extends StatelessWidget {
+  const FontPick({super.key, this.height = 28});
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: core.settings,
+    builder: (context, _) {
+      final s = core.settings;
+      final current = s.savedFont;
+      final names = s.fonts ?? const <String>[];
+      return WPick<String>(
+        value: current,
+        height: height,
+        find: 'Find a font',
+        groups: [
+          PickGroup('', [
+            // The saved font leads the list when this computer lacks it.
+            if (!names.contains(current)) Pick(current, current),
+            for (final name in names) Pick(name, name),
+          ]),
+        ],
+        onChanged: (name) => s.set({'fontFamily': name}),
+      );
+    },
+  );
+}
+
+/// A number with a minus and a plus, that can also be typed. What is typed
+/// counts on Enter or when the box is left, and is kept inside [min] and
+/// [max].
+class NumberField extends StatefulWidget {
+  const NumberField({
+    super.key,
+    required this.value,
+    required this.min,
+    required this.max,
+    required this.onChanged,
+    this.step = 1,
+    this.decimals = 0,
+    this.width = 40,
+    this.grouped = false,
+  });
+  final double value, min, max, step, width;
+
+  /// How many digits show after the point.
+  final int decimals;
+
+  /// Writes thousands apart, like 10,000, while it is not being typed in.
+  final bool grouped;
+  final ValueChanged<double> onChanged;
+
+  @override
+  State<NumberField> createState() => _NumberFieldState();
+}
+
+class _NumberFieldState extends State<NumberField> {
+  late final _text = TextEditingController(text: _say(widget.value));
+  final _focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(_focusChanged);
+  }
+
+  @override
+  void didUpdateWidget(NumberField old) {
+    super.didUpdateWidget(old);
+    if (!_focus.hasFocus && _text.text != _say(widget.value)) _text.text = _say(widget.value);
+  }
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    _text.dispose();
+    super.dispose();
+  }
+
+  String _plain(double value) => widget.decimals == 0 ? value.round().toString() : value.toStringAsFixed(widget.decimals);
+
+  String _say(double value) {
+    final plain = _plain(value);
+    if (!widget.grouped || plain.contains('.')) return plain;
+    final out = StringBuffer();
+    for (var i = 0; i < plain.length; i++) {
+      if (i > 0 && (plain.length - i) % 3 == 0 && plain[i - 1] != '-') out.write(',');
+      out.write(plain[i]);
+    }
+    return out.toString();
+  }
+
+  /// Inside the range, with no more digits than show.
+  double _fit(double value) {
+    final scale = math.pow(10, widget.decimals);
+    return (value.clamp(widget.min, widget.max) * scale).round() / scale;
+  }
+
+  void _focusChanged() {
+    if (_focus.hasFocus) {
+      // Typing starts from the bare number, all of it selected.
+      _text.text = _plain(widget.value);
+      _text.selection = TextSelection(baseOffset: 0, extentOffset: _text.text.length);
+    } else {
+      _take();
+    }
+    setState(() {});
+  }
+
+  /// Uses what was typed. Anything that is not a number is dropped.
+  void _take() {
+    final typed = double.tryParse(_text.text.replaceAll(',', '').trim());
+    final next = typed == null ? widget.value : _fit(typed);
+    _text.text = _focus.hasFocus ? _plain(next) : _say(next);
+    if ((next - widget.value).abs() > 1e-9) widget.onChanged(next);
+  }
+
+  void _step(int by) {
+    // A number typed and not used yet is what the step starts from.
+    final from = double.tryParse(_text.text.replaceAll(',', '').trim()) ?? widget.value;
+    final next = _fit(from + by * widget.step);
+    _text.text = _focus.hasFocus ? _plain(next) : _say(next);
+    if ((next - widget.value).abs() > 1e-9) widget.onChanged(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    Widget side(IconData icon, String label, VoidCallback? onTap) => Pressable(
+      onTap: onTap,
+      radius: 6,
+      label: label,
+      builder: (context, s) => AnimatedContainer(
+        duration: Motion.fast,
+        width: 28,
+        height: 24,
+        decoration: BoxDecoration(color: s.pressed ? t.f3 : (s.hovered ? t.f2 : t.f2.withValues(alpha: 0)), borderRadius: BorderRadius.circular(6)),
+        child: Icon(icon, size: 13, color: onTap == null ? t.t3 : t.tx),
+      ),
+    );
+    final focused = _focus.hasFocus;
+    return AnimatedContainer(
+      duration: Motion.fast,
+      height: 28,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: t.f1,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: focused ? t.accent : t.line2, width: focused ? 1 : .5),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          side(LucideIcons.minus, 'Less', widget.value > widget.min ? () => _step(-1) : null),
+          SizedBox(
+            width: widget.width,
+            child: TextField(
+              controller: _text,
+              focusNode: _focus,
+              textAlign: TextAlign.center,
+              maxLines: 1,
+              inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[0-9.,]'))],
+              onSubmitted: (_) => _take(),
+              cursorColor: t.accentText,
+              cursorWidth: 1.5,
+              style: t.body.copyWith(height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+              decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none),
+            ),
+          ),
+          side(LucideIcons.plus, 'More', widget.value < widget.max ? () => _step(1) : null),
+        ],
+      ),
+    );
+  }
 }

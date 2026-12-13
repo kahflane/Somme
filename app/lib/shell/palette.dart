@@ -21,7 +21,7 @@ import '../widgets/host_icon.dart';
 import '../widgets/motion.dart';
 import '../widgets/pressable.dart';
 import '../widgets/surfaces.dart';
-import 'app_shell.dart' show SectionLook;
+import 'app_shell.dart' show SectionLook, lockVault;
 
 /// Long lists slow typing down and nobody scrolls that far.
 const _maxRows = 50;
@@ -503,15 +503,7 @@ class _PaletteState extends State<_Palette> {
       _Entry(title: 'New Local Terminal', kind: 'Command', icon: LucideIcons.squareTerminal, run: work.openLocal),
       _Entry(title: 'New Text Editor', kind: 'Command', icon: LucideIcons.filePen, run: work.newEditor),
       for (final s in Section.values) _Entry(title: 'Go to ${s.label}', kind: 'Command', icon: s.icon, run: () => work.go(s)),
-      _Entry(
-        title: 'Lock Saved Servers and Keys',
-        kind: 'Command',
-        icon: LucideIcons.lock,
-        run: () async {
-          final error = await core.vault.lock();
-          if (error != null) core.notes.show(error, bad: true);
-        },
-      ),
+      if (core.vault.unlocked) _Entry(title: 'Lock Saved Servers and Keys', kind: 'Command', icon: LucideIcons.lock, run: lockVault),
       for (final s in lib.snippets)
         _Entry(
           title: s.label,

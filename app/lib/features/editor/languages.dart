@@ -1,5 +1,5 @@
 import 'package:re_highlight/languages/all.dart';
-import 'package:re_highlight/re_highlight.dart' show Mode;
+import 'package:re_highlight/re_highlight.dart' show APOS_STRING_MODE, BACKSLASH_ESCAPE, C_LINE_COMMENT_MODE, Mode, UNDERSCORE_TITLE_MODE;
 
 /// A language the editor colors.
 class Lang {
@@ -11,8 +11,119 @@ class Lang {
   /// The name shown to the user.
   final String label;
 
-  Mode? get mode => builtinAllLanguages[id];
+  Mode? get mode => _own[id] ?? builtinAllLanguages[id];
 }
+
+/// Languages the highlighter has none of, written here.
+final _own = <String, Mode>{'zig': _zig};
+
+/// Zig: keywords, built-in functions like `@import`, strings, the lines of
+/// a multiline string (each starts with `\\`), comments, numbers and types.
+final _zig = Mode(
+  name: 'Zig',
+  keywords: {
+    'keyword': [
+      'addrspace',
+      'align',
+      'allowzero',
+      'and',
+      'anyframe',
+      'anytype',
+      'asm',
+      'async',
+      'await',
+      'break',
+      'callconv',
+      'catch',
+      'comptime',
+      'const',
+      'continue',
+      'defer',
+      'else',
+      'enum',
+      'errdefer',
+      'error',
+      'export',
+      'extern',
+      'fn',
+      'for',
+      'if',
+      'inline',
+      'linksection',
+      'noalias',
+      'noinline',
+      'nosuspend',
+      'opaque',
+      'or',
+      'orelse',
+      'packed',
+      'pub',
+      'resume',
+      'return',
+      'struct',
+      'suspend',
+      'switch',
+      'test',
+      'threadlocal',
+      'try',
+      'union',
+      'unreachable',
+      'usingnamespace',
+      'var',
+      'volatile',
+      'while',
+    ],
+    'type': [
+      'bool',
+      'void',
+      'noreturn',
+      'type',
+      'anyerror',
+      'anyopaque',
+      'comptime_int',
+      'comptime_float',
+      'isize',
+      'usize',
+      'c_char',
+      'c_short',
+      'c_ushort',
+      'c_int',
+      'c_uint',
+      'c_long',
+      'c_ulong',
+      'c_longlong',
+      'c_ulonglong',
+      'c_longdouble',
+      'f16',
+      'f32',
+      'f64',
+      'f80',
+      'f128',
+    ],
+    'literal': ['true', 'false', 'null', 'undefined'],
+  },
+  contains: <Mode>[
+    C_LINE_COMMENT_MODE,
+    // A line of a multiline string.
+    Mode(className: 'string', begin: r'\\\\', end: r'$'),
+    Mode(className: 'string', begin: '"', end: '"', illegal: r'\n', contains: <Mode>[BACKSLASH_ESCAPE]),
+    APOS_STRING_MODE,
+    Mode(className: 'built_in', begin: r'@[A-Za-z_][A-Za-z0-9_]*'),
+    // Integers of any width, like u8 or i128.
+    Mode(className: 'type', begin: r'\b[iu][0-9]+\b', relevance: 0),
+    Mode(
+      className: 'number',
+      relevance: 0,
+      variants: <Mode>[
+        Mode(begin: r'\b0x[0-9a-fA-F_]+(\.[0-9a-fA-F_]+)?([pP][-+]?[0-9_]+)?'),
+        Mode(begin: r'\b0o[0-7_]+'),
+        Mode(begin: r'\b0b[01_]+'),
+        Mode(begin: r'\b[0-9][0-9_]*(\.[0-9][0-9_]*)?([eE][-+]?[0-9_]+)?'),
+      ],
+    ),
+    Mode(className: 'function', beginKeywords: 'fn', end: r'\(', excludeEnd: true, contains: <Mode>[UNDERSCORE_TITLE_MODE]),
+  ],
+);
 
 const _shell = Lang('bash', 'Shell');
 const _toml = Lang('ini', 'TOML');
@@ -129,6 +240,8 @@ const _byEnding = <String, Lang>{
   'patch': Lang('diff', 'Diff'),
   'mk': _make,
   'cmake': _cmake,
+  'zig': Lang('zig', 'Zig'),
+  'zon': Lang('zig', 'Zig'),
   'wasm': Lang('wasm', 'WebAssembly'),
   'wat': Lang('wasm', 'WebAssembly'),
 };

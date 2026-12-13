@@ -152,6 +152,9 @@ void main() {
     );
 
     await tester.pumpWidget(SommeApp(testDir: dir.path));
+    // The app starts in a terminal. The vault waits for a page that needs it.
+    await waitUntil(tester, () => core.work.termTabs.isNotEmpty, why: 'the first terminal');
+    core.work.go(Section.hosts);
     await waitFor(tester, find.text('Welcome to Somme'));
     await fill(tester, 'Master password', 'correct horse battery');
     await fill(tester, 'Type it again', 'correct horse battery');
@@ -174,6 +177,10 @@ void main() {
     await host('build-box', 'build.example.com', 'ci', null);
     await host('raspberry', 'pi.local', 'pi', null);
     await waitUntil(tester, () => core.library.hosts.length == 9, why: 'nine hosts');
+    await settle(tester, 600);
+    // Inside a group, where most of the hosts are.
+    await tester.tap(find.text('Production'));
+    await waitFor(tester, find.text('db-primary'));
     await settle(tester, 900);
     await shot(tester, 'hosts');
 
@@ -185,18 +192,17 @@ void main() {
       final before = term.blocks.where((b) => !b.startup && b.phase == rs.BlockPhase.done).length;
       await fill(tester, 'Run a command', command);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-      await waitUntil(
-        tester,
-        () => term.blocks.where((b) => !b.startup && b.phase == rs.BlockPhase.done).length > before && (term.frame?.atPrompt ?? false),
-        seconds: 30,
-        why: '"$command" to finish',
-      );
+      // `clear` empties the blocks, so it is done when none are left.
+      bool done() => command == 'clear'
+          ? term.blocks.where((b) => !b.startup).isEmpty
+          : term.blocks.where((b) => !b.startup && b.phase == rs.BlockPhase.done).length > before;
+      await waitUntil(tester, () => done() && (term.frame?.atPrompt ?? false), seconds: 30, why: '"$command" to finish');
     }
 
     await run('cd ${project.path}');
     await run('clear');
     await run('ls');
-    await run('git log --oneline -4');
+    await run('git --no-pager log --oneline -4');
     await run('git status --short');
     final tab = core.work.tabOf(term)!;
     await waitUntil(tester, () => term.frame?.git?.branch == 'main', why: 'the branch chip');

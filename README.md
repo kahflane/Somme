@@ -130,10 +130,8 @@ Download the latest build from [**Releases**](https://github.com/kahflane/Somme/
 | System | File | How |
 |---|---|---|
 | macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.zip` | Unzip, then drag `Somme.app` to Applications. |
-| Windows | `Somme-<version>-windows-x86_64.zip` | Unzip, then run `Somme.exe` in the `Somme` folder. Keep the files beside it. |
-| Linux | `Somme-<version>-linux-x86_64.tar.gz` | Unpack, then run `somme`. A `.desktop` file and icon are inside. |
 
-The Windows build isn't signed yet, so Windows may say "Windows protected your PC" the first time. Click **More info**, then **Run anyway**.
+Windows and Linux builds of the new app are not out yet. Until they are, the last ones are in [0.2.3](https://github.com/kahflane/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
 
 Somme checks for new versions by itself and shows a button when one is ready.
 

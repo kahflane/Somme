@@ -222,7 +222,7 @@ class _PaneViewState extends State<_PaneView> {
       at: at,
       width: 224,
       items: [
-        if (e.isDir && !many) MenuEntry('Open', icon: LucideIcons.folderOpen, onTap: () => pane.open(e)),
+        if (pane.opens(e) && !many) MenuEntry('Open', icon: LucideIcons.folderOpen, onTap: () => pane.open(e)),
         MenuEntry(
           many ? 'Copy ${picked.length} items to the $_otherSide' : 'Copy to the $_otherSide',
           icon: pane.side == 0 ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
@@ -297,7 +297,7 @@ class _PaneViewState extends State<_PaneView> {
       _reveal(pane.step(-1, extend: keys.isShiftPressed));
     } else if (key == LogicalKeyboardKey.enter || key == LogicalKeyboardKey.numpadEnter) {
       final picked = pane.picked;
-      if (picked.length == 1 && picked.single.isDir) {
+      if (picked.length == 1 && pane.opens(picked.single)) {
         pane.open(picked.single);
       } else if (picked.isNotEmpty) {
         _send(picked);
@@ -336,7 +336,8 @@ class _PaneViewState extends State<_PaneView> {
     _lastDownAt = event.timeStamp;
     if (again && !toggle && !keys.isShiftPressed) {
       _lastDown = null;
-      pane.open(e);
+      // A double click opens a folder and copies a file to the other side.
+      if (!pane.open(e)) _send([e]);
       return;
     }
     // A press on a row that is already picked keeps the others, so a group
@@ -958,9 +959,13 @@ class _TransferRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 10),
-          Text('${job.from}  →  ${job.to}', style: t.caption, maxLines: 1),
-          const SizedBox(width: 12),
+          // Where it goes: the side and the folder there.
           Expanded(
+            child: Text('${job.from}  →  ${job.to}: ${job.dir}', style: t.caption, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+          const SizedBox(width: 12),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 320),
             child: Text(
               text,
               style: t.caption.copyWith(color: color),

@@ -29,6 +29,9 @@ void main() {
       }
     });
     await tester.pumpWidget(SommeApp(testDir: dir.path));
+    // The app starts in a terminal. The vault waits for a page that needs it.
+    await waitUntil(tester, () => core.work.termTabs.isNotEmpty, why: 'the first terminal');
+    core.work.go(Section.hosts);
     await waitFor(tester, find.text('Welcome to Somme'));
     await fill(tester, 'Master password', 'correct horse battery');
     await fill(tester, 'Type it again', 'correct horse battery');

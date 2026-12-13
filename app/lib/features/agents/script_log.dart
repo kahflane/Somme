@@ -9,6 +9,7 @@ import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/menu.dart';
 import '../../widgets/pressable.dart';
+import '../settings/agents_settings.dart' show ago;
 import 'agents_model.dart';
 
 /// Opens the list of every script agents ran, with what each printed.
@@ -35,6 +36,34 @@ String? _took(ag.AgentRunDto run) {
   return ended == null ? null : '${((ended - run.started) / 1000).toStringAsFixed(1)} s';
 }
 
+/// The columns of the list: what each sorts by, its name, and how wide it
+/// is. A width of null takes the room left.
+enum _Col {
+  status('Status', 93),
+  time('Time', 122),
+  host('Server', 140),
+  script('Script', null),
+  agent('Agent', 110),
+  took('Took', 52);
+
+  const _Col(this.label, this.width);
+  final String label;
+  final double? width;
+
+  /// Which comes first when sorted up. Time puts the newest first.
+  int compare(ag.AgentRunDto a, ag.AgentRunDto b) => switch (this) {
+    _Col.status => a.outcome.index.compareTo(b.outcome.index),
+    _Col.time => b.started.compareTo(a.started),
+    _Col.host => a.hostName.toLowerCase().compareTo(b.hostName.toLowerCase()),
+    _Col.script => a.script.compareTo(b.script),
+    _Col.agent => a.agent.compareTo(b.agent),
+    // A run still going sorts last.
+    _Col.took => (a.ended == null ? double.maxFinite : (a.ended! - a.started).toDouble()).compareTo(
+      b.ended == null ? double.maxFinite : (b.ended! - b.started).toDouble(),
+    ),
+  };
+}
+
 (IconData, Color) _look(ag.RunOutcome outcome, Tokens t) => switch (outcome) {
   ag.RunOutcome.running => (LucideIcons.loaderCircle, t.accentText),
   ag.RunOutcome.unknown => (LucideIcons.circleQuestionMark, t.t3),
@@ -58,6 +87,24 @@ class _ScriptLogState extends State<_ScriptLog> {
   /// The run whose details show.
   String? _open;
 
+  /// The column the list is sorted by, and which way. Null keeps the log's
+  /// own order.
+  _Col? _sort;
+  bool _down = false;
+
+  /// A click on a column sorts by it, again turns it around, and a third
+  /// time goes back to the log's own order.
+  void _sortBy(_Col col) => setState(() {
+    if (_sort != col) {
+      _sort = col;
+      _down = false;
+    } else if (!_down) {
+      _down = true;
+    } else {
+      _sort = null;
+    }
+  });
+
   @override
   void dispose() {
     _filter.dispose();
@@ -80,8 +127,10 @@ class _ScriptLogState extends State<_ScriptLog> {
         final words = _filter.text.toLowerCase().split(RegExp(r'\s+')).where((word) => word.isNotEmpty).toList();
         final runs = [
           for (final run in all)
-            if (words.every((word) => '${run.hostName}\n${run.agent}\n${run.script}'.toLowerCase().contains(word))) run,
+            if (words.every((word) => '${run.hostName}\n${run.hostAddress}\n${run.agent}\n${run.script}'.toLowerCase().contains(word))) run,
         ];
+        final sort = _sort;
+        if (sort != null) runs.sort((a, b) => _down ? sort.compare(b, a) : sort.compare(a, b));
         final count = runs.length == all.length ? (all.length == 1 ? '1 run' : '${all.length} runs') : '${runs.length} of ${all.length} runs';
         return Column(
           mainAxisSize: MainAxisSize.min,
@@ -112,6 +161,7 @@ class _ScriptLogState extends State<_ScriptLog> {
               ),
             ),
             Container(height: .5, color: t.line),
+            if (all.isNotEmpty) _Head(sort: _sort, down: _down, onSort: _sortBy),
             if (runs.isEmpty)
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 30, 18, 34),
@@ -151,6 +201,67 @@ class _ScriptLogState extends State<_ScriptLog> {
   }
 }
 
+/// The names over the columns. A click sorts by one.
+class _Head extends StatelessWidget {
+  const _Head({required this.sort, required this.down, required this.onSort});
+  final _Col? sort;
+  final bool down;
+  final ValueChanged<_Col> onSort;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    Widget cell(_Col col) {
+      final on = sort == col;
+      final right = col == _Col.took;
+      final label = Pressable(
+        onTap: () => onSort(col),
+        radius: 5,
+        label: 'Sort by ${col.label}',
+        builder: (context, s) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: Text(
+                col.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: t.caption.copyWith(color: on || s.hovered ? t.tx : t.t2),
+              ),
+            ),
+            if (on) ...[const SizedBox(width: 3), Icon(down ? LucideIcons.chevronDown : LucideIcons.chevronUp, size: 11, color: t.tx)],
+          ],
+        ),
+      );
+      final placed = Align(alignment: right ? Alignment.centerRight : Alignment.centerLeft, child: label);
+      final width = col.width;
+      return width == null ? Expanded(child: placed) : SizedBox(width: width, child: placed);
+    }
+
+    return Container(
+      height: 26,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: t.line, width: .5)),
+      ),
+      child: Row(
+        children: [
+          // Room for the outcome's icon.
+          const SizedBox(width: 21),
+          cell(_Col.status),
+          cell(_Col.time),
+          cell(_Col.host),
+          const SizedBox(width: 10),
+          cell(_Col.script),
+          const SizedBox(width: 10),
+          cell(_Col.agent),
+          cell(_Col.took),
+        ],
+      ),
+    );
+  }
+}
+
 class _RunRow extends StatelessWidget {
   const _RunRow({super.key, required this.run, required this.open, required this.onTap});
   final ag.AgentRunDto run;
@@ -178,7 +289,7 @@ class _RunRow extends StatelessWidget {
                 Icon(icon, size: 14, color: tint),
                 const SizedBox(width: 7),
                 SizedBox(
-                  width: 86,
+                  width: _Col.status.width,
                   child: Text(
                     run.word,
                     maxLines: 1,
@@ -186,9 +297,12 @@ class _RunRow extends StatelessWidget {
                     style: t.caption.copyWith(color: tint),
                   ),
                 ),
-                SizedBox(width: 122, child: Text(_when(run.started), maxLines: 1, style: t.caption)),
                 SizedBox(
-                  width: 130,
+                  width: _Col.time.width,
+                  child: Text(_when(run.started), maxLines: 1, style: t.caption),
+                ),
+                SizedBox(
+                  width: _Col.host.width,
                   child: Text(run.hostName, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
                 ),
                 const SizedBox(width: 10),
@@ -202,11 +316,11 @@ class _RunRow extends StatelessWidget {
                 ),
                 const SizedBox(width: 10),
                 SizedBox(
-                  width: 110,
+                  width: _Col.agent.width,
                   child: Text(run.agent, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
                 ),
                 SizedBox(
-                  width: 52,
+                  width: _Col.took.width,
                   child: Text(_took(run) ?? '', textAlign: TextAlign.right, maxLines: 1, style: t.caption),
                 ),
               ],
@@ -270,7 +384,7 @@ class _RunDetails extends StatelessWidget {
           if (run.guard != null) fact('Guard', run.guard!),
           fact('Server', '${run.hostName} (${run.hostAddress})'),
           fact('Agent', run.agent),
-          fact('Started', _when(run.started)),
+          fact('Started', '${_when(run.started)} · ${ago(run.started)}'),
           if (ended != null) fact('Ended', _when(ended)),
           if (took != null) fact('Took', took),
           fact('Time limit', '${run.timeoutSeconds} s'),

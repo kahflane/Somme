@@ -365,6 +365,8 @@ pub struct GhProfile {
     pub following: u64,
     /// The README the user shows on their profile, as Markdown.
     pub readme: Option<String>,
+    /// Why the README could not be read. The rest of the profile still shows.
+    pub readme_error: Option<String>,
 }
 
 fn item(item: api::Item) -> GhItem {
@@ -543,7 +545,7 @@ pub async fn github_profile(login: String) -> Result<GhProfile, ApiError> {
             async move {
                 let (profile, readme) = futures::join!(client.profile(&login), client.profile_readme(&login));
                 // A profile without a README is still a profile.
-                Ok::<_, api::ApiError>((profile?, readme.ok().flatten()))
+                Ok::<_, api::ApiError>((profile?, readme.map_err(|err| err.to_string())))
             }
         };
         match own {
@@ -568,7 +570,8 @@ pub async fn github_profile(login: String) -> Result<GhProfile, ApiError> {
         twitter: profile.twitter_username,
         followers: profile.followers,
         following: profile.following,
-        readme,
+        readme_error: readme.as_ref().err().cloned(),
+        readme: readme.ok().flatten(),
     })
 }
 

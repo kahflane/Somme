@@ -16,7 +16,7 @@ class MainFlutterWindow: NSWindow {
     toolbar.showsBaselineSeparator = false
     self.toolbar = toolbar
     self.toolbarStyle = .unified
-    self.minSize = NSSize(width: 900, height: 560)
+    self.minSize = NSSize(width: 720, height: 480)
     self.setContentSize(NSSize(width: 1320, height: 840))
     self.center()
     self.setFrameAutosaveName("SommeMainWindow")

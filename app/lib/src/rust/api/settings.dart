@@ -12,7 +12,18 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// All settings, as JSON.
 String settingsGet() => RustLib.instance.api.crateApiSettingsSettingsGet();
 
+/// The settings a new install starts with, as JSON, for "reset to default".
+String settingsDefaults() => RustLib.instance.api.crateApiSettingsSettingsDefaults();
+
 /// Changes the settings named in `patch` (JSON, the same shape as
 /// `settings_get` gives, with only what changes), saves, and gives all
 /// settings back. A nested object changes only the fields it names.
 String settingsPatch({required String patch}) => RustLib.instance.api.crateApiSettingsSettingsPatch(patch: patch);
+
+/// Reads the themes and fonts the account has and uses them here. Call at
+/// start and when synced data arrives. True when the settings changed, so
+/// the app reads them again.
+Future<bool> lookPull() => RustLib.instance.api.crateApiSettingsLookPull();
+
+/// The fixed-width fonts on this computer, by name, for the font list.
+Future<List<String>> fontsList() => RustLib.instance.api.crateApiSettingsFontsList();

@@ -33,6 +33,10 @@ Future<VaultStatusDto> vaultSetup({required String password, required bool remem
 Future<VaultStatusDto> vaultUnlock({required String password, required bool remember}) =>
     RustLib.instance.api.crateApiAppVaultUnlock(password: password, remember: remember);
 
+/// What this device had before it joined the account moves in, now that the
+/// account's vault is open. Call right after an unlock, with its password.
+Future<MergeDto> vaultMergePrevious({required String password}) => RustLib.instance.api.crateApiAppVaultMergePrevious(password: password);
+
 Future<VaultStatusDto> vaultLock() => RustLib.instance.api.crateApiAppVaultLock();
 
 /// Answers a question from an `AppEvent::Prompt`.
@@ -92,6 +96,24 @@ class KeyboardPromptDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) || other is KeyboardPromptDto && runtimeType == other.runtimeType && text == other.text && echo == other.echo;
+}
+
+/// What moved into the account from the data this device had before.
+class MergeDto {
+  final int added;
+
+  /// Saved passwords and keys that use another master password, so they
+  /// stayed behind.
+  final int secretsLost;
+
+  const MergeDto({required this.added, required this.secretsLost});
+
+  @override
+  int get hashCode => added.hashCode ^ secretsLost.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is MergeDto && runtimeType == other.runtimeType && added == other.added && secretsLost == other.secretsLost;
 }
 
 @freezed
