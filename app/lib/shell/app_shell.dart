@@ -60,7 +60,7 @@ extension SectionLook on Section {
     Section.files => LucideIcons.folderTree,
     Section.keychain => LucideIcons.keyRound,
     Section.forwards => LucideIcons.arrowLeftRight,
-    Section.snippets => LucideIcons.squareTerminal,
+    Section.snippets => LucideIcons.squareCode,
     Section.knownHosts => LucideIcons.fingerprint,
     Section.automations => LucideIcons.workflow,
     Section.settings => LucideIcons.settings,
@@ -124,6 +124,7 @@ class AppShell extends StatelessWidget {
                         listenable: work,
                         builder: (context, _) => Row(
                           children: [
+                            const _PageList(),
                             Expanded(
                               child: Stack(
                                 fit: StackFit.expand,
@@ -233,26 +234,20 @@ class _ShowSoftlyState extends State<_ShowSoftly> with SingleTickerProviderState
 
 // ---------------------------------------------------------------- sidebar
 
+/// The SSH pages: the ones the list beside the rail holds.
+const sshPages = [Section.hosts, Section.files, Section.keychain, Section.forwards, Section.snippets, Section.knownHosts];
+
+/// The SSH page looked at last, to go back to.
+Section _lastSsh = Section.hosts;
+
+/// The rail: what kind of thing is in front. Terminals, the SSH pages
+/// (their list shows beside it), Automations; at the bottom the account
+/// and Settings. Holding the pointer on an icon says what it is.
 class _Sidebar extends StatelessWidget {
   const _Sidebar();
 
-  static const _pages = [Section.hosts, Section.files, Section.keychain, Section.forwards, Section.snippets, Section.knownHosts, Section.automations];
-
-  /// What each page is for, on the card beside its icon.
-  static String _hint(Section s) => switch (s) {
-    Section.hosts => 'Servers you saved. Click one to connect.',
-    Section.files => 'Files on this computer and on your servers, side by side.',
-    Section.keychain => 'SSH keys and saved logins.',
-    Section.forwards => 'Reach ports on a server through SSH.',
-    Section.snippets => 'Commands you saved, to run again.',
-    Section.knownHosts => 'Server keys Somme has seen and trusts.',
-    Section.automations => 'Steps Somme runs for you, by hand or on a schedule.',
-    Section.settings => 'Look, terminals, AI, agents and your account.',
-  };
-
   @override
   Widget build(BuildContext context) {
-    final t = context.tk;
     return ValueListenableBuilder(
       valueListenable: fullScreen,
       builder: (context, full, _) => SizedBox(
@@ -270,47 +265,43 @@ class _Sidebar extends StatelessWidget {
                 child: GlassPanel(
                   padding: const EdgeInsets.symmetric(vertical: 8),
                   child: ListenableBuilder(
-                    listenable: Listenable.merge([core.work, core.library, core.vault]),
+                    listenable: Listenable.merge([core.work, core.vault]),
                     builder: (context, _) {
                       final work = core.work;
-                      final lib = core.library;
-                      String label(Section s) {
-                        final n = switch (s) {
-                          Section.hosts => lib.hosts.length,
-                          Section.keychain => lib.keys.length + lib.identities.length,
-                          Section.forwards => lib.forwards.where((f) => f.active).length,
-                          Section.snippets => lib.snippets.length,
-                          Section.knownHosts => lib.knownHosts.length,
-                          _ => 0,
-                        };
-                        return n == 0 ? s.label : '${s.label} · $n';
-                      }
-
+                      final page = work.active == null;
                       return Column(
                         children: [
                           SidebarRow(
-                            icon: LucideIcons.search,
-                            label: 'Search',
-                            hint: 'Hosts, files, commands, snippets and settings.',
-                            shortcut: os.appShortcutLabel('P'),
-                            quiet: true,
-                            onTap: () => core.palette.value = true,
+                            icon: LucideIcons.squareTerminal,
+                            label: 'Terminals',
+                            hint: 'Your terminals and open files, in tabs.',
+                            shortcut: os.appShortcutLabel('T'),
+                            selected: !page,
+                            onTap: () {
+                              final last = work.last ?? work.tabs.lastOrNull;
+                              if (last != null) {
+                                work.show(last);
+                              } else {
+                                work.openLocal();
+                              }
+                            },
                           ),
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Container(width: 20, height: 1, color: t.line),
+                          const SizedBox(height: 2),
+                          SidebarRow(
+                            icon: LucideIcons.server,
+                            label: 'SSH',
+                            hint: 'Hosts, files, keys, port forwarding, snippets and known hosts.',
+                            selected: page && sshPages.contains(work.section),
+                            onTap: () => work.go(_lastSsh),
                           ),
-                          for (final s in _pages)
-                            Padding(
-                              padding: const EdgeInsets.only(bottom: 2),
-                              child: SidebarRow(
-                                icon: s.icon,
-                                label: label(s),
-                                hint: _hint(s),
-                                selected: work.active == null && work.section == s,
-                                onTap: () => work.go(s),
-                              ),
-                            ),
+                          const SizedBox(height: 2),
+                          SidebarRow(
+                            icon: Section.automations.icon,
+                            label: 'Automations',
+                            hint: 'Steps Somme runs for you, by hand or on a schedule.',
+                            selected: page && work.section == Section.automations,
+                            onTap: () => work.go(Section.automations),
+                          ),
                           const Spacer(),
                           const _VisitRows(),
                           const UpdateRow(),
@@ -319,21 +310,11 @@ class _Sidebar extends StatelessWidget {
                           SidebarRow(
                             icon: Section.settings.icon,
                             label: 'Settings',
-                            hint: _hint(Section.settings),
+                            hint: 'Look, terminals, AI, agents and your account.',
                             quiet: true,
-                            selected: work.active == null && work.section == Section.settings,
+                            selected: page && work.section == Section.settings,
                             onTap: () => work.go(Section.settings),
                           ),
-                          // There is nothing to lock while the vault is shut.
-                          if (core.vault.unlocked)
-                            SidebarRow(
-                              icon: LucideIcons.lock,
-                              label: 'Lock',
-                              hint: 'Closes the vault. Terminals keep running.',
-                              shortcut: os.appShortcutLabel('L', shift: true),
-                              quiet: true,
-                              onTap: lockVault,
-                            ),
                         ],
                       );
                     },
@@ -342,6 +323,130 @@ class _Sidebar extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The list beside the rail while an SSH page shows: each page by name, as
+/// Wren lists its pages. It slides away for the other pages and terminals.
+class _PageList extends StatelessWidget {
+  const _PageList();
+
+  static String _hint(Section s) => switch (s) {
+    Section.hosts => 'Servers you saved',
+    Section.files => 'This computer and your servers',
+    Section.keychain => 'SSH keys and logins',
+    Section.forwards => 'Ports through SSH',
+    Section.snippets => 'Commands to run again',
+    Section.knownHosts => 'Server keys you trust',
+    _ => '',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return ListenableBuilder(
+      listenable: Listenable.merge([core.work, core.library]),
+      builder: (context, _) {
+        final work = core.work;
+        final lib = core.library;
+        final shown = work.active == null && sshPages.contains(work.section);
+        if (shown) _lastSsh = work.section;
+        int? count(Section s) => switch (s) {
+          Section.hosts => lib.hosts.length,
+          Section.keychain => lib.keys.length + lib.identities.length,
+          Section.forwards => lib.forwards.where((f) => f.active).length,
+          Section.snippets => lib.snippets.length,
+          Section.knownHosts => lib.knownHosts.length,
+          _ => null,
+        };
+        return AnimatedSize(
+          duration: Motion.medium,
+          curve: Motion.easeOut,
+          alignment: Alignment.centerLeft,
+          child: !shown
+              ? const SizedBox(height: double.infinity)
+              : SizedBox(
+                  width: 214,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 6, 10, 0),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                                child: Text('SSH', style: t.title),
+                              ),
+                              for (final s in sshPages)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 2),
+                                  child: NavRow(
+                                    icon: s.icon,
+                                    label: s.label,
+                                    hint: _hint(s),
+                                    count: count(s),
+                                    selected: work.section == s,
+                                    onTap: () => work.go(s),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      Container(width: 1, color: t.line),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
+        );
+      },
+    );
+  }
+}
+
+/// A page in the list beside the rail: its icon and name, as Wren's sidebar
+/// rows are. The selected one has a soft fill; its font stays the same.
+class NavRow extends StatelessWidget {
+  const NavRow({super.key, required this.icon, required this.label, this.hint, this.count, this.selected = false, this.onTap});
+
+  final IconData icon;
+  final String label;
+  final String? hint;
+  final int? count;
+  final bool selected;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Tooltip(
+      message: hint ?? '',
+      waitDuration: const Duration(milliseconds: 700),
+      child: Pressable(
+        onTap: onTap,
+        radius: 8,
+        selected: selected,
+        label: label,
+        builder: (context, s) => AnimatedContainer(
+          duration: Motion.fast,
+          height: 30,
+          padding: const EdgeInsets.symmetric(horizontal: 8),
+          decoration: BoxDecoration(color: selected ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
+          child: Row(
+            children: [
+              Icon(icon, size: 16, color: t.accentText),
+              const SizedBox(width: 9),
+              Expanded(
+                child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
+              ),
+              if (count != null && count! > 0) Text('$count', style: t.caption.copyWith(color: t.t3)),
+            ],
+          ),
         ),
       ),
     );
@@ -600,6 +705,26 @@ class _TabStripState extends State<_TabStrip> {
                                 onTap: toggleSidePanel,
                               ),
                             ),
+                          const SizedBox(width: 6),
+                          WIconButton(
+                            icon: LucideIcons.search,
+                            label: 'Search hosts, files, commands and settings (${os.appShortcutLabel('P')})',
+                            size: 30,
+                            iconSize: 14,
+                            onTap: () => core.palette.value = true,
+                          ),
+                          ListenableBuilder(
+                            listenable: core.vault,
+                            builder: (context, _) => core.vault.unlocked
+                                ? WIconButton(
+                                    icon: LucideIcons.lock,
+                                    label: 'Lock the vault. Terminals keep running (${os.appShortcutLabel('L', shift: true)})',
+                                    size: 30,
+                                    iconSize: 14,
+                                    onTap: lockVault,
+                                  )
+                                : const SizedBox.shrink(),
+                          ),
                         ],
                       );
                     },
