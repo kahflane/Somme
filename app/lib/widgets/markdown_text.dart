@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -233,6 +235,7 @@ class MarkdownText extends StatelessWidget {
         codeblockPadding: const EdgeInsets.all(10),
         codeblockDecoration: BoxDecoration(color: t.f1, borderRadius: BorderRadius.circular(7)),
         tableBorder: TableBorder.all(color: t.line, width: .5),
+        tableColumnWidth: const _ByContent(),
         tableCellsPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
         horizontalRuleDecoration: BoxDecoration(
           border: Border(top: BorderSide(color: t.line)),
@@ -240,4 +243,22 @@ class MarkdownText extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Sizes a table's columns as GitHub does: each as wide as its words want,
+/// and when they don't all fit, each gives up room in step with its size,
+/// so a short column stays short. The table shares room out by flex.
+class _ByContent extends TableColumnWidth {
+  const _ByContent();
+
+  @override
+  double minIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) =>
+      cells.fold(0.0, (most, cell) => math.max(most, cell.getMinIntrinsicWidth(double.infinity)));
+
+  @override
+  double maxIntrinsicWidth(Iterable<RenderBox> cells, double containerWidth) =>
+      cells.fold(0.0, (most, cell) => math.max(most, cell.getMaxIntrinsicWidth(double.infinity)));
+
+  @override
+  double? flex(Iterable<RenderBox> cells) => math.max(1.0, maxIntrinsicWidth(cells, 0));
 }

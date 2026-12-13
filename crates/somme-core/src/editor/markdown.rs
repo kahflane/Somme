@@ -196,9 +196,14 @@ pub struct Diagram {
 
 /// The computer's fonts, for the words in a diagram. Finding them takes a
 /// moment, so it is done once.
-static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
+pub(crate) static FONTS: LazyLock<Arc<usvg::fontdb::Database>> = LazyLock::new(|| {
     let mut fonts = usvg::fontdb::Database::new();
     fonts.load_system_fonts();
+    // Words asked for in a font this computer lacks, as on GitHub cards
+    // ("Fira Code, monospace"), get the Mac's own and not Courier.
+    if fonts.faces().any(|face| face.families.iter().any(|(name, _)| name == "Menlo")) {
+        fonts.set_monospace_family("Menlo");
+    }
     Arc::new(fonts)
 });
 

@@ -57,8 +57,63 @@ pub async fn fetch(url: &str) -> anyhow::Result<Vec<u8>> {
         anyhow::ensure!(body.len() <= LIMIT, "the image is too big");
     }
     let svg = String::from_utf8_lossy(&body[..body.len().min(1024)]).contains("<svg");
-    let settled = svg.then(|| std::str::from_utf8(&body).ok().and_then(settle)).flatten();
-    Ok(settled.map_or(body, String::into_bytes))
+    if !svg {
+        return Ok(body);
+    }
+    let shown = tokio::task::spawn_blocking(move || {
+        let Ok(text) = std::str::from_utf8(&body) else { return body };
+        let settled = settle(text);
+        let text = settled.as_deref().unwrap_or(text);
+        match drawn(text) {
+            Some(drawn) => drawn.into_bytes(),
+            None => settled.map_or(body, String::into_bytes),
+        }
+    })
+    .await?;
+    Ok(shown)
+}
+
+/// The SVG drawn here, as a browser draws it, and handed on as a sharp
+/// bitmap inside an SVG of the same size. The app's own SVG drawing gets
+/// too much wrong on GitHub pages: words that are scaled (every shields.io
+/// badge comes out ten times too big), words along a path (typing cards),
+/// logos that are SVGs themselves, and styles. None when it can't be read.
+fn drawn(svg: &str) -> Option<String> {
+    use base64::Engine;
+    use resvg::{tiny_skia, usvg};
+    /// The most dots on a side, so a huge picture can't eat the memory.
+    const MOST: f32 = 4000.;
+    /// Dots for each point it is shown at, so it stays sharp on any screen.
+    const SHARP: f32 = 3.;
+    // A picture from the web must not take the app down.
+    let png = std::panic::catch_unwind(|| {
+        let options = usvg::Options {
+            fontdb: crate::editor::markdown::FONTS.clone(),
+            // Pictures inside it come only from inside it, never from a
+            // file on this computer that it names.
+            image_href_resolver: usvg::ImageHrefResolver {
+                resolve_data: usvg::ImageHrefResolver::default_data_resolver(),
+                resolve_string: Box::new(|_, _| None),
+            },
+            ..Default::default()
+        };
+        let tree = usvg::Tree::from_str(svg, &options).ok()?;
+        let (width, height) = (tree.size().width(), tree.size().height());
+        let scale = (MOST / width.max(height)).min(SHARP);
+        // Whole, and at most MOST: they fit a u32.
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let dots = |side: f32| (side * scale).ceil().clamp(1., MOST) as u32;
+        let mut pixmap = tiny_skia::Pixmap::new(dots(width), dots(height))?;
+        resvg::render(&tree, tiny_skia::Transform::from_scale(scale, scale), &mut pixmap.as_mut());
+        Some((pixmap.encode_png().ok()?, width, height))
+    })
+    .ok()
+    .flatten();
+    let (png, width, height) = png?;
+    let data = base64::engine::general_purpose::STANDARD.encode(png);
+    Some(format!(
+        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}"><image width="{width}" height="{height}" href="data:image/png;base64,{data}"/></svg>"#
+    ))
 }
 
 /// Secure, and not named as this computer or the local network. Names that
@@ -245,6 +300,26 @@ mod tests {
         assert!(settled.contains(".h { opacity: 0 }"), "{settled}");
         assert!(settled.contains("style=' opacity: 1; animation: f 0.5s linear forwards'"), "{settled}");
         assert_eq!(settle("<svg xmlns='http://www.w3.org/2000/svg'><rect/></svg>"), None);
+    }
+
+    #[test]
+    fn drawn_here_at_the_size_it_asks() {
+        // As shields.io writes a badge: words ten times too big, scaled down.
+        let badge = r##"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20"><rect width="80" height="20" fill="#555"/><g fill="#fff" font-family="Verdana,DejaVu Sans,sans-serif" font-size="110"><text transform="scale(.1)" x="400" y="140" textLength="600">stars</text></g></svg>"##;
+        let out = drawn(badge).expect("it can be drawn");
+        assert!(out.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20" viewBox="0 0 80 20"><image width="80" height="20" href="data:image/png;base64,"#), "{out}");
+        assert!(!out.contains("<text"));
+        assert_eq!(drawn("<svg><text>not closed"), None);
+    }
+
+    #[test]
+    fn a_picture_never_reads_this_computers_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("private.svg");
+        std::fs::write(&file, "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><rect width='10' height='10' fill='red'/></svg>").unwrap();
+        let svg = format!("<svg xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink' width='10' height='10'><image width='10' height='10' xlink:href='{}'/></svg>", file.display());
+        let blank = drawn("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'/>").unwrap();
+        assert_eq!(drawn(&svg).unwrap(), blank);
     }
 
     #[test]
