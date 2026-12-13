@@ -16,6 +16,7 @@ import 'package:somme/features/editor/markdown_preview.dart';
 import 'package:somme/features/git/graph.dart';
 import 'package:somme/features/terminal/file_tree.dart';
 import 'package:somme/main.dart';
+import 'package:somme/shell/app_shell.dart' show fullScreen;
 import 'package:somme/src/rust/api/data.dart' as data;
 import 'package:somme/src/rust/api/terminal.dart' as rs;
 
@@ -183,6 +184,16 @@ void main() {
     await waitFor(tester, find.text('db-primary'));
     await settle(tester, 900);
     await shot(tester, 'hosts');
+    // The same in full screen: the window buttons are gone from the row.
+    Future<void> full(String name) async {
+      fullScreen.value = true;
+      await settle(tester, 700);
+      await shot(tester, '$name-full');
+      fullScreen.value = false;
+      await settle(tester, 700);
+    }
+
+    await full('hosts');
 
     step('a shell in the project');
     core.work.openLocal();
@@ -206,6 +217,9 @@ void main() {
     await run('git status --short');
     final tab = core.work.tabOf(term)!;
     await waitUntil(tester, () => term.frame?.git?.branch == 'main', why: 'the branch chip');
+    await settle(tester, 600);
+    await shot(tester, 'terms');
+    await full('terms');
 
     step('the commit graph');
     tab.toggleGraph();
@@ -237,10 +251,22 @@ void main() {
     await settle(tester, 2500);
     await shot(tester, 'markdown');
 
+    step('automations');
+    await tester.tap(rail('Automations'));
+    await waitFor(tester, find.text('Automate the jobs you repeat'));
+    await settle(tester, 700);
+    await shot(tester, 'automations');
+    await tester.tap(find.text('Start from a template'));
+    await waitFor(tester, find.textContaining('Each one opens as your own copy.'));
+    await settle(tester, 900);
+    await shot(tester, 'templates');
+    await full('templates');
+
     step('themes');
     await tester.tap(rail('Settings'));
     await waitFor(tester, find.text('Appearance'));
     await settle(tester, 600);
     await shot(tester, 'themes');
+    await full('themes');
   });
 }

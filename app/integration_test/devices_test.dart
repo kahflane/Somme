@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:somme/core/core.dart';
 import 'package:somme/main.dart';
+import 'package:somme/shell/app_shell.dart' show showTerminals;
 import 'package:somme/src/rust/api/app.dart' as api;
 import 'package:somme/src/rust/api/devices.dart' as dv;
 import 'package:somme/widgets/controls.dart';
@@ -70,12 +71,20 @@ void main() {
     await shot(tester, 'd1-computers');
 
     step('the + menu has them too');
-    await tester.tap(find.byWidgetPredicate((w) => w is WIconButton && w.label == 'New tab'));
+    // The + is over the list of terminals, in the toolbar.
+    showTerminals();
+    final plus = find.byWidgetPredicate((w) => w is WIconButton && w.label == 'New tab');
+    await waitFor(tester, plus);
+    await settle(tester, 400);
+    await tester.tap(plus);
     await waitFor(tester, find.text('Terminal on Office Mac'));
     await settle(tester, 400);
     await shot(tester, 'd1b-new-tab');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester, 300);
+    core.work.go(Section.computers);
+    await waitFor(tester, find.text('Open terminal'));
+    await settle(tester, 400);
 
     step('one that is not really there');
     await tester.tap(find.text('Open terminal').first);

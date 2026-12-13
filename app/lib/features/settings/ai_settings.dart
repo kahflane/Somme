@@ -419,7 +419,6 @@ class _ProviderFormState extends State<_ProviderForm> {
   /// The user types the model instead of picking it.
   bool _typing = false;
   bool _busy = false;
-  Said? _said;
 
   @override
   void initState() {
@@ -458,11 +457,11 @@ class _ProviderFormState extends State<_ProviderForm> {
       _address.text = preset?.baseUrl ?? '';
       _listed = null;
       _typing = false;
-      _said = switch (preset) {
+      tell(switch (preset) {
         null => (true, "Type the server's address, up to the version, like https://example.com/v1."),
         final preset when preset.needsKey => (true, 'Paste your ${preset.name} key, then press Save to see its models.'),
         _ => null,
-      };
+      });
     });
     if (preset != null && !preset.needsKey) _run(_Then.models);
   }
@@ -471,7 +470,7 @@ class _ProviderFormState extends State<_ProviderForm> {
   void _pickModel(String name) {
     _model.text = name;
     _saveFields();
-    setState(() => _said = (true, 'Using $name.'));
+    tell((true, 'Using $name.'));
     aiModel.refresh();
   }
 
@@ -485,7 +484,6 @@ class _ProviderFormState extends State<_ProviderForm> {
     final doing = then == _Then.save && _address.text.trim().isNotEmpty ? _Then.models : then;
     setState(() {
       _busy = true;
-      _said = null;
     });
     Said said;
     try {
@@ -513,10 +511,8 @@ class _ProviderFormState extends State<_ProviderForm> {
     core.settings.load();
     await aiModel.refresh();
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _said = said;
-    });
+    setState(() => _busy = false);
+    tell(said);
   }
 
   /// Puts the listed models in the model list. A failed list still leaves
@@ -620,7 +616,6 @@ class _ProviderFormState extends State<_ProviderForm> {
           const SizedBox(height: 13),
           FormFoot(
             busy: _busy,
-            said: _said,
             buttons: [
               SetButton('Save', primary: true, onTap: _busy ? null : () => _run(_Then.save)),
               SetButton('Find models', onTap: _busy ? null : () => _run(_Then.models)),
@@ -647,7 +642,6 @@ class _JevFormState extends State<_JevForm> {
   final _key = TextEditingController();
   late final _model = TextEditingController(text: _text('jevModel'));
   bool _busy = false;
-  Said? _said;
 
   @override
   void dispose() {
@@ -664,7 +658,6 @@ class _JevFormState extends State<_JevForm> {
     final saving = remove || typed.isNotEmpty;
     setState(() {
       _busy = true;
-      _said = null;
     });
     Said said;
     try {
@@ -678,10 +671,8 @@ class _JevFormState extends State<_JevForm> {
     }
     await aiModel.refresh();
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _said = said;
-    });
+    setState(() => _busy = false);
+    tell(said);
   }
 
   @override
@@ -704,7 +695,6 @@ class _JevFormState extends State<_JevForm> {
           const SizedBox(height: 13),
           FormFoot(
             busy: _busy,
-            said: _said,
             buttons: [
               SetButton('Save', primary: true, onTap: _busy ? null : _run),
               SetButton('Test', onTap: _busy ? null : () => _run(test: true)),
@@ -732,7 +722,6 @@ class _SearchFormState extends State<_SearchForm> {
   final _key = TextEditingController();
   late final _address = TextEditingController(text: _text('searchAddress'));
   bool _busy = false;
-  Said? _said;
 
   @override
   void dispose() {
@@ -754,7 +743,6 @@ class _SearchFormState extends State<_SearchForm> {
     final saving = remove || typed.isNotEmpty;
     setState(() {
       _busy = true;
-      _said = null;
     });
     Said said;
     try {
@@ -768,10 +756,8 @@ class _SearchFormState extends State<_SearchForm> {
     }
     await aiModel.refresh();
     if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _said = said;
-    });
+    setState(() => _busy = false);
+    tell(said);
   }
 
   @override
@@ -799,7 +785,7 @@ class _SearchFormState extends State<_SearchForm> {
                   choices: [const Choice('', 'Off'), for (final service in _services) Choice(service.id, service.name)],
                   onChanged: (id) {
                     _set('search', id);
-                    setState(() => _said = null);
+                    setState(() {});
                   },
                 ),
               ),
@@ -818,7 +804,6 @@ class _SearchFormState extends State<_SearchForm> {
             const SizedBox(height: 13),
             FormFoot(
               busy: _busy,
-              said: _said,
               buttons: [
                 SetButton('Save', primary: true, onTap: _busy ? null : _run),
                 SetButton('Test', onTap: _busy ? null : () => _run(test: true)),
@@ -850,7 +835,6 @@ class _ToolServersState extends State<_ToolServers> {
   final _paste = TextEditingController();
   List<ai.AiToolServerDto> _servers = const [];
   bool _busy = false;
-  Said? _said;
 
   @override
   void initState() {
@@ -879,17 +863,15 @@ class _ToolServersState extends State<_ToolServers> {
       setState(_load);
       _start('Added ${names.join(', ')}.');
     } on Object catch (e) {
-      setState(() => _said = (false, sayError(e)));
+      tell((false, sayError(e)));
     }
   }
 
   /// Starts every server that is on, to show its tools.
   Future<void> _start([String? said]) async {
     if (_busy) return;
-    setState(() {
-      _busy = true;
-      _said = said == null ? null : (true, '$said Starting it…');
-    });
+    setState(() => _busy = true);
+    if (said != null) tell((true, '$said Starting it…'));
     Said after;
     try {
       final done = await ai.aiToolStart();
@@ -900,9 +882,9 @@ class _ToolServersState extends State<_ToolServers> {
     if (!mounted) return;
     setState(() {
       _busy = false;
-      _said = after;
       _load();
     });
+    tell(after);
   }
 
   void _do(void Function() work, [String? said]) {
@@ -913,10 +895,8 @@ class _ToolServersState extends State<_ToolServers> {
     } on Object catch (e) {
       after = (false, sayError(e));
     }
-    setState(() {
-      _said = after;
-      _load();
-    });
+    setState(_load);
+    tell(after);
   }
 
   @override
@@ -993,7 +973,6 @@ class _ToolServersState extends State<_ToolServers> {
               const SizedBox(height: 13),
               FormFoot(
                 busy: _busy,
-                said: _said,
                 buttons: [
                   SetButton('Add', primary: true, onTap: _busy || _paste.text.trim().isEmpty ? null : _add),
                   SetButton('Start now', onTap: _busy ? null : _start),
@@ -1219,7 +1198,6 @@ class _SkillsState extends State<_Skills> {
   /// Found at the link, waiting for the user to read and install them.
   List<ai.AiFoundSkillDto> _found = const [];
   bool _busy = false;
-  Said? _said;
 
   @override
   void initState() {
@@ -1248,7 +1226,6 @@ class _SkillsState extends State<_Skills> {
     setState(() {
       _busy = true;
       _found = const [];
-      _said = null;
     });
     var found = const <ai.AiFoundSkillDto>[];
     Said? said;
@@ -1261,8 +1238,8 @@ class _SkillsState extends State<_Skills> {
     setState(() {
       _busy = false;
       _found = found;
-      _said = said;
     });
+    if (said != null) core.notes.show(said.$2, bad: !said.$1);
   }
 
   void _install() {
@@ -1275,10 +1252,8 @@ class _SkillsState extends State<_Skills> {
     } on Object catch (e) {
       said = (false, sayError(e));
     }
-    setState(() {
-      _said = said;
-      _load();
-    });
+    setState(_load);
+    core.notes.show(said.$2, bad: !said.$1);
   }
 
   void _remove(String name) {
@@ -1289,10 +1264,8 @@ class _SkillsState extends State<_Skills> {
     } on Object catch (e) {
       said = (false, sayError(e));
     }
-    setState(() {
-      _said = said;
-      _load();
-    });
+    setState(_load);
+    core.notes.show(said.$2, bad: !said.$1);
   }
 
   @override
@@ -1409,9 +1382,8 @@ class _SkillsState extends State<_Skills> {
                         ],
                         const SizedBox(height: 12),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
                           children: [
-                            SetButton(_found.length == 1 ? 'Install' : 'Install all ${_found.length}', primary: true, onTap: _install),
-                            const SizedBox(width: 8),
                             SetButton(
                               'Cancel',
                               quiet: true,
@@ -1420,16 +1392,13 @@ class _SkillsState extends State<_Skills> {
                                 setState(() => _found = const []);
                               },
                             ),
+                            const SizedBox(width: 8),
+                            SetButton(_found.length == 1 ? 'Install' : 'Install all ${_found.length}', primary: true, onTap: _install),
                           ],
                         ),
                       ],
                     ),
                   ).rise(),
-                ),
-              if (_said != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 9, left: 2),
-                  child: Text(_said!.$2, style: t.caption.copyWith(height: 1.45, color: _said!.$1 ? t.ok : t.bad)),
                 ),
             ],
           ),

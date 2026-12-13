@@ -49,7 +49,7 @@ pub struct Lookup {
 }
 
 /// A row's characters: column, character, and how many columns it takes.
-type Row = Vec<(usize, char, usize)>;
+pub(crate) type Row = Vec<(usize, char, usize)>;
 
 /// What may name a file at `column` of a block's output. `line` counts the
 /// rows shown, from the block's first.
@@ -62,6 +62,93 @@ pub fn lookup(state: &State, block: u64, line: u32, column: u32) -> Option<Looku
     let (word_start, candidates) = candidates(&row(entry, entry.first_line() + line as i32)?, column as usize)?;
     let bases = bases(entry.cwd.as_deref()?, &entry.command, blocks.home.as_deref());
     Some(Lookup { word_start, candidates, bases })
+}
+
+/// A web address in a block's output at `column`: its columns and the
+/// address. Only http and https: a click opens it in the browser.
+pub fn url_at(state: &State, block: u64, line: u32, column: u32) -> Option<(Range<usize>, String)> {
+    let blocks = state.blocks.as_ref()?;
+    let entry = blocks.list.iter().find(|entry| entry.id == block)?;
+    if line as usize >= entry.rows() {
+        return None;
+    }
+    url_in(&row(entry, entry.first_line() + line as i32)?, column as usize)
+}
+
+/// Every web address on a row, by the columns it covers.
+pub(crate) fn urls_in(row: &Row) -> Vec<Range<usize>> {
+    let mut found = Vec::new();
+    let mut i = 0;
+    while i < row.len() {
+        let starts = |scheme: &str| row[i..].iter().map(|(_, ch, _)| *ch).take(scheme.len()).eq(scheme.chars());
+        if (row[i].1 == 'h') && (starts("https://") || starts("http://")) {
+            if let Some((columns, _)) = url_in(row, row[i].0) {
+                let end = columns.end;
+                found.push(columns);
+                // On past it.
+                while i < row.len() && row[i].0 < end {
+                    i += 1;
+                }
+                continue;
+            }
+        }
+        i += 1;
+    }
+    found
+}
+
+/// The web address around `column` of a row, if one is there.
+fn url_in(row: &Row, column: usize) -> Option<(Range<usize>, String)> {
+    let at = row.iter().rposition(|(start, _, _)| *start <= column)?;
+    let stop = |ch: char| ch.is_whitespace() || matches!(ch, '"' | '\'' | '`' | '<' | '>');
+    if stop(row[at].1) {
+        return None;
+    }
+    let mut first = at;
+    while first > 0 && !stop(row[first - 1].1) {
+        first -= 1;
+    }
+    let mut last = at;
+    while last + 1 < row.len() && !stop(row[last + 1].1) {
+        last += 1;
+    }
+    let text: String = row[first..=last].iter().map(|(_, ch, _)| *ch).collect();
+    // An address starts at its scheme, maybe after a bracket or a word.
+    let begin = text.find("https://").or_else(|| text.find("http://"))?;
+    let mut url = &text[begin..];
+    // Punctuation after an address in a sentence is not part of it, and
+    // neither is a closing bracket that has no opening one inside it.
+    loop {
+        let trimmed = url.trim_end_matches(['.', ',', ';', ':', '!', '?']);
+        let trimmed = match trimmed.chars().last() {
+            Some(close @ (')' | ']' | '}')) => {
+                let open = match close {
+                    ')' => '(',
+                    ']' => '[',
+                    _ => '{',
+                };
+                if trimmed.matches(open).count() < trimmed.matches(close).count() { &trimmed[..trimmed.len() - 1] } else { trimmed }
+            }
+            _ => trimmed,
+        };
+        if trimmed.len() == url.len() {
+            break;
+        }
+        url = trimmed;
+    }
+    if url.len() <= "https://".len() || url.len() > 4096 {
+        return None;
+    }
+    // From characters back to columns.
+    let start_char = text[..begin].chars().count();
+    let end_char = start_char + url.chars().count();
+    let first_cell = first + start_char;
+    let last_cell = first + end_char - 1;
+    if at < first_cell || at > last_cell {
+        return None;
+    }
+    let columns = row[first_cell].0..row[last_cell].0 + row[last_cell].2;
+    Some((columns, url.to_owned()))
 }
 
 /// The name that is on the disk, if one is. Slow: the path can sit on a slow
@@ -283,5 +370,21 @@ mod tests {
         assert_eq!(hit, Some((24..33, dir.join("sub/notes.txt"), false)));
         assert_eq!(missing, None);
         assert!(folder.is_some_and(|(_, _, dir)| dir));
+    }
+
+    #[test]
+    fn web_addresses_are_found_without_what_is_around_them() {
+        let row = |text: &str| -> Row { text.chars().enumerate().map(|(i, ch)| (i, ch, 1)).collect() };
+        let line = "See https://example.com/a?b=1, or (http://x.test/y) now.";
+        let (columns, url) = url_in(&row(line), 8).unwrap();
+        assert_eq!(url, "https://example.com/a?b=1");
+        assert_eq!(&line[columns], "https://example.com/a?b=1");
+        assert_eq!(url_in(&row(line), 35).unwrap().1, "http://x.test/y");
+        assert_eq!(url_in(&row("Open https://en.wikipedia.org/wiki/Rust_(language)."), 10).unwrap().1, "https://en.wikipedia.org/wiki/Rust_(language)");
+        assert_eq!(url_in(&row(line), 1), None);
+        assert_eq!(url_in(&row("ftp://example.com"), 3), None);
+        assert_eq!(url_in(&row("\"https://a.test\""), 4).unwrap().1, "https://a.test");
+        assert_eq!(urls_in(&row("a https://one.test and http://two.test.")), [2..18, 23..38]);
+        assert!(urls_in(&row("no links here, only http words")).is_empty());
     }
 }

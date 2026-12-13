@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/core.dart';
-import '../../shell/app_shell.dart' show EmptyState;
+import '../../shell/app_shell.dart' show EmptyState, PageHeader;
 import '../../src/rust/api/devices.dart' as dv;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
@@ -33,18 +33,13 @@ class ComputersPage extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Its name in the toolbar, as on every page.
+            const PageHeader(title: 'Your computers'),
             Padding(
-              padding: const EdgeInsets.fromLTRB(10, 8, 6, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Your computers', style: t.largeTitle),
-                  const SizedBox(height: 3),
-                  Text(
-                    'Open a terminal on any computer signed in to your Somme account, from here. They connect directly, or through public relays, encrypted end to end.',
-                    style: t.small,
-                  ),
-                ],
+              padding: const EdgeInsets.fromLTRB(8, 0, 6, 14),
+              child: Text(
+                'Open a terminal on any computer signed in to your Somme account, from here. They connect directly, or through public relays, encrypted end to end.',
+                style: t.small,
               ),
             ),
             Expanded(

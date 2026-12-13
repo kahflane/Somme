@@ -6,7 +6,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:somme/features/library/common.dart' show PageSearch;
 import 'package:somme/shell/app_shell.dart' show NavRow;
+import 'package:somme/widgets/controls.dart' show WButton, WIconButton;
 import 'package:somme/shell/rail_item.dart';
 import 'package:somme/main.dart';
 import 'package:somme/src/rust/frb_generated.dart';
@@ -188,4 +190,23 @@ class TestSshd {
   }
 
   void stop() => _process.kill();
+}
+
+/// Every page's toolbar in the same order, as Mac toolbars have it: the
+/// buttons, the main one last of them, then the search field at the far
+/// right.
+void expectSearchLast(WidgetTester tester) {
+  final search = find.byType(PageSearch);
+  if (search.evaluate().isEmpty) return;
+  final field = tester.getRect(search.last);
+  final buttons = find.byWidgetPredicate((w) => w is WButton || w is WIconButton);
+  for (final element in buttons.evaluate()) {
+    final box = element.renderObject;
+    if (box is! RenderBox || !box.hasSize || !box.attached) continue;
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    // Only the buttons in the toolbar over the content.
+    if (rect.center.dy > field.bottom || rect.center.dy < field.top || rect.left < 300) continue;
+    if (rect.left >= field.left && rect.right <= field.right) continue;
+    expect(rect.right <= field.left + 1, isTrue, reason: 'a toolbar button sits right of the search field');
+  }
 }

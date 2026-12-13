@@ -19,6 +19,11 @@ import '../library/common.dart';
 /// How the last thing went: good or bad, and what to say.
 typedef Said = (bool ok, String text);
 
+/// Says how something went, as a toast: a form's news, good or bad.
+void tell(Said? said) {
+  if (said != null) core.notes.show(said.$2, bad: !said.$1);
+}
+
 /// A titled card of rows, with a few words under the title.
 class SettingGroup extends StatelessWidget {
   const SettingGroup(this.title, {super.key, required this.children, this.note, this.first = false});
@@ -102,39 +107,58 @@ class TextLink extends StatelessWidget {
   }
 }
 
-/// The buttons of a form, a turning ring while it works, and how it went.
-class FormFoot extends StatelessWidget {
+/// The buttons of a form and a turning ring while it works. How it went
+/// shows as a toast, once, when it comes.
+class FormFoot extends StatefulWidget {
   const FormFoot({super.key, required this.buttons, this.busy = false, this.said});
   final List<Widget> buttons;
   final bool busy;
   final Said? said;
 
   @override
+  State<FormFoot> createState() => _FormFootState();
+}
+
+class _FormFootState extends State<FormFoot> {
+  @override
   Widget build(BuildContext context) {
-    final t = context.tk;
+    final buttons = widget.buttons;
+    final busy = widget.busy;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            ...buttons,
-            if (busy) const Padding(padding: EdgeInsets.only(left: 2), child: Busy()),
-          ],
-        ),
-        AnimatedSize(
-          duration: Motion.fast,
-          curve: Motion.easeOut,
-          alignment: Alignment.topLeft,
-          child: said == null
-              ? const SizedBox(width: double.infinity)
-              : Padding(
-                  padding: const EdgeInsets.only(top: 9, left: 2),
-                  child: Text(said!.$2, style: t.caption.copyWith(height: 1.45, color: said!.$1 ? t.ok : t.bad)),
-                ),
+        Builder(
+          builder: (context) {
+            // As a Mac dialog lays its buttons out: the main one last, at
+            // the right; quiet ones, like Remove key, at the left.
+            bool quiet(Widget b) => b is SetButton && (b.quiet || b.danger);
+            bool main(Widget b) => b is SetButton && b.primary;
+            final left = [
+              for (final b in buttons)
+                if (quiet(b)) b,
+            ];
+            final right = [
+              for (final b in buttons)
+                if (!quiet(b) && !main(b)) b,
+              for (final b in buttons)
+                if (main(b)) b,
+            ];
+            Widget spaced(List<Widget> row) => Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (i, b) in row.indexed) ...[if (i > 0) const SizedBox(width: 8), b],
+              ],
+            );
+            return Row(
+              children: [
+                spaced(left),
+                const Spacer(),
+                if (busy) const Padding(padding: EdgeInsets.only(right: 9), child: Busy()),
+                spaced(right),
+              ],
+            );
+          },
         ),
       ],
     );

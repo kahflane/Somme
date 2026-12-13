@@ -13107,6 +13107,7 @@ impl SseDecode for crate::api::terminal::LinkDto {
         let mut var_endCol = <u32>::sse_decode(deserializer);
         let mut var_path = <String>::sse_decode(deserializer);
         let mut var_dir = <bool>::sse_decode(deserializer);
+        let mut var_url = <bool>::sse_decode(deserializer);
         return crate::api::terminal::LinkDto {
             block: var_block,
             row: var_row,
@@ -13114,6 +13115,7 @@ impl SseDecode for crate::api::terminal::LinkDto {
             end_col: var_endCol,
             path: var_path,
             dir: var_dir,
+            url: var_url,
         };
     }
 }
@@ -18323,6 +18325,7 @@ impl flutter_rust_bridge::IntoDart for crate::api::terminal::LinkDto {
             self.end_col.into_into_dart().into_dart(),
             self.path.into_into_dart().into_dart(),
             self.dir.into_into_dart().into_dart(),
+            self.url.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -21316,6 +21319,7 @@ impl SseEncode for crate::api::terminal::LinkDto {
         <u32>::sse_encode(self.end_col, serializer);
         <String>::sse_encode(self.path, serializer);
         <bool>::sse_encode(self.dir, serializer);
+        <bool>::sse_encode(self.url, serializer);
     }
 }
 

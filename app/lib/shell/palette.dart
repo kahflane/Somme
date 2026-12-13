@@ -21,7 +21,7 @@ import '../widgets/host_icon.dart';
 import '../widgets/motion.dart';
 import '../widgets/pressable.dart';
 import '../widgets/surfaces.dart';
-import 'app_shell.dart' show SectionLook, lockVault;
+import 'app_shell.dart' show SectionLook, lockVault, toggleSideList;
 
 /// Long lists slow typing down and nobody scrolls that far.
 const _maxRows = 50;
@@ -474,6 +474,14 @@ class _PaletteState extends State<_Palette> {
 
   // ------------------------------------------------------------ commands
 
+  /// The keys that go to a page, where it has them.
+  String _goKeys(Section s) => switch (s) {
+    Section.hosts => os.appShortcutLabel('H', shift: true),
+    Section.automations => os.appShortcutLabel('3', alt: true),
+    Section.settings => os.appShortcutLabel(','),
+    _ => '',
+  };
+
   /// Everything there is to pick, in the order shown before any typing:
   /// hosts, then commands, then snippets.
   List<_Entry> _all() {
@@ -500,10 +508,19 @@ class _PaletteState extends State<_Palette> {
         ),
       _Entry(title: 'Search Files and Folders…', kind: 'Search', icon: LucideIcons.folderSearch, stay: true, run: () => _enter(sr.FindKind.names)),
       _Entry(title: 'Search Text in Files…', kind: 'Search', icon: LucideIcons.textSearch, stay: true, run: () => _enter(sr.FindKind.text)),
-      _Entry(title: 'New Local Terminal', kind: 'Command', icon: LucideIcons.squareTerminal, run: work.openLocal),
-      _Entry(title: 'New Text Editor', kind: 'Command', icon: LucideIcons.filePen, run: work.newEditor),
-      for (final s in Section.values) _Entry(title: 'Go to ${s.label}', kind: 'Command', icon: s.icon, run: () => work.go(s)),
-      if (core.vault.unlocked) _Entry(title: 'Lock Saved Servers and Keys', kind: 'Command', icon: LucideIcons.lock, run: lockVault),
+      // Each command shows its keys, so they can be learned from here.
+      _Entry(title: 'New Local Terminal', detail: os.appShortcutLabel('T'), kind: 'Command', icon: LucideIcons.squareTerminal, run: work.openLocal),
+      _Entry(title: 'New Text Editor', detail: os.appShortcutLabel('N'), kind: 'Command', icon: LucideIcons.filePen, run: work.newEditor),
+      _Entry(
+        title: 'Show or Hide Sidebar',
+        detail: os.isMac ? '⌃⌘S' : os.appShortcutLabel('B'),
+        kind: 'Command',
+        icon: LucideIcons.panelLeft,
+        run: toggleSideList,
+      ),
+      for (final s in Section.values) _Entry(title: 'Go to ${s.label}', detail: _goKeys(s), kind: 'Command', icon: s.icon, run: () => work.go(s)),
+      if (core.vault.unlocked)
+        _Entry(title: 'Lock Saved Servers and Keys', detail: os.appShortcutLabel('L', shift: true), kind: 'Command', icon: LucideIcons.lock, run: lockVault),
       for (final s in lib.snippets)
         _Entry(
           title: s.label,

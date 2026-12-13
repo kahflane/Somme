@@ -136,8 +136,8 @@ class _SnippetsPageState extends State<SnippetsPage> {
             PageHeader(
               title: 'Snippets',
               actions: [
-                PageSearch(controller: _search, hint: 'Search snippets'),
                 WButton(label: 'New snippet', icon: LucideIcons.plus, primary: true, height: 28, onTap: () => edit(null)),
+                PageSearch(controller: _search, hint: 'Search snippets'),
               ],
             ),
             Expanded(
@@ -152,7 +152,7 @@ class _SnippetsPageState extends State<SnippetsPage> {
                     )
                   : shown.isEmpty
                   ? const Align(alignment: Alignment.topLeft, child: NoMatch('No snippets match.'))
-                  : ListView(
+                  : ColumnList(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                       children: [
                         RowCard(

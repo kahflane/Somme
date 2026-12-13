@@ -8500,7 +8500,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   LinkDto dco_decode_link_dto(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 6) throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
+    if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return LinkDto(
       block: dco_decode_CastedPrimitive_u_64(arr[0]),
       row: dco_decode_u_32(arr[1]),
@@ -8508,6 +8508,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       endCol: dco_decode_u_32(arr[3]),
       path: dco_decode_String(arr[4]),
       dir: dco_decode_bool(arr[5]),
+      url: dco_decode_bool(arr[6]),
     );
   }
 
@@ -11637,7 +11638,8 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_endCol = sse_decode_u_32(deserializer);
     var var_path = sse_decode_String(deserializer);
     var var_dir = sse_decode_bool(deserializer);
-    return LinkDto(block: var_block, row: var_row, startCol: var_startCol, endCol: var_endCol, path: var_path, dir: var_dir);
+    var var_url = sse_decode_bool(deserializer);
+    return LinkDto(block: var_block, row: var_row, startCol: var_startCol, endCol: var_endCol, path: var_path, dir: var_dir, url: var_url);
   }
 
   @protected
@@ -15068,6 +15070,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_u_32(self.endCol, serializer);
     sse_encode_String(self.path, serializer);
     sse_encode_bool(self.dir, serializer);
+    sse_encode_bool(self.url, serializer);
   }
 
   @protected

@@ -82,7 +82,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                     )
                   : shown.isEmpty
                   ? const EmptyState(icon: LucideIcons.search, title: 'Nothing matches', text: 'Try a different search.')
-                  : ListView(
+                  : ColumnList(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                       children: [
                         RowCard(

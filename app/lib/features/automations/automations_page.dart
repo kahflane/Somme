@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/core.dart';
-import '../../shell/app_shell.dart' show EmptyState, confirm;
+import '../../shell/app_shell.dart' show EmptyState, PageHeader, confirm, sideList;
 import '../../src/rust/api/automations.dart' as au;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
@@ -123,57 +123,118 @@ class _AutomationsPageState extends State<AutomationsPage> {
   @override
   Widget build(BuildContext context) {
     final edit = _edit;
+    // As Mail and Notes have it: the list's name and + in the toolbar over
+    // the list, and the open one's name and buttons over it.
+    final header = switch (_shown) {
+      _Shown.templates => _header(title: 'Templates'),
+      _Shown.vault => _header(title: 'Vault values'),
+      _Shown.flow when edit != null => ListenableBuilder(
+        listenable: edit,
+        builder: (context, _) => _header(
+          title: edit.draft.name,
+          note: edit.statusWords,
+          actions: [
+            // Delete, Tidy, Run: the main action last, at the edge.
+            WIconButton(icon: LucideIcons.trash2, label: 'Delete this automation', iconSize: 15, onTap: _delete),
+            Tooltip(
+              message: 'Line the steps up',
+              waitDuration: const Duration(milliseconds: 600),
+              child: AnimatedOpacity(
+                duration: Motion.fast,
+                opacity: edit.draft.nodes.isEmpty ? .45 : 1,
+                child: WButton(label: 'Tidy', icon: LucideIcons.layoutGrid, height: 28, onTap: edit.draft.nodes.isEmpty ? null : edit.tidy),
+              ),
+            ),
+            if (edit.running)
+              WButton(label: 'Stop', icon: LucideIcons.square, outlined: true, height: 28, onTap: edit.stop)
+            else
+              WButton(label: 'Run', icon: LucideIcons.play, primary: true, height: 28, onTap: edit.start),
+          ],
+        ),
+      ),
+      _Shown.flow => _header(title: ''),
+    };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          width: 236,
-          child: _List(edit: _shown == _Shown.flow ? edit : null, shown: _shown, onOpen: _show, onNew: _new, onShow: (shown) => setState(() => _shown = shown)),
+        ListenableBuilder(
+          listenable: sideList,
+          builder: (context, _) => AnimatedSize(
+            duration: Motion.medium,
+            curve: Motion.easeOut,
+            alignment: Alignment.centerLeft,
+            child: !sideList.value
+                ? const SizedBox(height: double.infinity)
+                : SizedBox(
+                    width: _listWidth,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 6, right: 8),
+                      child: _List(edit: _shown == _Shown.flow ? edit : null, shown: _shown, onOpen: _show, onShow: (shown) => setState(() => _shown = shown)),
+                    ),
+                  ),
+          ),
         ),
-        const SizedBox(width: 8),
         Expanded(
-          child: Swap(
-            child: KeyedSubtree(
-              key: ValueKey(switch (_shown) {
-                _Shown.templates => 'templates',
-                _Shown.vault => 'vault',
-                _Shown.flow => edit == null ? 'empty' : 'flow-${edit.id}',
-              }),
-              child: switch (_shown) {
-                _Shown.templates => _Templates(onPick: _create),
-                _Shown.vault => const VaultValues(),
-                _Shown.flow =>
-                  !automations.loaded
-                      ? const SizedBox.expand()
-                      : edit == null
-                      ? EmptyState(
-                          icon: LucideIcons.workflow,
-                          title: 'Automate the jobs you repeat',
-                          text: 'Run commands on your servers or this computer, check what they say, and get told when something is wrong.',
-                          actions: [
-                            WButton(label: 'New automation', icon: LucideIcons.plus, primary: true, height: 28, onTap: _new),
-                            WButton(label: 'Start from a template', height: 28, onTap: () => setState(() => _shown = _Shown.templates)),
-                          ],
-                        )
-                      : FlowEditor(edit: edit, onDelete: _delete),
-              },
-            ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              header,
+              Expanded(
+                child: Swap(
+                  child: KeyedSubtree(
+                    key: ValueKey(switch (_shown) {
+                      _Shown.templates => 'templates',
+                      _Shown.vault => 'vault',
+                      _Shown.flow => edit == null ? 'empty' : 'flow-${edit.id}',
+                    }),
+                    child: switch (_shown) {
+                      _Shown.templates => _Templates(onPick: _create),
+                      _Shown.vault => const VaultValues(),
+                      _Shown.flow =>
+                        !automations.loaded
+                            ? const SizedBox.expand()
+                            : edit == null
+                            ? EmptyState(
+                                icon: LucideIcons.workflow,
+                                title: 'Automate the jobs you repeat',
+                                text: 'Run commands on your servers or this computer, check what they say, and get told when something is wrong.',
+                                actions: [
+                                  WButton(label: 'Start from a template', height: 28, onTap: () => setState(() => _shown = _Shown.templates)),
+                                  WButton(label: 'New automation', icon: LucideIcons.plus, primary: true, height: 28, onTap: _new),
+                                ],
+                              )
+                            : FlowEditor(edit: edit),
+                    },
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ],
     );
   }
+
+  static const _listWidth = 244.0;
+
+  Widget _header({required String title, String? note, List<Widget> actions = const []}) => PageHeader(
+    title: title,
+    note: note,
+    actions: actions,
+    listTitle: 'Automations',
+    listWidth: _listWidth,
+    listActions: [WIconButton(icon: LucideIcons.plus, label: 'New automation', onTap: _new)],
+  );
 }
 
 /// The saved automations, and the ways to the templates and vault values.
 class _List extends StatelessWidget {
-  const _List({required this.edit, required this.shown, required this.onOpen, required this.onNew, required this.onShow});
+  const _List({required this.edit, required this.shown, required this.onOpen, required this.onShow});
 
   /// The open one, when it is the one on screen.
   final FlowEdit? edit;
   final _Shown shown;
   final ValueChanged<Saved> onOpen;
-  final VoidCallback onNew;
   final ValueChanged<_Shown> onShow;
 
   @override
@@ -186,17 +247,6 @@ class _List extends StatelessWidget {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 4, 0, 12),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text('Automations', style: t.largeTitle.copyWith(fontSize: 20 * t.uiScale)),
-                  ),
-                  WIconButton(icon: LucideIcons.plus, label: 'New automation', onTap: onNew),
-                ],
-              ),
-            ),
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.only(left: 2, bottom: 8),
@@ -340,79 +390,30 @@ class _Link extends StatelessWidget {
 
 /// One automation: its bar, the canvas, and the side panel.
 class FlowEditor extends StatelessWidget {
-  const FlowEditor({super.key, required this.edit, required this.onDelete});
+  const FlowEditor({super.key, required this.edit});
   final FlowEdit edit;
-  final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tk;
     return WCard(
       radius: 12,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            ListenableBuilder(
-              listenable: edit,
-              builder: (context, _) => SizedBox(
-                height: 46,
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 14, right: 8),
-                  child: Row(
-                    children: [
-                      Icon(LucideIcons.workflow, size: 15, color: t.t2),
-                      const SizedBox(width: 9),
-                      Flexible(
-                        child: Text(edit.draft.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodyStrong),
-                      ),
-                      const SizedBox(width: 10),
-                      Swap(
-                        child: Text(edit.statusWords, key: ValueKey(edit.statusWords), style: t.caption),
-                      ),
-                      const Spacer(),
-                      Tooltip(
-                        message: 'Line the steps up',
-                        waitDuration: const Duration(milliseconds: 600),
-                        child: AnimatedOpacity(
-                          duration: Motion.fast,
-                          opacity: edit.draft.nodes.isEmpty ? .45 : 1,
-                          child: WButton(label: 'Tidy', icon: LucideIcons.layoutGrid, height: 28, onTap: edit.draft.nodes.isEmpty ? null : edit.tidy),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (edit.running)
-                        WButton(label: 'Stop', icon: LucideIcons.square, outlined: true, height: 28, onTap: edit.stop)
-                      else
-                        WButton(label: 'Run', icon: LucideIcons.play, primary: true, height: 28, onTap: edit.start),
-                      const SizedBox(width: 4),
-                      WIconButton(icon: LucideIcons.trash2, label: 'Delete this automation', iconSize: 15, onTap: onDelete),
-                    ],
-                  ),
+        child: LayoutBuilder(
+          builder: (context, box) {
+            final side = (box.maxWidth * .4).clamp(260.0, 340.0);
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: FlowCanvas(edit: edit)),
+                const Hairline(vertical: true),
+                SizedBox(
+                  width: side,
+                  child: FlowPanel(edit: edit),
                 ),
-              ),
-            ),
-            const Hairline(),
-            Expanded(
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final side = (box.maxWidth * .4).clamp(260.0, 340.0);
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(child: FlowCanvas(edit: edit)),
-                      const Hairline(vertical: true),
-                      SizedBox(
-                        width: side,
-                        child: FlowPanel(edit: edit),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         ),
       ),
     );
@@ -431,14 +432,6 @@ class _Templates extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 20),
       children: [
-        Row(
-          children: [
-            Icon(LucideIcons.layoutTemplate, size: 17, color: t.t2),
-            const SizedBox(width: 9),
-            Text('Start from a template', style: t.title),
-          ],
-        ).rise(),
-        const SizedBox(height: 5),
         Text(
           'Each one opens as your own copy. Its steps use servers by tag, like web or db: tag your servers, or pick them in each step.',
           style: t.small.copyWith(height: 1.45),
@@ -559,14 +552,6 @@ class _VaultValuesState extends State<VaultValues> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(6, 6, 6, 20),
       children: [
-        Row(
-          children: [
-            Icon(LucideIcons.keyRound, size: 17, color: t.t2),
-            const SizedBox(width: 9),
-            Text('Vault values', style: t.title),
-          ],
-        ).rise(),
-        const SizedBox(height: 5),
         Text(
           'Passwords and tokens your automations use, like {{vault.DB_PASSWORD}}. Sealed with your master password, hidden in run logs, and never sent to AI.',
           style: t.small.copyWith(height: 1.45),
