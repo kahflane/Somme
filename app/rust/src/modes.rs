@@ -85,6 +85,8 @@ pub extern "C" fn somme_run_mode(arg: *const c_char) -> i32 {
     }
     // SAFETY: the runner passes a C string that lives until this returns.
     let arg = unsafe { CStr::from_ptr(arg) }.to_string_lossy().into_owned();
+    // Before any job opens a secure link.
+    somme_core::runtime::tls();
     match std::panic::catch_unwind(|| run(&arg)) {
         Ok(code) => code.unwrap_or(-1),
         Err(_) => 1,

@@ -7701,6 +7701,7 @@ dependencies = [
  "rmcp",
  "ropey",
  "roxmltree 0.21.1",
+ "rustls",
  "serde",
  "serde_json",
  "sha2",
