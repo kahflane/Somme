@@ -54,7 +54,7 @@ class _PromptSheetState extends State<_PromptSheet> {
     super.initState();
     final count = switch (_kind) {
       api.PromptKindDto_KeyboardInteractive(:final prompts) => prompts.length,
-      api.PromptKindDto_HostKey() => 0,
+      api.PromptKindDto_HostKey() || api.PromptKindDto_Device() => 0,
       _ => 1,
     };
     _fields = List.generate(count, (_) => TextEditingController());
@@ -78,8 +78,16 @@ class _PromptSheetState extends State<_PromptSheet> {
   }
 
   void _ok() {
-    final reply = _kind is api.PromptKindDto_HostKey ? const api.PromptReply.accept() : api.PromptReply.answers(answers: [for (final f in _fields) f.text]);
+    final reply = _kind is api.PromptKindDto_HostKey || _kind is api.PromptKindDto_Device
+        ? const api.PromptReply.accept()
+        : api.PromptReply.answers(answers: [for (final f in _fields) f.text]);
     core.prompts.answer(widget.request, reply);
+    _keyboard.giveBack();
+  }
+
+  /// Another computer may open terminals here from now on, without asking.
+  void _always() {
+    core.prompts.answer(widget.request, const api.PromptReply.answers(answers: ['always']));
     _keyboard.giveBack();
   }
 
@@ -112,7 +120,13 @@ class _PromptSheetState extends State<_PromptSheet> {
                 'The key of this server changed. Someone may be between you and the server. Go on only if you know why it changed.',
                 'Trust the new key',
               ),
+      api.PromptKindDto_Device(:final name) => (
+        LucideIcons.monitorSmartphone,
+        '$name wants to open a terminal on this computer. It can run any command here, as you.',
+        'Allow once',
+      ),
     };
+    // Letting another computer in is weighed like a changed server key.
     final changed = kind is api.PromptKindDto_HostKey && kind.previousFingerprint != null;
 
     final fields = <Widget>[];
@@ -139,6 +153,8 @@ class _PromptSheetState extends State<_PromptSheet> {
     } else if (kind is api.PromptKindDto_HostKey) {
       fields.add(const SizedBox(height: 12));
       fields.add(_KeyFacts(kind: kind));
+    } else if (kind is api.PromptKindDto_Device) {
+      // A yes or a no: nothing to type.
     } else {
       fields.add(
         Padding(
@@ -168,7 +184,7 @@ class _PromptSheetState extends State<_PromptSheet> {
         if (kind is api.PromptKindDto_HostKey && !changed) const SingleActivator(LogicalKeyboardKey.enter): _ok,
       },
       child: Focus(
-        autofocus: kind is api.PromptKindDto_HostKey,
+        autofocus: kind is api.PromptKindDto_HostKey || kind is api.PromptKindDto_Device,
         child: Stack(
           fit: StackFit.expand,
           children: [
@@ -214,9 +230,14 @@ class _PromptSheetState extends State<_PromptSheet> {
                           Row(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              WButton(label: 'Cancel', height: 28, onTap: _cancel),
+                              WButton(label: kind is api.PromptKindDto_Device ? "Don't allow" : 'Cancel', height: 28, onTap: _cancel),
                               const SizedBox(width: 8),
-                              WButton(label: action, height: 28, primary: !changed, danger: changed, onTap: _ok),
+                              if (kind is api.PromptKindDto_Device) ...[
+                                WButton(label: action, height: 28, onTap: _ok),
+                                const SizedBox(width: 8),
+                                WButton(label: 'Always allow', height: 28, primary: true, onTap: _always),
+                              ] else
+                                WButton(label: action, height: 28, primary: !changed, danger: changed, onTap: _ok),
                             ],
                           ),
                         ],

@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener, GlobalKey, Navi
 
 import '../features/agents/agents_model.dart';
 import '../features/automations/automations_model.dart';
+import '../features/devices/devices_model.dart';
 import '../features/editor/editor_actions.dart';
 import '../features/editor/editor_model.dart';
 import '../features/files/files_model.dart';
@@ -43,6 +44,7 @@ class Core {
   final work = Workspace();
   final files = FilesModel();
   final prompts = Prompts();
+  final devices = DevicesModel();
   final look = TermLook();
   final notes = Notes();
 
@@ -178,6 +180,8 @@ class Core {
         updates.refresh();
       case api.AppEvent_VoiceChanged():
         voice.refresh();
+      case api.AppEvent_DevicesChanged():
+        devices.read();
     }
   }
 
@@ -190,6 +194,11 @@ class Core {
     await work.openLastFiles();
     await work.openAsked();
     unawaited(askOpenWith());
+    // When other computers may open terminals here, this one listens for
+    // them, and that needs the vault: it opens now, from the keychain when
+    // it was kept unlocked.
+    devices.read();
+    if (devices.allowed && !testing) unawaited(vault.open());
   }
 
   Future<void> _peekAccount() async {
@@ -229,6 +238,8 @@ class Core {
     work.openWaitingPins();
     // The account's themes and fonts may be readable only now.
     unawaited(pullLook());
+    // The other computers are known only with the vault open.
+    unawaited(devices.refresh());
   }
 }
 
@@ -893,6 +904,23 @@ class Workspace extends ChangeNotifier {
     }
   }
 
+  /// A terminal on another of the user's computers.
+  TermTab? openDevice(String id, String name) {
+    try {
+      return _add(_device(id, name));
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+      return null;
+    }
+  }
+
+  TermController _device(String id, String name) => TermController(
+    term.termOpenDevice(deviceId: id, label: name),
+    label: name,
+    local: false,
+    deviceId: id,
+  );
+
   TermController _ssh(String hostId, String label) => TermController(
     term.termOpenSsh(hostId: hostId, label: label),
     label: label,
@@ -909,8 +937,11 @@ class Workspace extends ChangeNotifier {
     final TermController made;
     try {
       final host = from.hostId;
+      final device = from.deviceId;
       if (host != null) {
         made = _ssh(host, from.label);
+      } else if (device != null) {
+        made = _device(device, from.label);
       } else if (from.local) {
         // The shell's real folder, which is known even without command blocks.
         made = TermController(

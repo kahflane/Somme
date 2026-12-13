@@ -91,6 +91,9 @@ pub enum PromptKindDto {
     Passphrase { key_label: String },
     KeyboardInteractive { name: String, instructions: String, prompts: Vec<KeyboardPromptDto> },
     HostKey { host: String, port: u16, key_type: String, fingerprint: String, previous_fingerprint: Option<String> },
+    /// Another computer of the same account asks to open a terminal here.
+    /// Reply `Accept` for this once, `Answers(["always"])` for good.
+    Device { name: String, os: String },
 }
 
 impl From<PromptKind> for PromptKindDto {
@@ -106,6 +109,7 @@ impl From<PromptKind> for PromptKindDto {
             PromptKind::HostKey { host, port, key_type, fingerprint, previous_fingerprint } => {
                 Self::HostKey { host, port, key_type, fingerprint, previous_fingerprint }
             }
+            PromptKind::Device { name, os } => Self::Device { name, os },
         }
     }
 }
@@ -135,6 +139,9 @@ pub enum AppEvent {
     UpdateChanged,
     /// Voice typing started, stopped or downloaded more: ask `voice_state` again.
     VoiceChanged,
+    /// The user's other computers, or their terminals here, changed: ask
+    /// `devices_now` again.
+    DevicesChanged,
 }
 
 pub struct StartInfo {
@@ -198,7 +205,20 @@ pub async fn start(test_dir: Option<String>) -> Result<StartInfo, ApiError> {
 fn pass_on(event: BackendEvent) {
     let hub = state::events();
     match event {
-        BackendEvent::DataChanged => hub.send(AppEvent::DataChanged),
+        BackendEvent::DataChanged => {
+            hub.send(AppEvent::DataChanged);
+            // A sync may have brought another computer, or this one's
+            // place in the list may be gone.
+            if let Ok(app) = state::app() {
+                if !state::test_mode() {
+                    let devices = app.services.devices.clone();
+                    somme_core::runtime::handle().spawn(async move {
+                        let _ = devices.refresh().await;
+                    });
+                }
+            }
+        }
+        BackendEvent::DevicesChanged => hub.send(AppEvent::DevicesChanged),
         BackendEvent::SyncStatus(sync) => hub.send(AppEvent::SyncStatus(sync.into())),
         BackendEvent::ForwardStopped { rule_id, reason } => {
             hub.send(AppEvent::ForwardStopped { rule_id: rule_id.to_string(), reason });

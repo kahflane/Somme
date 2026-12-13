@@ -289,6 +289,7 @@ class _Sidebar extends StatelessWidget {
                       trailing: count(s) == null ? null : Text(count(s)!, style: t.caption.copyWith(color: t.t3)),
                     ),
                   const Spacer(),
+                  const _VisitRows(),
                   const UpdateRow(),
                   const _SyncRow(),
                   const _AccountRow(),
@@ -348,6 +349,58 @@ class SidebarRow extends StatelessWidget {
               child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
             ),
             ?trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Terminals the user's other computers have open on this one, each with
+/// a way to end it. They show for as long as they are open.
+class _VisitRows extends StatelessWidget {
+  const _VisitRows();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return ValueListenableBuilder(
+      valueListenable: core.devices,
+      builder: (context, _, _) => AnimatedSize(
+        duration: Motion.medium,
+        curve: Motion.easeOut,
+        alignment: Alignment.bottomCenter,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final visit in core.devices.visits)
+              Tooltip(
+                message: 'A terminal on this computer, opened from ${visit.device}. It can run any command here.',
+                waitDuration: const Duration(milliseconds: 500),
+                child: SizedBox(
+                  height: 40,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: Row(
+                      children: [
+                        Icon(LucideIcons.monitorSmartphone, size: 16, color: t.accentText),
+                        const SizedBox(width: 9),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(visit.device, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
+                              Text('In a terminal', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
+                            ],
+                          ),
+                        ),
+                        WButton(label: 'End', height: 22, onTap: () => core.devices.endVisit(visit.id)),
+                      ],
+                    ),
+                  ),
+                ),
+              ).rise(),
           ],
         ),
       ),

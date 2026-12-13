@@ -31,6 +31,9 @@ const PROMPT_TIMEOUT: Duration = Duration::from_secs(300);
 /// Something the backend wants the UI to know about.
 pub enum BackendEvent {
     DataChanged,
+    /// The user's other computers, or the terminals they have open here,
+    /// changed.
+    DevicesChanged,
     SyncStatus(SyncState),
     ForwardStopped { rule_id: Id, reason: Option<String> },
     Prompt(PromptRequest),
@@ -178,6 +181,8 @@ pub struct Services {
     pub sync: Arc<SyncService>,
     pub import: Arc<ImportService>,
     pub preferences: Arc<PreferenceService>,
+    /// Terminals on the user's other computers, and theirs here.
+    pub devices: Arc<crate::devices::Devices>,
     sync_gateway: Arc<TursoSync>,
     publisher: Arc<dyn EventPublisher>,
 }
@@ -233,6 +238,7 @@ impl Services {
         let repo = Arc::new(SqlRepository::new(sync_gateway.store()));
 
         let publisher: Arc<dyn EventPublisher> = Arc::new(ChannelEvents(events.clone()));
+        let changes = events.clone();
         let prompter: Arc<dyn Prompter> = Arc::new(ChannelPrompter(events));
         let ssh: Arc<dyn SshGateway> = Arc::new(RusshGateway);
 
@@ -244,7 +250,7 @@ impl Services {
         let links = Arc::new(Links::new(repo.clone(), repo.clone(), repo.clone()));
         let ctx = ConnectContext {
             prompter: prompter.clone(),
-            verifier: Arc::new(KnownHostsVerifier::new(repo.clone(), prompter)),
+            verifier: Arc::new(KnownHostsVerifier::new(repo.clone(), prompter.clone())),
         };
         let planner = Arc::new(ConnectionPlanner::new(
             repo.clone(),
@@ -279,6 +285,27 @@ impl Services {
             Arc::new(NativePtyGateway),
             ctx.clone(),
         ));
+        let preferences = Arc::new(PreferenceService::new(repo.clone()));
+        // A copy someone runs on a folder of its own still reaches their
+        // other computers; tests stay on this one.
+        let network = if test_mode && std::env::var_os("SOMME_DATA_DIR").is_none() {
+            crate::devices::Network::Loopback
+        } else {
+            crate::devices::Network::Internet
+        };
+        let devices = crate::devices::Devices::new(
+            &data_dir,
+            network,
+            vault.clone(),
+            preferences.clone(),
+            Arc::new(NativePtyGateway),
+            prompter,
+            move || {
+                let _ = changes.unbounded_send(BackendEvent::DevicesChanged);
+            },
+        )
+        .context("cannot set up this computer's key")?;
+        sessions.set_devices(devices.clone());
         let import = Arc::new(ImportService::new(
             Arc::new(OpenSshConfigSource::user_default()),
             hosts.clone(),
@@ -298,7 +325,8 @@ impl Services {
             data_dir,
             groups: Arc::new(GroupService::new(repo.clone(), links.clone())),
             identities: Arc::new(IdentityService::new(repo.clone(), vault.clone(), links)),
-            preferences: Arc::new(PreferenceService::new(repo.clone())),
+            preferences,
+            devices,
             automations: Arc::new(AutomationService::new(repo.clone(), vault.clone())),
             scripts: Arc::new(ScriptService::new(planner.clone(), ssh.clone(), repo.clone())),
             known_hosts: Arc::new(KnownHostService::new(repo)),
@@ -326,5 +354,6 @@ impl Services {
     pub async fn shutdown(&self) {
         self.sessions.close_all().await;
         self.forwards.stop_all().await;
+        self.devices.close().await;
     }
 }

@@ -1,11 +1,14 @@
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use dashmap::DashMap;
 use somme_domain::{Id, new_id};
 
 use crate::error::{AppError, AppResult};
-use crate::ports::{ConnectContext, OutputSink, PtyGateway, RemoteFs, ShellOptions, SshGateway, TermSize, Terminal};
+use crate::ports::{
+    ConnectContext, DeviceGateway, GatewayError, OutputSink, PtyGateway, RemoteFs, ShellOptions, SshGateway, TermSize,
+    Terminal,
+};
 use crate::services::{ConnectionPlanner, SnippetService};
 
 type Sessions = Arc<DashMap<Id, Arc<dyn Terminal>>>;
@@ -34,6 +37,7 @@ pub struct SessionService {
     pty: Arc<dyn PtyGateway>,
     ctx: ConnectContext,
     sessions: Sessions,
+    devices: OnceLock<Arc<dyn DeviceGateway>>,
 }
 
 impl SessionService {
@@ -51,7 +55,29 @@ impl SessionService {
             pty,
             ctx,
             sessions: Arc::new(DashMap::new()),
+            devices: OnceLock::new(),
         }
+    }
+
+    /// Where shells on the user's other computers come from. Set once.
+    pub fn set_devices(&self, devices: Arc<dyn DeviceGateway>) {
+        let _ = self.devices.set(devices);
+    }
+
+    /// Opens a shell on another computer of the same account.
+    pub async fn open_device<F>(&self, device: &str, size: TermSize, marks: Option<&str>, make_sink: F) -> AppResult<Id>
+    where
+        F: FnOnce(Id) -> Arc<dyn OutputSink>,
+    {
+        let devices = self
+            .devices
+            .get()
+            .ok_or_else(|| GatewayError::Connection("terminals on other computers are not available here".into()))?;
+        let id = new_id();
+        let sink = self.track(id, make_sink(id));
+        let terminal = devices.shell(device, size, marks, sink).await?;
+        self.sessions.insert(id, terminal);
+        Ok(id)
     }
 
     /// Opens a shell on a host. `marks` is the secret for Somme's shell hooks.

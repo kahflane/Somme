@@ -55,7 +55,7 @@ extension AppEventPatterns on AppEvent {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AppEvent_DataChanged value)?  dataChanged,TResult Function( AppEvent_SyncStatus value)?  syncStatus,TResult Function( AppEvent_ForwardStopped value)?  forwardStopped,TResult Function( AppEvent_Prompt value)?  prompt,TResult Function( AppEvent_TermChanged value)?  termChanged,TResult Function( AppEvent_TermSignal value)?  termSignal,TResult Function( AppEvent_TermClipboard value)?  termClipboard,TResult Function( AppEvent_UpdateChanged value)?  updateChanged,TResult Function( AppEvent_VoiceChanged value)?  voiceChanged,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AppEvent_DataChanged value)?  dataChanged,TResult Function( AppEvent_SyncStatus value)?  syncStatus,TResult Function( AppEvent_ForwardStopped value)?  forwardStopped,TResult Function( AppEvent_Prompt value)?  prompt,TResult Function( AppEvent_TermChanged value)?  termChanged,TResult Function( AppEvent_TermSignal value)?  termSignal,TResult Function( AppEvent_TermClipboard value)?  termClipboard,TResult Function( AppEvent_UpdateChanged value)?  updateChanged,TResult Function( AppEvent_VoiceChanged value)?  voiceChanged,TResult Function( AppEvent_DevicesChanged value)?  devicesChanged,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case AppEvent_DataChanged() when dataChanged != null:
@@ -67,7 +67,8 @@ return termChanged(_that);case AppEvent_TermSignal() when termSignal != null:
 return termSignal(_that);case AppEvent_TermClipboard() when termClipboard != null:
 return termClipboard(_that);case AppEvent_UpdateChanged() when updateChanged != null:
 return updateChanged(_that);case AppEvent_VoiceChanged() when voiceChanged != null:
-return voiceChanged(_that);case _:
+return voiceChanged(_that);case AppEvent_DevicesChanged() when devicesChanged != null:
+return devicesChanged(_that);case _:
   return orElse();
 
 }
@@ -85,7 +86,7 @@ return voiceChanged(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AppEvent_DataChanged value)  dataChanged,required TResult Function( AppEvent_SyncStatus value)  syncStatus,required TResult Function( AppEvent_ForwardStopped value)  forwardStopped,required TResult Function( AppEvent_Prompt value)  prompt,required TResult Function( AppEvent_TermChanged value)  termChanged,required TResult Function( AppEvent_TermSignal value)  termSignal,required TResult Function( AppEvent_TermClipboard value)  termClipboard,required TResult Function( AppEvent_UpdateChanged value)  updateChanged,required TResult Function( AppEvent_VoiceChanged value)  voiceChanged,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AppEvent_DataChanged value)  dataChanged,required TResult Function( AppEvent_SyncStatus value)  syncStatus,required TResult Function( AppEvent_ForwardStopped value)  forwardStopped,required TResult Function( AppEvent_Prompt value)  prompt,required TResult Function( AppEvent_TermChanged value)  termChanged,required TResult Function( AppEvent_TermSignal value)  termSignal,required TResult Function( AppEvent_TermClipboard value)  termClipboard,required TResult Function( AppEvent_UpdateChanged value)  updateChanged,required TResult Function( AppEvent_VoiceChanged value)  voiceChanged,required TResult Function( AppEvent_DevicesChanged value)  devicesChanged,}){
 final _that = this;
 switch (_that) {
 case AppEvent_DataChanged():
@@ -97,7 +98,8 @@ return termChanged(_that);case AppEvent_TermSignal():
 return termSignal(_that);case AppEvent_TermClipboard():
 return termClipboard(_that);case AppEvent_UpdateChanged():
 return updateChanged(_that);case AppEvent_VoiceChanged():
-return voiceChanged(_that);}
+return voiceChanged(_that);case AppEvent_DevicesChanged():
+return devicesChanged(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -111,7 +113,7 @@ return voiceChanged(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AppEvent_DataChanged value)?  dataChanged,TResult? Function( AppEvent_SyncStatus value)?  syncStatus,TResult? Function( AppEvent_ForwardStopped value)?  forwardStopped,TResult? Function( AppEvent_Prompt value)?  prompt,TResult? Function( AppEvent_TermChanged value)?  termChanged,TResult? Function( AppEvent_TermSignal value)?  termSignal,TResult? Function( AppEvent_TermClipboard value)?  termClipboard,TResult? Function( AppEvent_UpdateChanged value)?  updateChanged,TResult? Function( AppEvent_VoiceChanged value)?  voiceChanged,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AppEvent_DataChanged value)?  dataChanged,TResult? Function( AppEvent_SyncStatus value)?  syncStatus,TResult? Function( AppEvent_ForwardStopped value)?  forwardStopped,TResult? Function( AppEvent_Prompt value)?  prompt,TResult? Function( AppEvent_TermChanged value)?  termChanged,TResult? Function( AppEvent_TermSignal value)?  termSignal,TResult? Function( AppEvent_TermClipboard value)?  termClipboard,TResult? Function( AppEvent_UpdateChanged value)?  updateChanged,TResult? Function( AppEvent_VoiceChanged value)?  voiceChanged,TResult? Function( AppEvent_DevicesChanged value)?  devicesChanged,}){
 final _that = this;
 switch (_that) {
 case AppEvent_DataChanged() when dataChanged != null:
@@ -123,7 +125,8 @@ return termChanged(_that);case AppEvent_TermSignal() when termSignal != null:
 return termSignal(_that);case AppEvent_TermClipboard() when termClipboard != null:
 return termClipboard(_that);case AppEvent_UpdateChanged() when updateChanged != null:
 return updateChanged(_that);case AppEvent_VoiceChanged() when voiceChanged != null:
-return voiceChanged(_that);case _:
+return voiceChanged(_that);case AppEvent_DevicesChanged() when devicesChanged != null:
+return devicesChanged(_that);case _:
   return null;
 
 }
@@ -140,7 +143,7 @@ return voiceChanged(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  dataChanged,TResult Function( SyncStatusDto field0)?  syncStatus,TResult Function( String ruleId,  String? reason)?  forwardStopped,TResult Function( int id,  String title,  PromptKindDto kind)?  prompt,TResult Function( int id)?  termChanged,TResult Function( int id,  TermSignal signal)?  termSignal,TResult Function( int id,  String text)?  termClipboard,TResult Function()?  updateChanged,TResult Function()?  voiceChanged,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  dataChanged,TResult Function( SyncStatusDto field0)?  syncStatus,TResult Function( String ruleId,  String? reason)?  forwardStopped,TResult Function( int id,  String title,  PromptKindDto kind)?  prompt,TResult Function( int id)?  termChanged,TResult Function( int id,  TermSignal signal)?  termSignal,TResult Function( int id,  String text)?  termClipboard,TResult Function()?  updateChanged,TResult Function()?  voiceChanged,TResult Function()?  devicesChanged,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case AppEvent_DataChanged() when dataChanged != null:
 return dataChanged();case AppEvent_SyncStatus() when syncStatus != null:
@@ -151,7 +154,8 @@ return termChanged(_that.id);case AppEvent_TermSignal() when termSignal != null:
 return termSignal(_that.id,_that.signal);case AppEvent_TermClipboard() when termClipboard != null:
 return termClipboard(_that.id,_that.text);case AppEvent_UpdateChanged() when updateChanged != null:
 return updateChanged();case AppEvent_VoiceChanged() when voiceChanged != null:
-return voiceChanged();case _:
+return voiceChanged();case AppEvent_DevicesChanged() when devicesChanged != null:
+return devicesChanged();case _:
   return orElse();
 
 }
@@ -169,7 +173,7 @@ return voiceChanged();case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  dataChanged,required TResult Function( SyncStatusDto field0)  syncStatus,required TResult Function( String ruleId,  String? reason)  forwardStopped,required TResult Function( int id,  String title,  PromptKindDto kind)  prompt,required TResult Function( int id)  termChanged,required TResult Function( int id,  TermSignal signal)  termSignal,required TResult Function( int id,  String text)  termClipboard,required TResult Function()  updateChanged,required TResult Function()  voiceChanged,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  dataChanged,required TResult Function( SyncStatusDto field0)  syncStatus,required TResult Function( String ruleId,  String? reason)  forwardStopped,required TResult Function( int id,  String title,  PromptKindDto kind)  prompt,required TResult Function( int id)  termChanged,required TResult Function( int id,  TermSignal signal)  termSignal,required TResult Function( int id,  String text)  termClipboard,required TResult Function()  updateChanged,required TResult Function()  voiceChanged,required TResult Function()  devicesChanged,}) {final _that = this;
 switch (_that) {
 case AppEvent_DataChanged():
 return dataChanged();case AppEvent_SyncStatus():
@@ -180,7 +184,8 @@ return termChanged(_that.id);case AppEvent_TermSignal():
 return termSignal(_that.id,_that.signal);case AppEvent_TermClipboard():
 return termClipboard(_that.id,_that.text);case AppEvent_UpdateChanged():
 return updateChanged();case AppEvent_VoiceChanged():
-return voiceChanged();}
+return voiceChanged();case AppEvent_DevicesChanged():
+return devicesChanged();}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -194,7 +199,7 @@ return voiceChanged();}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  dataChanged,TResult? Function( SyncStatusDto field0)?  syncStatus,TResult? Function( String ruleId,  String? reason)?  forwardStopped,TResult? Function( int id,  String title,  PromptKindDto kind)?  prompt,TResult? Function( int id)?  termChanged,TResult? Function( int id,  TermSignal signal)?  termSignal,TResult? Function( int id,  String text)?  termClipboard,TResult? Function()?  updateChanged,TResult? Function()?  voiceChanged,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  dataChanged,TResult? Function( SyncStatusDto field0)?  syncStatus,TResult? Function( String ruleId,  String? reason)?  forwardStopped,TResult? Function( int id,  String title,  PromptKindDto kind)?  prompt,TResult? Function( int id)?  termChanged,TResult? Function( int id,  TermSignal signal)?  termSignal,TResult? Function( int id,  String text)?  termClipboard,TResult? Function()?  updateChanged,TResult? Function()?  voiceChanged,TResult? Function()?  devicesChanged,}) {final _that = this;
 switch (_that) {
 case AppEvent_DataChanged() when dataChanged != null:
 return dataChanged();case AppEvent_SyncStatus() when syncStatus != null:
@@ -205,7 +210,8 @@ return termChanged(_that.id);case AppEvent_TermSignal() when termSignal != null:
 return termSignal(_that.id,_that.signal);case AppEvent_TermClipboard() when termClipboard != null:
 return termClipboard(_that.id,_that.text);case AppEvent_UpdateChanged() when updateChanged != null:
 return updateChanged();case AppEvent_VoiceChanged() when voiceChanged != null:
-return voiceChanged();case _:
+return voiceChanged();case AppEvent_DevicesChanged() when devicesChanged != null:
+return devicesChanged();case _:
   return null;
 
 }
@@ -725,6 +731,38 @@ String toString() {
 
 
 /// @nodoc
+
+
+class AppEvent_DevicesChanged extends AppEvent {
+  const AppEvent_DevicesChanged(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AppEvent_DevicesChanged);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'AppEvent.devicesChanged()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
 mixin _$PromptKindDto {
 
 
@@ -768,14 +806,15 @@ extension PromptKindDtoPatterns on PromptKindDto {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PromptKindDto_Password value)?  password,TResult Function( PromptKindDto_Passphrase value)?  passphrase,TResult Function( PromptKindDto_KeyboardInteractive value)?  keyboardInteractive,TResult Function( PromptKindDto_HostKey value)?  hostKey,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( PromptKindDto_Password value)?  password,TResult Function( PromptKindDto_Passphrase value)?  passphrase,TResult Function( PromptKindDto_KeyboardInteractive value)?  keyboardInteractive,TResult Function( PromptKindDto_HostKey value)?  hostKey,TResult Function( PromptKindDto_Device value)?  device,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case PromptKindDto_Password() when password != null:
 return password(_that);case PromptKindDto_Passphrase() when passphrase != null:
 return passphrase(_that);case PromptKindDto_KeyboardInteractive() when keyboardInteractive != null:
 return keyboardInteractive(_that);case PromptKindDto_HostKey() when hostKey != null:
-return hostKey(_that);case _:
+return hostKey(_that);case PromptKindDto_Device() when device != null:
+return device(_that);case _:
   return orElse();
 
 }
@@ -793,14 +832,15 @@ return hostKey(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PromptKindDto_Password value)  password,required TResult Function( PromptKindDto_Passphrase value)  passphrase,required TResult Function( PromptKindDto_KeyboardInteractive value)  keyboardInteractive,required TResult Function( PromptKindDto_HostKey value)  hostKey,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( PromptKindDto_Password value)  password,required TResult Function( PromptKindDto_Passphrase value)  passphrase,required TResult Function( PromptKindDto_KeyboardInteractive value)  keyboardInteractive,required TResult Function( PromptKindDto_HostKey value)  hostKey,required TResult Function( PromptKindDto_Device value)  device,}){
 final _that = this;
 switch (_that) {
 case PromptKindDto_Password():
 return password(_that);case PromptKindDto_Passphrase():
 return passphrase(_that);case PromptKindDto_KeyboardInteractive():
 return keyboardInteractive(_that);case PromptKindDto_HostKey():
-return hostKey(_that);}
+return hostKey(_that);case PromptKindDto_Device():
+return device(_that);}
 }
 /// A variant of `map` that fallback to returning `null`.
 ///
@@ -814,14 +854,15 @@ return hostKey(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PromptKindDto_Password value)?  password,TResult? Function( PromptKindDto_Passphrase value)?  passphrase,TResult? Function( PromptKindDto_KeyboardInteractive value)?  keyboardInteractive,TResult? Function( PromptKindDto_HostKey value)?  hostKey,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( PromptKindDto_Password value)?  password,TResult? Function( PromptKindDto_Passphrase value)?  passphrase,TResult? Function( PromptKindDto_KeyboardInteractive value)?  keyboardInteractive,TResult? Function( PromptKindDto_HostKey value)?  hostKey,TResult? Function( PromptKindDto_Device value)?  device,}){
 final _that = this;
 switch (_that) {
 case PromptKindDto_Password() when password != null:
 return password(_that);case PromptKindDto_Passphrase() when passphrase != null:
 return passphrase(_that);case PromptKindDto_KeyboardInteractive() when keyboardInteractive != null:
 return keyboardInteractive(_that);case PromptKindDto_HostKey() when hostKey != null:
-return hostKey(_that);case _:
+return hostKey(_that);case PromptKindDto_Device() when device != null:
+return device(_that);case _:
   return null;
 
 }
@@ -838,13 +879,14 @@ return hostKey(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String username,  String host)?  password,TResult Function( String keyLabel)?  passphrase,TResult Function( String name,  String instructions,  List<KeyboardPromptDto> prompts)?  keyboardInteractive,TResult Function( String host,  int port,  String keyType,  String fingerprint,  String? previousFingerprint)?  hostKey,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function( String username,  String host)?  password,TResult Function( String keyLabel)?  passphrase,TResult Function( String name,  String instructions,  List<KeyboardPromptDto> prompts)?  keyboardInteractive,TResult Function( String host,  int port,  String keyType,  String fingerprint,  String? previousFingerprint)?  hostKey,TResult Function( String name,  String os)?  device,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case PromptKindDto_Password() when password != null:
 return password(_that.username,_that.host);case PromptKindDto_Passphrase() when passphrase != null:
 return passphrase(_that.keyLabel);case PromptKindDto_KeyboardInteractive() when keyboardInteractive != null:
 return keyboardInteractive(_that.name,_that.instructions,_that.prompts);case PromptKindDto_HostKey() when hostKey != null:
-return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previousFingerprint);case _:
+return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previousFingerprint);case PromptKindDto_Device() when device != null:
+return device(_that.name,_that.os);case _:
   return orElse();
 
 }
@@ -862,13 +904,14 @@ return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previ
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String username,  String host)  password,required TResult Function( String keyLabel)  passphrase,required TResult Function( String name,  String instructions,  List<KeyboardPromptDto> prompts)  keyboardInteractive,required TResult Function( String host,  int port,  String keyType,  String fingerprint,  String? previousFingerprint)  hostKey,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function( String username,  String host)  password,required TResult Function( String keyLabel)  passphrase,required TResult Function( String name,  String instructions,  List<KeyboardPromptDto> prompts)  keyboardInteractive,required TResult Function( String host,  int port,  String keyType,  String fingerprint,  String? previousFingerprint)  hostKey,required TResult Function( String name,  String os)  device,}) {final _that = this;
 switch (_that) {
 case PromptKindDto_Password():
 return password(_that.username,_that.host);case PromptKindDto_Passphrase():
 return passphrase(_that.keyLabel);case PromptKindDto_KeyboardInteractive():
 return keyboardInteractive(_that.name,_that.instructions,_that.prompts);case PromptKindDto_HostKey():
-return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previousFingerprint);}
+return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previousFingerprint);case PromptKindDto_Device():
+return device(_that.name,_that.os);}
 }
 /// A variant of `when` that fallback to returning `null`
 ///
@@ -882,13 +925,14 @@ return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previ
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String username,  String host)?  password,TResult? Function( String keyLabel)?  passphrase,TResult? Function( String name,  String instructions,  List<KeyboardPromptDto> prompts)?  keyboardInteractive,TResult? Function( String host,  int port,  String keyType,  String fingerprint,  String? previousFingerprint)?  hostKey,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function( String username,  String host)?  password,TResult? Function( String keyLabel)?  passphrase,TResult? Function( String name,  String instructions,  List<KeyboardPromptDto> prompts)?  keyboardInteractive,TResult? Function( String host,  int port,  String keyType,  String fingerprint,  String? previousFingerprint)?  hostKey,TResult? Function( String name,  String os)?  device,}) {final _that = this;
 switch (_that) {
 case PromptKindDto_Password() when password != null:
 return password(_that.username,_that.host);case PromptKindDto_Passphrase() when passphrase != null:
 return passphrase(_that.keyLabel);case PromptKindDto_KeyboardInteractive() when keyboardInteractive != null:
 return keyboardInteractive(_that.name,_that.instructions,_that.prompts);case PromptKindDto_HostKey() when hostKey != null:
-return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previousFingerprint);case _:
+return hostKey(_that.host,_that.port,_that.keyType,_that.fingerprint,_that.previousFingerprint);case PromptKindDto_Device() when device != null:
+return device(_that.name,_that.os);case _:
   return null;
 
 }
@@ -1174,6 +1218,74 @@ as int,keyType: null == keyType ? _self.keyType : keyType // ignore: cast_nullab
 as String,fingerprint: null == fingerprint ? _self.fingerprint : fingerprint // ignore: cast_nullable_to_non_nullable
 as String,previousFingerprint: freezed == previousFingerprint ? _self.previousFingerprint : previousFingerprint // ignore: cast_nullable_to_non_nullable
 as String?,
+  ));
+}
+
+
+}
+
+/// @nodoc
+
+
+class PromptKindDto_Device extends PromptKindDto {
+  const PromptKindDto_Device({required this.name, required this.os}): super._();
+  
+
+ final  String name;
+ final  String os;
+
+/// Create a copy of PromptKindDto
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$PromptKindDto_DeviceCopyWith<PromptKindDto_Device> get copyWith => _$PromptKindDto_DeviceCopyWithImpl<PromptKindDto_Device>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is PromptKindDto_Device&&(identical(other.name, name) || other.name == name)&&(identical(other.os, os) || other.os == os));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,name,os);
+
+@override
+String toString() {
+  return 'PromptKindDto.device(name: $name, os: $os)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $PromptKindDto_DeviceCopyWith<$Res> implements $PromptKindDtoCopyWith<$Res> {
+  factory $PromptKindDto_DeviceCopyWith(PromptKindDto_Device value, $Res Function(PromptKindDto_Device) _then) = _$PromptKindDto_DeviceCopyWithImpl;
+@useResult
+$Res call({
+ String name, String os
+});
+
+
+
+
+}
+/// @nodoc
+class _$PromptKindDto_DeviceCopyWithImpl<$Res>
+    implements $PromptKindDto_DeviceCopyWith<$Res> {
+  _$PromptKindDto_DeviceCopyWithImpl(this._self, this._then);
+
+  final PromptKindDto_Device _self;
+  final $Res Function(PromptKindDto_Device) _then;
+
+/// Create a copy of PromptKindDto
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? name = null,Object? os = null,}) {
+  return _then(PromptKindDto_Device(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,os: null == os ? _self.os : os // ignore: cast_nullable_to_non_nullable
+as String,
   ));
 }
 

@@ -49,6 +49,20 @@ pub struct ShellOptions<'a> {
     pub marks: Option<&'a str>,
 }
 
+/// Shells on the user's other computers, signed in to the same account.
+#[async_trait]
+pub trait DeviceGateway: Send + Sync {
+    /// Opens a shell on the computer with this id. `marks` is the secret for
+    /// Somme's shell hooks there.
+    async fn shell(
+        &self,
+        device: &str,
+        size: TermSize,
+        marks: Option<&str>,
+        sink: Arc<dyn OutputSink>,
+    ) -> Result<Arc<dyn Terminal>, GatewayError>;
+}
+
 pub trait PtyGateway: Send + Sync {
     /// Starts the user's shell.
     fn spawn(

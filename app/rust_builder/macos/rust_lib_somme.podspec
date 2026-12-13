@@ -24,7 +24,9 @@ A new Flutter FFI plugin project.
   # screen capture reads video frames, typing reads the keyboard layout,
   # voice typing opens the microphone, and its speech model does its sums
   # with Accelerate and on the graphics card with Metal.
-  s.frameworks = 'CoreMedia', 'Carbon', 'CoreAudio', 'AudioToolbox', 'Accelerate', 'Metal', 'MetalKit'
+  # SystemConfiguration: iroh, which links the user's computers, reads the
+  # network setup with it.
+  s.frameworks = 'CoreMedia', 'Carbon', 'CoreAudio', 'AudioToolbox', 'Accelerate', 'Metal', 'MetalKit', 'SystemConfiguration'
   # The speech model is C++.
   s.libraries = 'c++'
 

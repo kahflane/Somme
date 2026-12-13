@@ -27,6 +27,13 @@ pub enum PromptKind {
         fingerprint: String,
         previous_fingerprint: Option<String>,
     },
+    /// Another computer on the same account asks to open a terminal here.
+    /// `Accept` allows it this once, `Answers(["always"])` from now on, and
+    /// `Cancel` says no.
+    Device {
+        name: String,
+        os: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

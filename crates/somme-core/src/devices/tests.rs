@@ -1,0 +1,232 @@
+//! Two or three computers in one test: each its own key and folder, the
+//! account's synced data shared, and links over this computer only.
+
+use std::collections::VecDeque;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::time::Duration;
+
+use async_trait::async_trait;
+use futures::channel::mpsc;
+use somme_application::ports::{DeviceGateway, GatewayError, PromptAnswer, PromptKind, TermSize};
+use somme_infrastructure::pty::NativePtyGateway;
+
+use super::*;
+use crate::services::Services;
+
+/// Answers the questions a computer asks its person, in order.
+#[derive(Default)]
+struct Person {
+    answers: Mutex<VecDeque<PromptAnswer>>,
+    asked: AtomicUsize,
+}
+
+impl Person {
+    fn says(answers: &[PromptAnswer]) -> Arc<Self> {
+        Arc::new(Self {
+            answers: Mutex::new(answers.iter().cloned().collect()),
+            asked: AtomicUsize::new(0),
+        })
+    }
+}
+
+#[async_trait]
+impl Prompter for Person {
+    async fn ask(&self, _title: &str, kind: PromptKind) -> PromptAnswer {
+        assert!(matches!(kind, PromptKind::Device { .. }));
+        self.asked.fetch_add(1, Ordering::SeqCst);
+        self.answers.lock().pop_front().unwrap_or(PromptAnswer::Cancel)
+    }
+}
+
+/// What a terminal here shows.
+#[derive(Default)]
+struct Screen {
+    bytes: Mutex<Vec<u8>>,
+    closed: Mutex<Option<Option<String>>>,
+}
+
+impl OutputSink for Screen {
+    fn data(&self, bytes: &[u8]) {
+        self.bytes.lock().extend_from_slice(bytes);
+    }
+
+    fn closed(&self, reason: Option<String>) {
+        *self.closed.lock() = Some(reason);
+    }
+}
+
+impl Screen {
+    fn text(&self) -> String {
+        String::from_utf8_lossy(&self.bytes.lock()).into_owned()
+    }
+}
+
+async fn until(what: &str, mut done: impl FnMut() -> bool) {
+    for _ in 0..200 {
+        if done() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("waited 10 s for {what}");
+}
+
+/// An account: its vault, opened with the master password, and its synced data.
+struct Account {
+    services: Services,
+    _dir: tempfile::TempDir,
+}
+
+async fn open_account(password: &str) -> Account {
+    let dir = tempfile::tempdir().unwrap();
+    let (events, _) = mpsc::unbounded();
+    let services = Services::build_at(dir.path().to_owned(), true, events).await.unwrap();
+    services.vault.setup(password, false).await.unwrap();
+    Account { services, _dir: dir }
+}
+
+/// A computer signed in to `account`, in a folder of its own.
+fn computer(account: &Account, person: Arc<Person>) -> (Arc<Devices>, tempfile::TempDir) {
+    computer_with(&account.services.vault, &account.services.preferences, person)
+}
+
+/// A computer with this vault, writing into this synced data.
+fn computer_with(
+    vault: &Arc<VaultService>,
+    preferences: &Arc<PreferenceService>,
+    person: Arc<Person>,
+) -> (Arc<Devices>, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let devices = Devices::new(
+        dir.path(),
+        Network::Loopback,
+        vault.clone(),
+        preferences.clone(),
+        Arc::new(NativePtyGateway),
+        person,
+        || {},
+    )
+    .unwrap();
+    (devices, dir)
+}
+
+const SIZE: TermSize = TermSize { cols: 80, rows: 24 };
+
+fn why(err: GatewayError) -> String {
+    err.to_string()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_runs_on_the_other_computer_and_is_remembered() {
+    let account = open_account("correct horse").await;
+    let (here, _a) = computer(&account, Person::says(&[]));
+    let person_there = Person::says(&[PromptAnswer::Accept, PromptAnswer::Answers(vec!["always".into()])]);
+    let (there, _b) = computer(&account, person_there.clone());
+    there.set_allowed(true).await.unwrap();
+    there.refresh().await.unwrap();
+    here.refresh().await.unwrap();
+    assert_eq!(here.list().iter().map(|device| device.id.clone()).collect::<Vec<_>>(), [there.id()]);
+    here.learn(there.address().await.unwrap());
+
+    for (round, asks) in [(1, 1), (2, 2), (3, 2)] {
+        let screen = Arc::new(Screen::default());
+        let terminal = here.shell(&there.id(), SIZE, None, screen.clone()).await.unwrap();
+        assert_eq!(person_there.asked.load(Ordering::SeqCst), asks, "round {round}");
+        until("one terminal open there", || there.visits().len() == 1).await;
+        assert_eq!(there.visits()[0].device, here.name());
+        terminal.write(format!("echo round-$((40+{round}))\r").as_bytes()).await.unwrap();
+        until("the shell there to answer", || screen.text().contains(&format!("round-{}", 40 + round))).await;
+        terminal.close().await;
+        until("the terminal there to end", || there.visits().is_empty()).await;
+    }
+    // Said "always" the second time.
+    assert_eq!(there.approved().iter().map(|device| device.id.clone()).collect::<Vec<_>>(), [here.id()]);
+    there.forget(&here.id()).unwrap();
+    assert!(there.approved().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn off_unless_turned_on_and_no_means_no() {
+    let account = open_account("correct horse").await;
+    let (here, _a) = computer(&account, Person::says(&[]));
+    let (there, _b) = computer(&account, Person::says(&[PromptAnswer::Cancel]));
+    there.refresh().await.unwrap();
+    here.refresh().await.unwrap();
+    here.learn(there.address().await.unwrap());
+
+    let off = here.shell(&there.id(), SIZE, None, Arc::new(Screen::default())).await.err().map(why).unwrap();
+    assert!(off.contains("are off on"), "{off}");
+
+    there.set_allowed(true).await.unwrap();
+    let no = here.shell(&there.id(), SIZE, None, Arc::new(Screen::default())).await.err().map(why).unwrap();
+    assert!(no.contains("said no"), "{no}");
+    assert!(there.visits().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ending_it_there_closes_it_here() {
+    let account = open_account("correct horse").await;
+    let (here, _a) = computer(&account, Person::says(&[]));
+    let (there, _b) = computer(&account, Person::says(&[PromptAnswer::Accept]));
+    there.set_allowed(true).await.unwrap();
+    there.refresh().await.unwrap();
+    here.refresh().await.unwrap();
+    here.learn(there.address().await.unwrap());
+
+    let screen = Arc::new(Screen::default());
+    let _terminal = here.shell(&there.id(), SIZE, None, screen.clone()).await.unwrap();
+    until("one terminal open there", || there.visits().len() == 1).await;
+    there.end_visit(there.visits()[0].id);
+    until("the screen here to close", || screen.closed.lock().is_some()).await;
+    let reason = screen.closed.lock().clone().flatten().unwrap_or_default();
+    assert!(reason.ends_with("ended it."), "{reason}");
+    until("the visit to go", || there.visits().is_empty()).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_computer_without_the_master_password_is_not_let_in() {
+    let account = open_account("correct horse").await;
+    let (there, _b) = computer(&account, Person::says(&[PromptAnswer::Answers(vec!["always".into()])]));
+    there.set_allowed(true).await.unwrap();
+    there.refresh().await.unwrap();
+
+    // Someone who can write the account's synced data, but has another
+    // master password: their computer writes itself into the same list.
+    let other = open_account("battery staple").await;
+    let (stranger, _c) = computer_with(&other.services.vault, &account.services.preferences, Person::says(&[]));
+    stranger.refresh().await.unwrap();
+    there.refresh().await.unwrap();
+    assert!(there.list().is_empty(), "the stranger's seal must not open");
+
+    // It asks anyway, by hand.
+    let endpoint = stranger.endpoint().await.unwrap();
+    let link = endpoint.connect(there.address().await.unwrap(), wire::ALPN).await.unwrap();
+    let (mut send, mut recv) = link.open_bi().await.unwrap();
+    wire::write_json(&mut send, wire::Kind::Hello, &wire::Hello { cols: 80, rows: 24, marks: None })
+        .await
+        .unwrap();
+    let (kind, body) = wire::read(&mut recv).await.unwrap().unwrap();
+    assert_eq!(kind, wire::Kind::Answer);
+    let wire::Answer::No { why } = wire::json(&body).unwrap() else {
+        panic!("a stranger was let in");
+    };
+    assert!(why.contains("doesn't know this computer"), "{why}");
+    assert!(there.visits().is_empty());
+}
+
+#[tokio::test]
+async fn a_seal_holds_for_its_own_computer_only() {
+    let account = open_account("correct horse").await;
+    let (here, _a) = computer(&account, Person::says(&[]));
+    let me = here.id();
+    let proof = account.services.vault.seal(&proof_text(&me, "Mac", "macos")).unwrap().into_inner();
+    let entry = Entry {
+        name: "Mac".into(),
+        os: "macos".into(),
+        seen: 0,
+        proof,
+    };
+    assert!(here.opens(&me, &entry));
+    assert!(!here.opens("someone-else", &entry));
+    assert!(!here.opens(&me, &Entry { name: "Renamed".into(), ..entry.clone() }));
+}

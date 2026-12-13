@@ -75,6 +75,7 @@ impl SessionLog {
         let (label, host_id) = match target {
             SessionTarget::Local => ("Local Terminal".to_owned(), None),
             SessionTarget::Ssh { host_id, label } => (label.clone(), Some(host_id.to_string())),
+            SessionTarget::Device { label, .. } => (label.clone(), None),
             SessionTarget::Replay { .. } => return None,
         };
         let started_at = now_secs();

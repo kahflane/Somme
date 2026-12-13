@@ -413,6 +413,10 @@ pub enum PromptKindView {
         fingerprint: String,
         previous_fingerprint: Option<String>,
     },
+    Device {
+        name: String,
+        os: String,
+    },
 }
 
 impl From<PromptKind> for PromptKindView {
@@ -442,6 +446,7 @@ impl From<PromptKind> for PromptKindView {
                 fingerprint,
                 previous_fingerprint,
             },
+            PromptKind::Device { name, os } => Self::Device { name, os },
         }
     }
 }

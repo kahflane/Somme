@@ -62,6 +62,7 @@ pub enum _StatusKind {
 pub enum _TargetKind {
     Local,
     Ssh,
+    Device,
     Replay,
 }
 
@@ -239,6 +240,13 @@ pub fn term_open_local(dir: Option<String>) -> Result<u64, ApiError> {
 #[frb(sync)]
 pub fn term_open_ssh(host_id: String, label: String) -> Result<u64, ApiError> {
     open(SessionTarget::Ssh { host_id: parse_id(&host_id)?, label }, None)
+}
+
+/// Opens a shell on another of the user's computers. The other computer
+/// may ask its person first; the frame's status says how it goes.
+#[frb(sync)]
+pub fn term_open_device(device_id: String, label: String) -> Result<u64, ApiError> {
+    open(SessionTarget::Device { id: device_id, label }, None)
 }
 
 /// Plays back a recorded session from its log file.

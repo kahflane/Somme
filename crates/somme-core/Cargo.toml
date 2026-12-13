@@ -25,6 +25,8 @@ jaq-all = { version = "0.3", default-features = false, features = ["std-all"] }
 markdown = "1"
 mermaid-rs-renderer = { version = "0.3", default-features = false }
 resvg = "0.46"
+iroh = "1.6.0"
+gethostname = "1.1"
 dirs.workspace = true
 # Checks that an update is signed by Somme's makers.
 ed25519-dalek = "3.0"

@@ -61,6 +61,8 @@ pub enum StatusKind {
 pub enum TargetKind {
     Local,
     Ssh,
+    /// A shell on another of the user's computers.
+    Device,
     Replay,
 }
 
@@ -397,6 +399,7 @@ pub fn frame(state: &State, from_block: usize, cursor: CursorShapeSetting, curso
     let (target, host_id) = match &state.target {
         SessionTarget::Local => (TargetKind::Local, None),
         SessionTarget::Ssh { host_id, .. } => (TargetKind::Ssh, Some(host_id.to_string())),
+        SessionTarget::Device { .. } => (TargetKind::Device, None),
         SessionTarget::Replay { .. } => (TargetKind::Replay, None),
     };
     let blocks = state.blocks.as_ref();

@@ -80,6 +80,10 @@ sealed class AppEvent with _$AppEvent {
 
   /// Voice typing started, stopped or downloaded more: ask `voice_state` again.
   const factory AppEvent.voiceChanged() = AppEvent_VoiceChanged;
+
+  /// The user's other computers, or their terminals here, changed: ask
+  /// `devices_now` again.
+  const factory AppEvent.devicesChanged() = AppEvent_DevicesChanged;
 }
 
 class KeyboardPromptDto {
@@ -131,6 +135,10 @@ sealed class PromptKindDto with _$PromptKindDto {
     required String fingerprint,
     String? previousFingerprint,
   }) = PromptKindDto_HostKey;
+
+  /// Another computer of the same account asks to open a terminal here.
+  /// Reply `Accept` for this once, `Answers(["always"])` for good.
+  const factory PromptKindDto.device({required String name, required String os}) = PromptKindDto_Device;
 }
 
 @freezed

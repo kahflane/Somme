@@ -20,6 +20,10 @@ int termOpenLocal({String? dir}) => RustLib.instance.api.crateApiTerminalTermOpe
 /// frame's status says how it goes.
 int termOpenSsh({required String hostId, required String label}) => RustLib.instance.api.crateApiTerminalTermOpenSsh(hostId: hostId, label: label);
 
+/// Opens a shell on another of the user's computers. The other computer
+/// may ask its person first; the frame's status says how it goes.
+int termOpenDevice({required String deviceId, required String label}) => RustLib.instance.api.crateApiTerminalTermOpenDevice(deviceId: deviceId, label: label);
+
 /// Plays back a recorded session from its log file.
 int termOpenReplay({required String label, required String file}) => RustLib.instance.api.crateApiTerminalTermOpenReplay(label: label, file: file);
 
@@ -764,7 +768,7 @@ class SelectionView {
 
 enum StatusKind { connecting, connected, closed, failed }
 
-enum TargetKind { local, ssh, replay }
+enum TargetKind { local, ssh, device, replay }
 
 /// A terminal color scheme. Colors are `0xRRGGBB`.
 class TermTheme {

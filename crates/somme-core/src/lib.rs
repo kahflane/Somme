@@ -5,6 +5,7 @@ pub mod ai;
 pub mod automations;
 pub mod computer;
 pub mod credits;
+pub mod devices;
 pub mod download;
 pub mod editor;
 pub mod files;

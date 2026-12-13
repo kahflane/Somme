@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
 import '../../core/core.dart';
+import '../devices/devices_model.dart';
 import '../../shell/app_shell.dart';
 import '../../src/rust/api/data.dart' as data;
+import '../../src/rust/api/devices.dart' as dv;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/host_icon.dart';
@@ -173,7 +175,7 @@ class _HostsPageState extends State<HostsPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: core.library,
+      listenable: Listenable.merge([core.library, core.devices]),
       builder: (context, _) {
         final lib = core.library;
         // The group or tag being looked at may be gone: deleted here, or on
@@ -250,7 +252,14 @@ class _HostsPageState extends State<HostsPage> {
     final groups = _visibleGroups();
     // Typed text that is no saved host may be a server to connect to.
     final quick = q.isNotEmpty && hosts.isEmpty ? data.quickTarget(text: q) : null;
-    if (lib.hosts.isEmpty && groups.isEmpty && quick == null) {
+    // The user's other computers, signed in to the same account, at the top.
+    final computers = _group == null && _tag == null
+        ? [
+            for (final d in core.devices.others)
+              if (q.isEmpty || d.name.toLowerCase().contains(q.toLowerCase())) d,
+          ]
+        : const <dv.DeviceDto>[];
+    if (lib.hosts.isEmpty && groups.isEmpty && quick == null && computers.isEmpty) {
       return EmptyState(
         icon: LucideIcons.server,
         title: 'No hosts yet',
@@ -286,6 +295,25 @@ class _HostsPageState extends State<HostsPage> {
                   onTap: _quickConnect,
                 ).rise(),
               ),
+            if (computers.isNotEmpty) ...[
+              title('Your computers'),
+              ..._rows(
+                [
+                  for (final d in computers)
+                    _Card(
+                      key: ValueKey('computer ${d.id}'),
+                      label: 'Open a terminal on ${d.name}',
+                      tile: GlyphTile(icon: d.os == 'macos' ? LucideIcons.laptop : LucideIcons.monitor, size: 36, iconSize: 16),
+                      title: d.name,
+                      text: '${systemName(d.os)} · ${seenWhen(d.seen)}',
+                      onTap: () => core.work.openDevice(d.id, d.name),
+                    ).rise((n++).clamp(0, 14)),
+                ],
+                columns,
+                gap,
+              ),
+              const SizedBox(height: 10),
+            ],
             if (groups.isNotEmpty) ...[
               title('Groups'),
               ..._rows(

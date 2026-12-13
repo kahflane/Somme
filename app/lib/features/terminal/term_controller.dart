@@ -40,12 +40,15 @@ class PaneNote {
 String _items(int count) => count == 1 ? '1 item' : '$count items';
 
 class TermController extends ChangeNotifier {
-  TermController(this.id, {required this.label, required this.local, this.hostId, this.replay = false});
+  TermController(this.id, {required this.label, required this.local, this.hostId, this.deviceId, this.replay = false});
 
   final int id;
   final String label;
   final bool local;
   final String? hostId;
+
+  /// The other computer of the user's this terminal runs on.
+  final String? deviceId;
 
   /// A recorded session being played back. Nothing can be typed into it.
   final bool replay;

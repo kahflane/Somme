@@ -85,6 +85,8 @@ impl EventListener for Listener {
 pub enum SessionTarget {
     Local,
     Ssh { host_id: Id, label: String },
+    /// A shell on another of the user's computers, by its id.
+    Device { id: String, label: String },
     /// A recorded session played back from its log file. Nothing is sent anywhere.
     Replay { label: String, file: String },
 }
@@ -410,7 +412,9 @@ impl State {
     pub fn host_label(&self) -> String {
         match &self.target {
             SessionTarget::Local => "Local Terminal".to_owned(),
-            SessionTarget::Ssh { label, .. } | SessionTarget::Replay { label, .. } => label.clone(),
+            SessionTarget::Ssh { label, .. } | SessionTarget::Device { label, .. } | SessionTarget::Replay { label, .. } => {
+                label.clone()
+            }
         }
     }
 
@@ -578,6 +582,7 @@ impl State {
                     sessions.open_local(size, options, move |_| sink)
                 }
                 SessionTarget::Ssh { host_id, .. } => sessions.open_ssh(host_id, size, token.as_deref(), move |_| sink).await,
+                SessionTarget::Device { id, .. } => sessions.open_device(&id, size, token.as_deref(), move |_| sink).await,
                 SessionTarget::Replay { .. } => unreachable!("replays never connect"),
             };
             let Some(shared) = me.upgrade() else {

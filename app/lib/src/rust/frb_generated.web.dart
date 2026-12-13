@@ -14,6 +14,7 @@ import 'api/automations.dart';
 import 'api/big.dart';
 import 'api/credits.dart';
 import 'api/data.dart';
+import 'api/devices.dart';
 import 'api/editor.dart';
 import 'api/files.dart';
 import 'api/git.dart';
@@ -331,6 +332,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CursorView dco_decode_cursor_view(dynamic raw);
 
   @protected
+  DeviceDto dco_decode_device_dto(dynamic raw);
+
+  @protected
+  DevicesDto dco_decode_devices_dto(dynamic raw);
+
+  @protected
   DiffLine dco_decode_diff_line(dynamic raw);
 
   @protected
@@ -559,6 +566,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<CreditDto> dco_decode_list_credit_dto(dynamic raw);
 
   @protected
+  List<DeviceDto> dco_decode_list_device_dto(dynamic raw);
+
+  @protected
   List<DiffLine> dco_decode_list_diff_line(dynamic raw);
 
   @protected
@@ -701,6 +711,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeFolder> dco_decode_list_tree_folder(dynamic raw);
+
+  @protected
+  List<VisitDto> dco_decode_list_visit_dto(dynamic raw);
 
   @protected
   List<VoiceLanguage> dco_decode_list_voice_language(dynamic raw);
@@ -989,6 +1002,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultStatusDto dco_decode_vault_status_dto(dynamic raw);
+
+  @protected
+  VisitDto dco_decode_visit_dto(dynamic raw);
 
   @protected
   VoiceDownloadDto dco_decode_voice_download_dto(dynamic raw);
@@ -1300,6 +1316,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   CursorView sse_decode_cursor_view(SseDeserializer deserializer);
 
   @protected
+  DeviceDto sse_decode_device_dto(SseDeserializer deserializer);
+
+  @protected
+  DevicesDto sse_decode_devices_dto(SseDeserializer deserializer);
+
+  @protected
   DiffLine sse_decode_diff_line(SseDeserializer deserializer);
 
   @protected
@@ -1528,6 +1550,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<CreditDto> sse_decode_list_credit_dto(SseDeserializer deserializer);
 
   @protected
+  List<DeviceDto> sse_decode_list_device_dto(SseDeserializer deserializer);
+
+  @protected
   List<DiffLine> sse_decode_list_diff_line(SseDeserializer deserializer);
 
   @protected
@@ -1670,6 +1695,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<TreeFolder> sse_decode_list_tree_folder(SseDeserializer deserializer);
+
+  @protected
+  List<VisitDto> sse_decode_list_visit_dto(SseDeserializer deserializer);
 
   @protected
   List<VoiceLanguage> sse_decode_list_voice_language(SseDeserializer deserializer);
@@ -1958,6 +1986,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultStatusDto sse_decode_vault_status_dto(SseDeserializer deserializer);
+
+  @protected
+  VisitDto sse_decode_visit_dto(SseDeserializer deserializer);
 
   @protected
   VoiceDownloadDto sse_decode_voice_download_dto(SseDeserializer deserializer);
@@ -2269,6 +2300,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_cursor_view(CursorView self, SseSerializer serializer);
 
   @protected
+  void sse_encode_device_dto(DeviceDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_devices_dto(DevicesDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_diff_line(DiffLine self, SseSerializer serializer);
 
   @protected
@@ -2497,6 +2534,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_credit_dto(List<CreditDto> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_device_dto(List<DeviceDto> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_diff_line(List<DiffLine> self, SseSerializer serializer);
 
   @protected
@@ -2639,6 +2679,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_tree_folder(List<TreeFolder> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_visit_dto(List<VisitDto> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_voice_language(List<VoiceLanguage> self, SseSerializer serializer);
@@ -2927,6 +2970,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_status_dto(VaultStatusDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_visit_dto(VisitDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_voice_download_dto(VoiceDownloadDto self, SseSerializer serializer);

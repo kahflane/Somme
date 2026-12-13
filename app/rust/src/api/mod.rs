@@ -6,6 +6,7 @@ pub mod automations;
 pub mod big;
 pub mod credits;
 pub mod data;
+pub mod devices;
 pub mod editor;
 pub mod git;
 pub mod github;
