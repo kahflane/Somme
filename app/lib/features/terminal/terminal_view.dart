@@ -2806,58 +2806,66 @@ class _PromptLine extends StatelessWidget {
       offset: const Offset(-6, 0),
       child: Row(
         children: [
-          Flexible(child: part(LucideIcons.folder, here ?? frame.hostLabel, here == null ? null : rs.PickKind.folders, 'Files and folders here')),
-          if (here != null && tree != null)
-            Tooltip(
-              message: 'Files',
-              waitDuration: const Duration(milliseconds: 700),
-              child: Pressable(
-                onTap: onTree,
-                radius: 6,
-                builder: (context, s) => AnimatedContainer(
-                  duration: const Duration(milliseconds: 110),
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: treeOn ? pane.fill2 : (s.hovered ? pane.fill : const Color(0x00000000)),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Icon(LucideIcons.folderTree, size: 12, color: treeOn ? pane.accent : pane.faint),
-                ),
-              ),
-            ),
-          if (git != null) ...[
-            const SizedBox(width: 2),
-            Flexible(child: part(LucideIcons.gitBranch, git.branch, rs.PickKind.branches, 'Branches, commit and push')),
-            if (git.files > 0) ...[
-              const SizedBox(width: 4),
-              Tooltip(
-                message: onChanges == null ? 'Changes not committed yet' : 'See what changed',
-                waitDuration: const Duration(milliseconds: 700),
-                child: Pressable(
-                  onTap: onChanges,
-                  radius: 6,
-                  builder: (context, s) => AnimatedContainer(
-                    duration: const Duration(milliseconds: 110),
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                    decoration: BoxDecoration(color: s.hovered ? pane.fill : const Color(0x00000000), borderRadius: BorderRadius.circular(6)),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(LucideIcons.fileDiff, size: 12, color: pane.faint),
-                        const SizedBox(width: 5),
-                        Text('${git.files}', style: style),
-                        const SizedBox(width: 6),
-                        Text('+${git.added}', style: style.copyWith(color: pane.ok)),
-                        const SizedBox(width: 5),
-                        Text('−${git.removed}', style: style.copyWith(color: pane.bad)),
-                      ],
+          // The chips take the room; the mic keeps the far right.
+          Expanded(
+            child: Row(
+              children: [
+                if (here != null && tree != null)
+                  Tooltip(
+                    message: 'Files',
+                    waitDuration: const Duration(milliseconds: 700),
+                    child: Pressable(
+                      onTap: onTree,
+                      radius: 6,
+                      builder: (context, s) => AnimatedContainer(
+                        duration: const Duration(milliseconds: 110),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: treeOn ? pane.fill2 : (s.hovered ? pane.fill : const Color(0x00000000)),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Icon(LucideIcons.folderTree, size: 12, color: treeOn ? pane.accent : pane.faint),
+                      ),
                     ),
                   ),
-                ),
-              ),
-            ],
-          ],
-          const SizedBox(width: 2),
+                const SizedBox(width: 2),
+                Flexible(child: part(LucideIcons.folder, here ?? frame.hostLabel, here == null ? null : rs.PickKind.folders, 'Files and folders here')),
+                if (git != null) ...[
+                  const SizedBox(width: 2),
+                  Flexible(child: part(LucideIcons.gitBranch, git.branch, rs.PickKind.branches, 'Branches, commit and push')),
+                  if (git.files > 0) ...[
+                    const SizedBox(width: 4),
+                    Tooltip(
+                      message: onChanges == null ? 'Changes not committed yet' : 'See what changed',
+                      waitDuration: const Duration(milliseconds: 700),
+                      child: Pressable(
+                        onTap: onChanges,
+                        radius: 6,
+                        builder: (context, s) => AnimatedContainer(
+                          duration: const Duration(milliseconds: 110),
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                          decoration: BoxDecoration(color: s.hovered ? pane.fill : const Color(0x00000000), borderRadius: BorderRadius.circular(6)),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(LucideIcons.fileDiff, size: 12, color: pane.faint),
+                              const SizedBox(width: 5),
+                              Text('${git.files}', style: style),
+                              const SizedBox(width: 6),
+                              Text('+${git.added}', style: style.copyWith(color: pane.ok)),
+                              const SizedBox(width: 5),
+                              Text('−${git.removed}', style: style.copyWith(color: pane.bad)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(width: 4),
           mic,
         ],
       ),
