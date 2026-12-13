@@ -1936,11 +1936,14 @@ void main() {
     expect(core.work.tabs.length, tabsAsked);
     // A copy of Somme started while this one runs hands over what it was
     // asked to open, and this one opens it.
-    expect(ow.openHandOver(paths: [dropTxt.path], dir: '${dir.path}/nowhere'), isFalse);
-    expect(ow.openHandOver(paths: [dropTxt.path], dir: dir.path), isTrue);
+    // A file of its own: the same file asked for twice within two seconds
+    // opens once, as the Mac may send it two ways.
+    final handTxt = File('${dropDir.path}/handed.txt')..writeAsStringSync('handed over\n');
+    expect(ow.openHandOver(paths: [handTxt.path], dir: '${dir.path}/nowhere'), isFalse);
+    expect(ow.openHandOver(paths: [handTxt.path], dir: dir.path), isTrue);
     await waitUntil(tester, () => core.work.tabs.length == tabsAsked + 1, why: 'the file another copy was asked for to open');
     final handed = core.work.tabs.last as EditorTab;
-    expect(handed.group.active?.name, 'dropped.txt');
+    expect(handed.group.active?.name, 'handed.txt');
     core.work.close(handed);
     core.work.show(treeTab);
     await settle(tester, 400);
