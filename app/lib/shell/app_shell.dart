@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io' show Platform;
 import 'dart:ui' show AppExitType;
 
 import 'package:flutter/gestures.dart';
@@ -127,6 +128,7 @@ class AppShell extends StatelessWidget {
                         listenable: work,
                         builder: (context, _) => Row(
                           children: [
+                            const _TabList(),
                             const _PageList(),
                             Expanded(
                               child: Stack(
@@ -256,7 +258,7 @@ class _Sidebar extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: fullScreen,
       builder: (context, full, _) => SizedBox(
-        width: 68,
+        width: 70,
         child: Column(
           children: [
             // On the Mac the window buttons sit here, above the rail, at the
@@ -266,9 +268,9 @@ class _Sidebar extends StatelessWidget {
             ),
             Expanded(
               child: Padding(
-                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                padding: const EdgeInsets.fromLTRB(6, 0, 4, 6),
                 child: GlassPanel(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  padding: const EdgeInsets.all(7),
                   child: ListenableBuilder(
                     listenable: Listenable.merge([core.work, core.vault]),
                     builder: (context, _) {
@@ -338,6 +340,150 @@ class _Sidebar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The tabs, down the side, grouped by the folder, server or computer they
+/// work in. Pinned tabs come first. It shows while a tab is in front; the
+/// top of the window is left free for dragging it.
+class _TabList extends StatefulWidget {
+  const _TabList();
+
+  @override
+  State<_TabList> createState() => _TabListState();
+}
+
+class _TabListState extends State<_TabList> {
+  /// Each tab's row, to tell which row a dragged tab is over.
+  final _rows = <WorkTab, GlobalKey>{};
+
+  /// A tab is dragged over the list: it takes the place of the row it is over.
+  void _drag(WorkTab tab, Offset global) {
+    final work = core.work;
+    for (final MapEntry(key: other, value: key) in _rows.entries) {
+      if (other == tab || !work.tabs.contains(other)) continue;
+      final box = key.currentContext?.findRenderObject();
+      if (box is! RenderBox || !box.attached) continue;
+      if (box.paintBounds.contains(box.globalToLocal(global))) {
+        work.move(tab, work.tabs.indexOf(other));
+        return;
+      }
+    }
+  }
+
+  /// What a tab is grouped under: its folder, its server or its computer.
+  static ({String key, String name, IconData icon}) _groupOf(WorkTab tab) {
+    if (tab.pinned) return (key: ' pinned', name: 'Pinned', icon: LucideIcons.pin);
+    if (tab is TermTab) {
+      final pane = tab.pane;
+      final hostId = pane.hostId;
+      if (hostId != null) {
+        return (key: 'host $hostId', name: core.library.host(hostId)?.label ?? pane.label, icon: LucideIcons.server);
+      }
+      if (!pane.local) return (key: 'other ${pane.label}', name: pane.label, icon: LucideIcons.laptop);
+      final frame = pane.frame;
+      return (key: 'dir ${frame?.cwd}', name: _shortFolder(frame?.cwdShort ?? frame?.cwd ?? '~'), icon: LucideIcons.folder);
+    }
+    if (tab is EditorTab) {
+      final path = tab.group.active?.path;
+      if (path == null || !path.contains('/')) return (key: 'files', name: 'Files', icon: LucideIcons.fileCode);
+      final dir = path.substring(0, path.lastIndexOf('/'));
+      final home = Platform.environment['HOME'];
+      final short = home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir;
+      return (key: 'dir $dir', name: _shortFolder(short), icon: LucideIcons.folder);
+    }
+    if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), icon: LucideIcons.folder);
+    return (key: 'other', name: 'Other', icon: LucideIcons.layers);
+  }
+
+  /// A folder by its last two parts, which tell it apart.
+  static String _shortFolder(String path) {
+    final parts = path.split('/').where((part) => part.isNotEmpty).toList();
+    if (parts.length <= 2) return path.isEmpty ? '/' : path;
+    return '…/${parts.sublist(parts.length - 2).join('/')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return ListenableBuilder(
+      listenable: core.work,
+      builder: (context, _) {
+        final work = core.work;
+        final shown = work.active != null;
+        _rows.removeWhere((tab, _) => !work.tabs.contains(tab));
+        return AnimatedSize(
+          duration: Motion.medium,
+          curve: Motion.easeOut,
+          alignment: Alignment.centerLeft,
+          child: !shown
+              ? const SizedBox(height: double.infinity)
+              : SizedBox(
+                  width: 228,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(12, 4, 8, 6),
+                              child: Row(
+                                children: [
+                                  Expanded(child: Text('Terminals', style: t.title)),
+                                  const _NewTabButton(),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: ListenableBuilder(
+                                // A tab that moves to another folder changes group.
+                                listenable: Listenable.merge([core.library, ...work.tabs]),
+                                builder: (context, _) {
+                                  final groups = <String, ({String name, IconData icon, List<WorkTab> tabs})>{};
+                                  for (final tab in work.tabs) {
+                                    final g = _groupOf(tab);
+                                    groups.putIfAbsent(g.key, () => (name: g.name, icon: g.icon, tabs: <WorkTab>[])).tabs.add(tab);
+                                  }
+                                  return ListView(
+                                    padding: const EdgeInsets.fromLTRB(4, 0, 6, 12),
+                                    children: [
+                                      for (final group in groups.values) ...[
+                                        Padding(
+                                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+                                          child: Row(
+                                            children: [
+                                              Icon(group.icon, size: 12, color: t.t3),
+                                              const SizedBox(width: 6),
+                                              Expanded(
+                                                child: Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.captionStrong),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        for (final tab in group.tabs)
+                                          Padding(
+                                            key: _rows.putIfAbsent(tab, GlobalKey.new),
+                                            padding: const EdgeInsets.only(bottom: 2),
+                                            child: _TabChip(tab: tab, active: tab == work.active, vertical: true, onDrag: (at) => _drag(tab, at)),
+                                          ),
+                                      ],
+                                    ],
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(width: 1, color: t.line),
+                      const SizedBox(width: 8),
+                    ],
+                  ),
+                ),
+        );
+      },
     );
   }
 }
@@ -591,57 +737,6 @@ class _TabStrip extends StatefulWidget {
 }
 
 class _TabStripState extends State<_TabStrip> {
-  final _scroll = ScrollController();
-
-  /// The row of tabs, to tell which place a dragged tab is over.
-  final _row = GlobalKey();
-
-  /// How wide one tab is drawn now.
-  double _width = 0;
-  WorkTab? _front;
-
-  @override
-  void initState() {
-    super.initState();
-    core.work.addListener(_follow);
-  }
-
-  @override
-  void dispose() {
-    core.work.removeListener(_follow);
-    _scroll.dispose();
-    super.dispose();
-  }
-
-  /// Keeps the tab in front in sight when there are more tabs than room.
-  void _follow() {
-    final front = core.work.active;
-    if (front == _front) return;
-    _front = front;
-    if (front == null) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reveal(front));
-    // A new tab is still growing to its size then.
-    Timer(const Duration(milliseconds: 340), () => _reveal(front));
-  }
-
-  void _reveal(WorkTab tab) {
-    if (!mounted || !_scroll.hasClients || _width <= 0 || core.work.active != tab) return;
-    final at = core.work.tabs.indexOf(tab);
-    if (at < 0) return;
-    final pos = _scroll.position;
-    final from = at * _width, to = from + _width;
-    final double? target = from < pos.pixels ? from : (to > pos.pixels + pos.viewportDimension ? to - pos.viewportDimension : null);
-    if (target == null) return;
-    _scroll.animateTo(target.clamp(0.0, pos.maxScrollExtent), duration: Motion.medium, curve: Motion.easeOut);
-  }
-
-  /// A tab is dragged along the row: it takes the place it is over.
-  void _drag(WorkTab tab, Offset global) {
-    final box = _row.currentContext?.findRenderObject();
-    if (box is! RenderBox || _width <= 0) return;
-    core.work.move(tab, (box.globalToLocal(global).dx / _width).floor());
-  }
-
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -664,47 +759,13 @@ class _TabStripState extends State<_TabStrip> {
                 listenable: core.work,
                 builder: (context, _) {
                   final work = core.work;
-                  return LayoutBuilder(
-                    builder: (context, box) {
-                      // Room is kept for the buttons after the tabs.
-                      final room = box.maxWidth - 110;
-                      final n = work.tabs.length;
-                      final width = n == 0 ? 0.0 : (room / n).clamp(72.0, 190.0);
-                      _width = width;
+                  return Builder(
+                    builder: (context) {
                       return Row(
                         children: [
-                          // The tabs take the room they need. What is left stays
-                          // empty, so the last button sits at the window's edge.
-                          Expanded(
-                            child: Row(
-                              children: [
-                                Flexible(
-                                  child: SingleChildScrollView(
-                                    controller: _scroll,
-                                    scrollDirection: Axis.horizontal,
-                                    child: Row(
-                                      key: _row,
-                                      children: [
-                                        for (final tab in work.tabs)
-                                          _Grow(
-                                            key: ValueKey(tab.id),
-                                            child: AnimatedContainer(
-                                              duration: Motion.medium,
-                                              curve: Motion.easeOut,
-                                              width: width,
-                                              padding: const EdgeInsets.only(right: 3),
-                                              child: _TabChip(tab: tab, active: tab == work.active, onDrag: (at) => _drag(tab, at)),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: 2),
-                                const _NewTabButton(),
-                              ],
-                            ),
-                          ),
+                          // The tabs are down the side. The top is left free
+                          // for dragging the window, but for these buttons.
+                          const Spacer(),
                           if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms), const _PanesButton()],
                           if (work.pane != null && !work.pane!.replay)
                             ListenableBuilder(
@@ -910,34 +971,6 @@ class _CountButton extends StatelessWidget {
   }
 }
 
-/// A new tab opens out from nothing.
-class _Grow extends StatefulWidget {
-  const _Grow({super.key, required this.child});
-  final Widget child;
-
-  @override
-  State<_Grow> createState() => _GrowState();
-}
-
-class _GrowState extends State<_Grow> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 300))..forward();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _c, curve: Motion.easeOut);
-    return FadeTransition(
-      opacity: curve,
-      child: SizeTransition(sizeFactor: curve, axis: Axis.horizontal, axisAlignment: -1, child: widget.child),
-    );
-  }
-}
-
 /// Keeps the app's shortcuts alive. When nothing in the window has the
 /// keyboard, as after a click on a button, the shell takes it, so keys
 /// like the one for a new tab still reach it.
@@ -1137,9 +1170,12 @@ class _PanesButton extends StatelessWidget {
 }
 
 class _TabChip extends StatefulWidget {
-  const _TabChip({required this.tab, required this.active, required this.onDrag});
+  const _TabChip({required this.tab, required this.active, required this.onDrag, this.vertical = false});
   final WorkTab tab;
   final bool active;
+
+  /// A row in the list down the side, not a tab along the top.
+  final bool vertical;
 
   /// The tab is dragged along the row. It is told where the mouse is.
   final ValueChanged<Offset> onDrag;
@@ -1268,6 +1304,22 @@ class _TabChipState extends State<_TabChip> {
     );
   }
 
+  /// A tab's name in the list down the side. Its folder is the group's
+  /// name, so a terminal says what runs in it instead.
+  static String _rowTitle(WorkTab tab) {
+    if (tab.name != null || tab is! TermTab) return tab.title;
+    final pane = tab.pane;
+    final frame = pane.frame;
+    final running = frame?.blocks.where((block) => block.phase == rs.BlockPhase.running).lastOrNull?.command.trim();
+    if (running != null && running.isNotEmpty) return running;
+    if (tab.panes.length > 1) return '${tab.panes.length} terminals';
+    if (!pane.local) return 'Terminal';
+    final title = frame?.title ?? '';
+    // A shell's own title is mostly its folder, which the group shows.
+    if (title.isEmpty || title == frame?.cwdShort || title == frame?.cwd || title.contains('/') || title == '~') return 'Terminal';
+    return title;
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.tk;
@@ -1285,7 +1337,8 @@ class _TabChipState extends State<_TabChip> {
         final from = _downAt;
         if (from == null || e.buttons & kPrimaryButton == 0) return;
         if (!_dragging) {
-          if ((e.position.dx - from.dx).abs() < 8) return;
+          final moved = widget.vertical ? (e.position.dy - from.dy).abs() : (e.position.dx - from.dx).abs();
+          if (moved < 8) return;
           setState(() => _dragging = true);
         }
         widget.onDrag(e.position);
@@ -1305,9 +1358,10 @@ class _TabChipState extends State<_TabChip> {
             // Every tab has a shape of its own, so the row reads as tabs; the
             // one in front is lifted off the window.
             decoration: BoxDecoration(
-              color: active || _dragging ? t.card : (s.hovered ? t.f2 : t.f1),
+              // In the list down the side only the one in front has a shape.
+              color: active || _dragging ? t.card : (s.hovered ? t.f2 : (widget.vertical ? t.f1.withValues(alpha: 0) : t.f1)),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: active || _dragging ? t.cardRim : t.line),
+              border: Border.all(color: active || _dragging ? t.cardRim : (widget.vertical ? t.line.withValues(alpha: 0) : t.line)),
               boxShadow: active || _dragging
                   ? [
                       BoxShadow(
@@ -1371,7 +1425,13 @@ class _TabChipState extends State<_TabChip> {
                                 onSubmitted: (_) => _endRename(save: true),
                               ),
                             )
-                          : Text(tab.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: style),
+                          : Text(
+                              widget.vertical ? _rowTitle(tab) : tab.title,
+                              maxLines: 1,
+                              overflow: widget.vertical ? TextOverflow.ellipsis : TextOverflow.fade,
+                              softWrap: false,
+                              style: style,
+                            ),
                     ),
                     if (tab.pinned)
                       Padding(
