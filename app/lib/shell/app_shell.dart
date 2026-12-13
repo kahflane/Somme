@@ -13,6 +13,7 @@ import '../core/core.dart';
 import '../core/work_tab.dart';
 import '../features/editor/editor_actions.dart';
 import '../features/editor/editor_pane.dart';
+import '../features/devices/computers_page.dart';
 import '../features/files/files_page.dart';
 import '../features/git/changes.dart';
 import '../features/github/github_model.dart';
@@ -51,6 +52,7 @@ extension SectionLook on Section {
     Section.forwards => 'Port Forwarding',
     Section.snippets => 'Snippets',
     Section.knownHosts => 'Known Hosts',
+    Section.computers => 'Your computers',
     Section.automations => 'Automations',
     Section.settings => 'Settings',
   };
@@ -62,6 +64,7 @@ extension SectionLook on Section {
     Section.forwards => LucideIcons.arrowLeftRight,
     Section.snippets => LucideIcons.squareCode,
     Section.knownHosts => LucideIcons.fingerprint,
+    Section.computers => LucideIcons.laptop,
     Section.automations => LucideIcons.workflow,
     Section.settings => LucideIcons.settings,
   };
@@ -191,6 +194,8 @@ class AppShell extends StatelessWidget {
     Section.forwards => const VaultGate(child: ForwardsPage()),
     Section.snippets => const VaultGate(child: SnippetsPage()),
     Section.knownHosts => const VaultGate(child: KnownHostsPage()),
+    // The list of computers opens only with the master password.
+    Section.computers => const VaultGate(child: ComputersPage()),
     Section.automations => const VaultGate(child: AutomationsPage()),
     Section.settings => const SettingsPage(),
   };
@@ -293,6 +298,14 @@ class _Sidebar extends StatelessWidget {
                             hint: 'Hosts, files, keys, port forwarding, snippets and known hosts.',
                             selected: page && sshPages.contains(work.section),
                             onTap: () => work.go(_lastSsh),
+                          ),
+                          const SizedBox(height: 2),
+                          SidebarRow(
+                            icon: Section.computers.icon,
+                            label: 'Your computers',
+                            hint: 'Open a terminal on your other computers, or let them open one here.',
+                            selected: page && work.section == Section.computers,
+                            onTap: () => work.go(Section.computers),
                           ),
                           const SizedBox(height: 2),
                           SidebarRow(
@@ -1071,6 +1084,9 @@ class _NewTabButton extends StatelessWidget {
           width: 216,
           items: [
             MenuEntry('Local Terminal', icon: LucideIcons.squareTerminal, hint: os.appShortcutLabel('T'), onTap: work.openLocal),
+            // A terminal on another of your computers, in one click.
+            for (final d in core.devices.others)
+              MenuEntry('Terminal on ${d.name}', icon: d.os == 'macos' ? LucideIcons.laptop : LucideIcons.monitor, onTap: () => work.openDevice(d.id, d.name)),
             MenuEntry('Text Editor', icon: LucideIcons.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
             MenuEntry('Open File…', icon: LucideIcons.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
           ],

@@ -519,7 +519,7 @@ class Library extends ChangeNotifier {
 // ---------------------------------------------------------------- pages and tabs
 
 /// The pages in the sidebar.
-enum Section { hosts, files, keychain, forwards, snippets, knownHosts, automations, settings }
+enum Section { hosts, files, keychain, forwards, snippets, knownHosts, computers, automations, settings }
 
 class Workspace extends ChangeNotifier {
   Section section = Section.hosts;

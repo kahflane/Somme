@@ -1,11 +1,14 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:somme/core/core.dart';
 import 'package:somme/main.dart';
 import 'package:somme/src/rust/api/app.dart' as api;
 import 'package:somme/src/rust/api/devices.dart' as dv;
+import 'package:somme/widgets/controls.dart';
+import 'package:somme/src/rust/api/data.dart' as data;
 import 'package:somme/src/rust/api/terminal.dart' as rs;
 
 import 'support.dart';
@@ -37,7 +40,15 @@ void main() {
     await waitUntil(tester, () => core.vault.unlocked, why: 'the vault to open');
     await settle(tester, 800);
 
-    step('your computers on the Hosts page');
+    step('signed out: the page says how to begin');
+    core.work.go(Section.computers);
+    await waitFor(tester, find.text('Sign in to see your other computers'));
+    await settle(tester, 500);
+    await shot(tester, 'd0-signed-out');
+
+    step('your computers');
+    // Signed in, as the account would say.
+    core.account.value = const data.AccountDto(signedIn: true, login: 'octocat');
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
     const office = dv.DeviceDto(id: 'office', name: 'Office Mac', os: 'macos', seen: 0);
     dv.DevicesDto known({bool allowed = false, List<dv.DeviceDto> approved = const [], List<dv.VisitDto> visits = const []}) => dv.DevicesDto(
@@ -51,14 +62,23 @@ void main() {
       visits: visits,
     );
     core.devices.value = known();
-    await waitFor(tester, find.text('Your computers'));
+    await waitFor(tester, find.text('Other computers'));
     expect(find.text('Mac · Seen 5 min ago'), findsOneWidget);
     expect(find.text('Linux · Seen yesterday'), findsOneWidget);
+    expect(find.text('Open terminal'), findsNWidgets(2));
     await settle(tester, 600);
-    await shot(tester, 'd1-hosts');
+    await shot(tester, 'd1-computers');
+
+    step('the + menu has them too');
+    await tester.tap(find.byWidgetPredicate((w) => w is WIconButton && w.label == 'New tab'));
+    await waitFor(tester, find.text('Terminal on Office Mac'));
+    await settle(tester, 400);
+    await shot(tester, 'd1b-new-tab');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, 300);
 
     step('one that is not really there');
-    await tester.tap(find.text('Office Mac'));
+    await tester.tap(find.text('Open terminal').first);
     await waitUntil(tester, () => core.work.termTabs.length == 2, why: 'a terminal for Office Mac');
     final pane = core.work.pane!;
     expect(pane.deviceId, 'office');
@@ -87,14 +107,13 @@ void main() {
     await settle(tester, 600);
     await shot(tester, 'd4-visit');
 
-    step('settings');
+    step('allowed, and one that comes in without asking');
     core.devices.value = known(allowed: true, approved: [office]);
-    core.work.go(Section.settings);
-    core.openSettings('Your computers');
-    await waitFor(tester, find.text('Let my other computers open terminals here'));
-    expect(find.text('Opens terminals here without asking.'), findsOneWidget);
+    core.work.go(Section.computers);
+    await waitFor(tester, find.text('Come in without asking'));
+    expect(find.text('Opens terminals here without asking you first.'), findsOneWidget);
     await settle(tester, 800);
-    await shot(tester, 'd5-settings');
+    await shot(tester, 'd5-allowed');
     step('done');
   });
 }

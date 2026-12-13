@@ -136,7 +136,7 @@ async fn let_in(devices: &Arc<Devices>, from: &str) -> Result<String, String> {
     let here = devices.name.clone();
     if !devices.allowed() {
         return Err(format!(
-            "Terminals from your other computers are off on {here}. Turn them on there in Somme's Settings."
+            "Terminals from your other computers are off on {here}. Turn them on there, in Somme on the rail: Your computers."
         ));
     }
     let device = match devices.known(from) {

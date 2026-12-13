@@ -420,65 +420,6 @@ class _SettingsPageState extends State<SettingsPage> {
           ),
         ],
       ),
-      _Group(
-        'Your computers',
-        note:
-            'Computers signed in to the same account, with the same master password, can open terminals on each other. '
-            'They connect directly, or through public relays, encrypted so nobody between them can read it.',
-        [
-          _Row(
-            'remote terminal other computers devices allow let',
-            const [],
-            ValueListenableBuilder(
-              valueListenable: core.devices,
-              builder: (context, _, _) => SettingRow(
-                title: 'Let my other computers open terminals here',
-                note: signedIn
-                    ? 'Each computer asks you the first time. A terminal opened here can run any command, as you.'
-                    : 'Sign in first. Only computers on your account can ask.',
-                control: WSwitch(
-                  value: core.devices.allowed,
-                  label: 'Let my other computers open terminals here',
-                  // Turning it off always works; on needs an account.
-                  onChanged: (v) {
-                    if (v && !signedIn) {
-                      core.notes.show('Sign in first. Only computers on your account can ask.', bad: true);
-                      return;
-                    }
-                    unawaited(core.devices.allow(v));
-                  },
-                ),
-              ),
-            ),
-          ),
-          _Row(
-            'this computer name remote terminal devices',
-            const [],
-            ValueListenableBuilder(
-              valueListenable: core.devices,
-              builder: (context, value, _) {
-                final approved = value?.approved ?? const [];
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SettingRow(
-                      title: 'This computer',
-                      note: '${value?.thisName ?? ''}. Your other computers list it on their Hosts page.',
-                      control: const SizedBox.shrink(),
-                    ),
-                    for (final d in approved)
-                      SettingRow(
-                        title: d.name,
-                        note: 'Opens terminals here without asking.',
-                        control: SetButton('Forget', onTap: () => core.devices.forget(d.id)),
-                      ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
-      ),
       _Group('About', [
         _Row('Somme version', const [], SettingRow(title: 'Somme', note: 'Version ${core.info.version}', control: const SizedBox.shrink())),
         toggle('Check for updates', 'checkUpdates', note: 'Asks GitHub for a new version every few hours. Nothing is downloaded until you choose to update.'),
