@@ -143,7 +143,7 @@ void termPickClose({required int id}) => RustLib.instance.api.crateApiTerminalTe
 String? shellEscape({required String text}) => RustLib.instance.api.crateApiTerminalShellEscape(text: text);
 
 /// The column where the word under the mouse starts, when it may name a
-/// file. Moving inside one word needs no new look at the disk.
+/// file or is a web address. Moving inside one word needs no new look.
 int? termLinkWord({required int id, required int block, required int row, required int col}) =>
     RustLib.instance.api.crateApiTerminalTermLinkWord(id: id, block: block, row: row, col: col);
 
@@ -555,13 +555,26 @@ class LinkDto {
   /// The columns it covers: from `start_col` up to, not with, `end_col`.
   final int startCol;
   final int endCol;
+
+  /// The file or folder, or the web address.
   final String path;
   final bool dir;
 
-  const LinkDto({required this.block, required this.row, required this.startCol, required this.endCol, required this.path, required this.dir});
+  /// `path` is a web address, which opens in the browser.
+  final bool url;
+
+  const LinkDto({
+    required this.block,
+    required this.row,
+    required this.startCol,
+    required this.endCol,
+    required this.path,
+    required this.dir,
+    required this.url,
+  });
 
   @override
-  int get hashCode => block.hashCode ^ row.hashCode ^ startCol.hashCode ^ endCol.hashCode ^ path.hashCode ^ dir.hashCode;
+  int get hashCode => block.hashCode ^ row.hashCode ^ startCol.hashCode ^ endCol.hashCode ^ path.hashCode ^ dir.hashCode ^ url.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -573,7 +586,8 @@ class LinkDto {
           startCol == other.startCol &&
           endCol == other.endCol &&
           path == other.path &&
-          dir == other.dir;
+          dir == other.dir &&
+          url == other.url;
 }
 
 enum MouseButton { left, middle, right, none, wheelUp, wheelDown }

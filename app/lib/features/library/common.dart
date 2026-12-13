@@ -9,6 +9,29 @@ import '../../widgets/pressable.dart';
 import '../../widgets/surfaces.dart';
 
 /// A card of rows with thin lines between them, like a Mac settings group.
+/// A page's list in a column as wide as reads well, at the start of the
+/// page under its name. A list as wide as a big window puts a row's switch
+/// far from its name.
+class ColumnList extends StatelessWidget {
+  const ColumnList({super.key, required this.children, this.padding = EdgeInsets.zero});
+  final List<Widget> children;
+  final EdgeInsets padding;
+
+  /// The widest the column gets.
+  static const width = 760.0;
+
+  @override
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final rest = (box.maxWidth - width).clamp(0.0, double.infinity);
+      return ListView(
+        padding: padding.add(EdgeInsets.only(right: rest)) as EdgeInsets,
+        children: children,
+      );
+    },
+  );
+}
+
 class RowCard extends StatelessWidget {
   const RowCard({super.key, required this.children, this.indent = 12});
   final List<Widget> children;
@@ -260,7 +283,7 @@ String agoText(int at) {
 
 /// The search box in a page's header.
 class PageSearch extends StatelessWidget {
-  const PageSearch({super.key, required this.controller, required this.hint, this.width = 240, this.onSubmitted});
+  const PageSearch({super.key, required this.controller, required this.hint, this.width = 320, this.onSubmitted});
   final TextEditingController controller;
   final String hint;
   final double width;

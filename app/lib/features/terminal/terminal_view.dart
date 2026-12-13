@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -1733,9 +1734,11 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     }, onError: (Object _) {});
   }
 
-  /// Goes into a folder with `cd`, or takes a file's name into the command box.
+  /// Opens a web address in the browser, goes into a folder with `cd`, or
+  /// takes a file's name into the command box.
   void _openLink(rs.LinkDto link) {
     _clearLink();
+    if (link.url) return openWebLink(link.path);
     if (link.dir) return _runFromUi(rs.termLinkCd(id: id, path: link.path));
     _useFile(link.path);
   }
@@ -2238,19 +2241,6 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                         ? VoiceOffer(pane: pane, onClose: () => setState(() => _voiceOffer = false), onStart: _toggleVoice)
                         : const SizedBox(width: double.infinity),
                   ),
-                  // The chips stay while a command runs.
-                  _PromptLine(
-                    frame: f,
-                    pane: pane,
-                    mic: MicChip(term: id, pane: pane, offer: _voiceOffer, onTap: _toggleVoice),
-                    open: _pick,
-                    onPick: _togglePick,
-                    tree: widget.tab?.tree,
-                    onTree: _toggleTree,
-                    // Git on this computer reads the changes, so a server's are not shown.
-                    onChanges: term.local && f.cwd != null ? () => core.work.openChanges(f.cwd!) : null,
-                  ),
-                  const SizedBox(height: 6),
                   AnimatedSize(
                     duration: Motion.fast,
                     curve: Motion.easeOut,
@@ -2348,6 +2338,21 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                               ),
                             ),
                           ),
+                  ),
+                  const SizedBox(height: 7),
+                  // Under the box: where it runs, and the mic at the end. A
+                  // long folder can't push the box around. The chips stay
+                  // while a command runs.
+                  _PromptLine(
+                    frame: f,
+                    pane: pane,
+                    mic: MicChip(term: id, pane: pane, offer: _voiceOffer, onTap: _toggleVoice),
+                    open: _pick,
+                    onPick: _togglePick,
+                    tree: widget.tab?.tree,
+                    onTree: _toggleTree,
+                    // Git on this computer reads the changes, so a server's are not shown.
+                    onChanges: term.local && f.cwd != null ? () => core.work.openChanges(f.cwd!) : null,
                   ),
                 ],
               ),
@@ -3381,8 +3386,8 @@ class _StatusCover extends StatelessWidget {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  if (failed) ...[WButton(label: 'Try again', primary: true, onTap: onRetry), const SizedBox(width: 8)],
                   WButton(label: failed ? 'Close' : 'Cancel', onTap: onClose),
+                  if (failed) ...[const SizedBox(width: 8), WButton(label: 'Try again', primary: true, onTap: onRetry)],
                 ],
               ).rise(3),
             ],
@@ -3475,4 +3480,20 @@ class _PaneNotes extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Web addresses a test clicked, as they would have opened.
+@visibleForTesting
+final openedLinks = <String>[];
+
+/// Opens a web address in the default browser. Only http and https; a test
+/// only writes it down.
+void openWebLink(String address) {
+  final uri = Uri.tryParse(address);
+  if (uri == null || !(uri.scheme == 'http' || uri.scheme == 'https')) return;
+  if (core.testing) {
+    openedLinks.add(address);
+    return;
+  }
+  unawaited(launchUrl(uri, mode: LaunchMode.externalApplication));
 }

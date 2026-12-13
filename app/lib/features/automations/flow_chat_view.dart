@@ -592,9 +592,9 @@ class _ItemView extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  WButton(label: 'Allow', primary: true, height: 24, onTap: () => chat.approve(ask, 'once')),
-                  WButton(label: 'Allow the rest of this task', outlined: true, height: 24, onTap: () => chat.approve(ask, 'rest')),
                   WButton(label: 'Deny', height: 24, onTap: () => chat.approve(ask, 'no')),
+                  WButton(label: 'Allow the rest of this task', outlined: true, height: 24, onTap: () => chat.approve(ask, 'rest')),
+                  WButton(label: 'Allow', primary: true, height: 24, onTap: () => chat.approve(ask, 'once')),
                 ],
               )
             else
@@ -629,8 +629,8 @@ class _ItemView extends StatelessWidget {
                 spacing: 6,
                 runSpacing: 6,
                 children: [
-                  WButton(label: 'Allow', primary: true, height: 24, onTap: () => chat.guard(ask, allow: true)),
                   WButton(label: 'Deny', height: 24, onTap: () => chat.guard(ask, allow: false)),
+                  WButton(label: 'Allow', primary: true, height: 24, onTap: () => chat.guard(ask, allow: true)),
                 ],
               )
             else

@@ -825,20 +825,40 @@ pub struct LinkDto {
     /// The columns it covers: from `start_col` up to, not with, `end_col`.
     pub start_col: u32,
     pub end_col: u32,
+    /// The file or folder, or the web address.
     pub path: String,
     pub dir: bool,
+    /// `path` is a web address, which opens in the browser.
+    pub url: bool,
 }
 
 /// The column where the word under the mouse starts, when it may name a
-/// file. Moving inside one word needs no new look at the disk.
+/// file or is a web address. Moving inside one word needs no new look.
 #[frb(sync)]
 pub fn term_link_word(id: u64, block: u64, row: u32, col: u32) -> Option<u32> {
-    session(id)?.look(|state| links::lookup(state, block, row, col)).map(|found| found.word_start as u32)
+    session(id)?.look(|state| {
+        if let Some((columns, _)) = links::url_at(state, block, row, col) {
+            return Some(columns.start as u32);
+        }
+        links::lookup(state, block, row, col).map(|found| found.word_start as u32)
+    })
 }
 
 /// The file or folder named under the mouse, if the name is on the disk
 /// where the shell runs.
 pub async fn term_link_at(id: u64, block: u64, row: u32, col: u32) -> Option<LinkDto> {
+    // A web address needs no look at the disk.
+    if let Some((columns, url)) = session(id)?.look(|state| links::url_at(state, block, row, col)) {
+        return Some(LinkDto {
+            block,
+            row,
+            start_col: columns.start as u32,
+            end_col: columns.end as u32,
+            path: url,
+            dir: false,
+            url: true,
+        });
+    }
     let (found, disk) = session(id)?.look(|state| (links::lookup(state, block, row, col), state.disk()));
     let found = found?;
     run(async move {
@@ -851,6 +871,7 @@ pub async fn term_link_at(id: u64, block: u64, row: u32, col: u32) -> Option<Lin
             end_col: link.columns.end as u32,
             path: link.path.to_string_lossy().into_owned(),
             dir: link.dir,
+            url: false,
         })
     })
     .await

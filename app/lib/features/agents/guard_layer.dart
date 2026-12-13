@@ -138,9 +138,10 @@ class _AskSheetState extends State<_AskSheet> {
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                WButton(label: 'Deny', height: 28, primary: true, onTap: () => _answer(false)),
-                                const SizedBox(width: 8),
                                 WButton(label: 'Allow', height: 28, onTap: () => _answer(true)),
+                                const SizedBox(width: 8),
+                                // Deny is the safe default, so it is the main button, last.
+                                WButton(label: 'Deny', height: 28, primary: true, onTap: () => _answer(false)),
                               ],
                             ),
                           ],

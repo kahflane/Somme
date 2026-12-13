@@ -95,6 +95,13 @@ class AppShell extends StatelessWidget {
         os.appShortcut(LogicalKeyboardKey.keyP): () => core.palette.value = !core.palette.value,
         os.appShortcut(LogicalKeyboardKey.comma): () => work.go(Section.settings),
         os.appShortcut(LogicalKeyboardKey.keyH, shift: true): () => work.go(Section.hosts),
+        // The rail's places, in its order.
+        os.appShortcut(LogicalKeyboardKey.digit1, alt: true): showTerminals,
+        os.appShortcut(LogicalKeyboardKey.digit2, alt: true): showSsh,
+        os.appShortcut(LogicalKeyboardKey.digit3, alt: true): () => work.go(Section.automations),
+        // Show Sidebar: ⌃⌘S on the Mac, Ctrl+Shift+B elsewhere.
+        if (os.isMac) const SingleActivator(LogicalKeyboardKey.keyS, meta: true, control: true): toggleSideList,
+        if (!os.isMac) os.appShortcut(LogicalKeyboardKey.keyB): toggleSideList,
         os.appShortcut(LogicalKeyboardKey.keyL, shift: true): lockVault,
         const SingleActivator(LogicalKeyboardKey.tab, control: true): () => work.step(1),
         const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => work.step(-1),
@@ -127,6 +134,17 @@ class AppShell extends StatelessWidget {
                           children: [
                             const _TabList(),
                             const _PageList(),
+                            ListenableBuilder(
+                              listenable: Listenable.merge([fullScreen, sideList, pageBar]),
+                              builder: (context, _) {
+                                final bar = barLayout(fullScreen.value);
+                                return AnimatedContainer(
+                                  duration: Motion.medium,
+                                  curve: Motion.easeOut,
+                                  width: work.active == null && bar.list == 0 ? bar.title - 4 : 0,
+                                );
+                              },
+                            ),
                             Expanded(
                               child: Stack(
                                 fit: StackFit.expand,
@@ -236,6 +254,59 @@ class _ShowSoftlyState extends State<_ShowSoftly> with SingleTickerProviderState
 
 // ---------------------------------------------------------------- sidebar
 
+/// Whether the list beside the rail shows: the tabs, or the SSH pages.
+final sideList = ValueNotifier<bool>(true);
+
+/// Shows or hides the list beside the rail.
+void toggleSideList() => sideList.value = !sideList.value;
+
+/// Shows the terminals: the one used last, or a new one.
+void showTerminals() {
+  final work = core.work;
+  final last = work.last ?? work.tabs.lastOrNull;
+  if (last != null) {
+    work.show(last);
+  } else {
+    work.openLocal();
+  }
+}
+
+/// Shows the SSH page looked at last.
+void showSsh() => core.work.go(_lastSsh);
+
+/// How the toolbar row lines up with the columns under it, as Mail and Notes
+/// have it: over the list, its name and its + button; over the content, the
+/// page's name where the content starts. Measured from the rail's right edge.
+({bool lights, bool hasList, double list, double lead, double title}) barLayout(bool full) {
+  final work = core.work;
+  // The window buttons sit over the rail and a little past it.
+  final lights = os.isMac && !full;
+  final own = work.active == null && !sshPages.contains(work.section) ? pageBar.value?.listWidth ?? 0.0 : 0.0;
+  final hasList = work.active != null || sshPages.contains(work.section) || own > 0;
+  final list = !sideList.value ? 0.0 : (work.active != null ? 228.0 : (sshPages.contains(work.section) ? 214.0 : own));
+  // Past the window buttons comes the sidebar button. Without them, it sits
+  // over the rail.
+  final lead = (lights ? 20.0 : 0.0) + (lights && hasList ? 36.0 : 0.0);
+  final title = list > 0 ? list + 12 : (lead + 8 > 36 ? lead + 8 : 36.0);
+  return (lights: lights, hasList: hasList, list: list, lead: lead, title: title);
+}
+
+/// Shows or hides the list beside the rail, as the sidebar button in a Mac
+/// toolbar does.
+class _SidebarButton extends StatelessWidget {
+  const _SidebarButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = os.isMac ? '⌃⌘S' : os.appShortcutLabel('B');
+    return ValueListenableBuilder(
+      valueListenable: sideList,
+      builder: (context, shown, _) =>
+          WIconButton(icon: LucideIcons.panelLeft, label: '${shown ? 'Hide' : 'Show'} the sidebar ($keys)', size: 30, iconSize: 15, onTap: toggleSideList),
+    );
+  }
+}
+
 /// The SSH pages: the ones the list beside the rail holds.
 const sshPages = [Section.hosts, Section.files, Section.keychain, Section.forwards, Section.snippets, Section.knownHosts];
 
@@ -253,19 +324,39 @@ class _Sidebar extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: fullScreen,
       builder: (context, full, _) => SizedBox(
-        width: 70,
+        width: 58,
         child: Column(
           children: [
             // On the Mac the window buttons sit here, above the rail, at the
             // left of the row of tabs. Dragging here moves the window.
             DragToMoveArea(
-              child: SizedBox(height: os.isMac && !full ? 46 : 8, width: double.infinity),
+              child: SizedBox(
+                height: os.isMac ? 46 : 42,
+                width: double.infinity,
+                child: ListenableBuilder(
+                  listenable: Listenable.merge([core.work, sideList, pageBar]),
+                  builder: (context, _) {
+                    final bar = barLayout(full);
+                    return AnimatedSwitcher(
+                      duration: Motion.fast,
+                      child: !bar.lights && bar.hasList
+                          ? const Padding(
+                              key: ValueKey('sidebar'),
+                              padding: EdgeInsets.only(left: 2, top: 2),
+                              child: Center(child: _SidebarButton()),
+                            )
+                          : const SizedBox.shrink(),
+                    );
+                  },
+                ),
+              ),
             ),
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(6, 0, 4, 6),
                 child: GlassPanel(
-                  padding: const EdgeInsets.all(7),
+                  radius: 11,
+                  padding: const EdgeInsets.all(5),
                   child: ListenableBuilder(
                     listenable: Listenable.merge([core.work, core.vault]),
                     builder: (context, _) {
@@ -274,33 +365,39 @@ class _Sidebar extends StatelessWidget {
                       return Column(
                         children: [
                           SidebarRow(
+                            icon: LucideIcons.search,
+                            label: 'Search',
+                            hint: 'Hosts, files, commands and snippets.',
+                            shortcut: os.appShortcutLabel('P'),
+                            onTap: () => core.palette.value = true,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 5),
+                            child: Container(width: 18, height: 1, color: context.tk.line),
+                          ),
+                          SidebarRow(
                             icon: LucideIcons.squareTerminal,
                             label: 'Terminals',
                             hint: 'Your terminals and open files, in tabs.',
-                            shortcut: os.appShortcutLabel('T'),
+                            shortcut: os.appShortcutLabel('1', alt: true),
                             selected: !page,
-                            onTap: () {
-                              final last = work.last ?? work.tabs.lastOrNull;
-                              if (last != null) {
-                                work.show(last);
-                              } else {
-                                work.openLocal();
-                              }
-                            },
+                            onTap: showTerminals,
                           ),
                           const SizedBox(height: 2),
                           SidebarRow(
                             icon: LucideIcons.server,
                             label: 'SSH',
                             hint: 'Hosts, files, keys, port forwarding, snippets and known hosts.',
+                            shortcut: os.appShortcutLabel('2', alt: true),
                             selected: page && sshPages.contains(work.section),
-                            onTap: () => work.go(_lastSsh),
+                            onTap: showSsh,
                           ),
                           const SizedBox(height: 2),
                           SidebarRow(
                             icon: Section.automations.icon,
                             label: 'Automations',
                             hint: 'Steps Somme runs for you, by hand or on a schedule.',
+                            shortcut: os.appShortcutLabel('3', alt: true),
                             selected: page && work.section == Section.automations,
                             onTap: () => work.go(Section.automations),
                           ),
@@ -312,10 +409,21 @@ class _Sidebar extends StatelessWidget {
                             icon: Section.settings.icon,
                             label: 'Settings',
                             hint: 'Look, terminals, AI, agents and your account.',
+                            shortcut: os.appShortcutLabel(','),
                             quiet: true,
                             selected: page && work.section == Section.settings,
                             onTap: () => work.go(Section.settings),
                           ),
+                          // There is nothing to lock while the vault is shut.
+                          if (core.vault.unlocked)
+                            SidebarRow(
+                              icon: LucideIcons.lock,
+                              label: 'Lock',
+                              hint: 'Closes the vault. Terminals keep running.',
+                              shortcut: os.appShortcutLabel('L', shift: true),
+                              quiet: true,
+                              onTap: lockVault,
+                            ),
                         ],
                       );
                     },
@@ -344,6 +452,44 @@ class _TabListState extends State<_TabList> {
   /// Each tab's row, to tell which row a dragged tab is over.
   final _rows = <WorkTab, GlobalKey>{};
 
+  /// The terminals watched for a change of folder.
+  final _watched = <Listenable>{};
+
+  /// The groups folded away, by their key.
+  final _folded = <String>{};
+
+  /// Every tab's group, the last time the list was drawn.
+  String _groups = '';
+
+  /// Follows the terminals of every tab. A `cd` changes a terminal, not its
+  /// tab, so without this the list would only see it later.
+  void _watch() {
+    final want = <Listenable>{for (final tab in core.work.termTabs) ...tab.panes};
+    for (final gone in _watched.difference(want)) {
+      gone.removeListener(_check);
+    }
+    for (final added in want.difference(_watched)) {
+      added.addListener(_check);
+    }
+    _watched
+      ..clear()
+      ..addAll(want);
+  }
+
+  /// A terminal changed: the list is drawn again only when a group did.
+  void _check() {
+    final groups = [for (final tab in core.work.tabs) _groupOf(tab).key].join('\n');
+    if (groups != _groups && mounted) setState(() => _groups = groups);
+  }
+
+  @override
+  void dispose() {
+    for (final pane in _watched) {
+      pane.removeListener(_check);
+    }
+    super.dispose();
+  }
+
   /// A tab is dragged over the list: it takes the place of the row it is over.
   void _drag(WorkTab tab, Offset global) {
     final work = core.work;
@@ -359,46 +505,53 @@ class _TabListState extends State<_TabList> {
   }
 
   /// What a tab is grouped under: its folder, its server or its computer.
-  static ({String key, String name, IconData icon}) _groupOf(WorkTab tab) {
-    if (tab.pinned) return (key: ' pinned', name: 'Pinned', icon: LucideIcons.pin);
+  static ({String key, String name, String full, IconData icon}) _groupOf(WorkTab tab) {
+    if (tab.pinned) return (key: ' pinned', name: 'Pinned', full: 'Pinned tabs', icon: LucideIcons.pin);
     if (tab is TermTab) {
       final pane = tab.pane;
       final hostId = pane.hostId;
       if (hostId != null) {
-        return (key: 'host $hostId', name: core.library.host(hostId)?.label ?? pane.label, icon: LucideIcons.server);
+        return (key: 'host $hostId', name: core.library.host(hostId)?.label ?? pane.label, full: 'On a server', icon: LucideIcons.server);
       }
-      if (!pane.local) return (key: 'other ${pane.label}', name: pane.label, icon: LucideIcons.laptop);
+      if (!pane.local) return (key: 'other ${pane.label}', name: pane.label, full: pane.label, icon: LucideIcons.laptop);
       final frame = pane.frame;
-      return (key: 'dir ${frame?.cwd}', name: _shortFolder(frame?.cwdShort ?? frame?.cwd ?? '~'), icon: LucideIcons.folder);
+      // The shell says /var/…, the system /private/var/…: on a Mac they
+      // are the same folder.
+      final raw = frame?.cwd ?? rs.termCurrentDir(id: pane.id);
+      final dir = raw != null && raw.startsWith('/private/') ? raw.substring(8) : raw;
+      final home = Platform.environment['HOME'];
+      final short = frame?.cwdShort ?? (dir != null && home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir);
+      return (key: 'dir $dir', name: _shortFolder(short ?? '~'), full: short ?? '~', icon: LucideIcons.folder);
     }
     if (tab is EditorTab) {
       final path = tab.group.active?.path;
-      if (path == null || !path.contains('/')) return (key: 'files', name: 'Files', icon: LucideIcons.fileCode);
+      if (path == null || !path.contains('/')) return (key: 'files', name: 'Files', full: 'Files', icon: LucideIcons.fileCode);
       final dir = path.substring(0, path.lastIndexOf('/'));
       final home = Platform.environment['HOME'];
       final short = home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir;
-      return (key: 'dir $dir', name: _shortFolder(short), icon: LucideIcons.folder);
+      return (key: 'dir $dir', name: _shortFolder(short), full: short, icon: LucideIcons.folder);
     }
-    if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), icon: LucideIcons.folder);
-    return (key: 'other', name: 'Other', icon: LucideIcons.layers);
+    if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), full: tab.dir, icon: LucideIcons.folder);
+    return (key: 'other', name: 'Other', full: 'Other tabs', icon: LucideIcons.layers);
   }
 
-  /// A folder by its last two parts, which tell it apart.
+  /// A folder by its own name, as Finder shows it. Home is ~.
   static String _shortFolder(String path) {
+    if (path == '~' || path.isEmpty) return path.isEmpty ? '/' : path;
     final parts = path.split('/').where((part) => part.isNotEmpty).toList();
-    if (parts.length <= 2) return path.isEmpty ? '/' : path;
-    return '…/${parts.sublist(parts.length - 2).join('/')}';
+    return parts.isEmpty ? '/' : parts.last;
   }
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tk;
     return ListenableBuilder(
-      listenable: core.work,
+      listenable: Listenable.merge([core.work, sideList]),
       builder: (context, _) {
         final work = core.work;
-        final shown = work.active != null;
+        final shown = work.active != null && sideList.value;
         _rows.removeWhere((tab, _) => !work.tabs.contains(tab));
+        _watch();
+        _groups = [for (final tab in work.tabs) _groupOf(tab).key].join('\n');
         return AnimatedSize(
           duration: Motion.medium,
           curve: Motion.easeOut,
@@ -413,47 +566,53 @@ class _TabListState extends State<_TabList> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            Padding(
-                              padding: const EdgeInsets.fromLTRB(12, 4, 8, 6),
-                              child: Row(
-                                children: [
-                                  Expanded(child: Text('Terminals', style: t.title)),
-                                  const _NewTabButton(),
-                                ],
-                              ),
-                            ),
+                            const SizedBox(height: 2),
                             Expanded(
                               child: ListenableBuilder(
                                 // A tab that moves to another folder changes group.
                                 listenable: Listenable.merge([core.library, ...work.tabs]),
                                 builder: (context, _) {
-                                  final groups = <String, ({String name, IconData icon, List<WorkTab> tabs})>{};
+                                  final groups = <String, ({String key, String name, String full, IconData icon, List<WorkTab> tabs})>{};
                                   for (final tab in work.tabs) {
                                     final g = _groupOf(tab);
-                                    groups.putIfAbsent(g.key, () => (name: g.name, icon: g.icon, tabs: <WorkTab>[])).tabs.add(tab);
+                                    groups.putIfAbsent(g.key, () => (key: g.key, name: g.name, full: g.full, icon: g.icon, tabs: <WorkTab>[])).tabs.add(tab);
                                   }
                                   return ListView(
                                     padding: const EdgeInsets.fromLTRB(4, 0, 6, 12),
                                     children: [
                                       for (final group in groups.values) ...[
-                                        Padding(
-                                          padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
-                                          child: Row(
-                                            children: [
-                                              Icon(group.icon, size: 12, color: t.t3),
-                                              const SizedBox(width: 6),
-                                              Expanded(
-                                                child: Text(group.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.captionStrong),
-                                              ),
-                                            ],
-                                          ),
+                                        _GroupHead(
+                                          name: group.name,
+                                          full: group.full,
+                                          icon: group.icon,
+                                          count: group.tabs.length,
+                                          open: !_folded.contains(group.key),
+                                          // The group of the tab in front can't fold away from it.
+                                          onTap: () => setState(() {
+                                            if (!_folded.remove(group.key)) _folded.add(group.key);
+                                          }),
                                         ),
-                                        for (final tab in group.tabs)
-                                          Padding(
-                                            key: _rows.putIfAbsent(tab, GlobalKey.new),
-                                            padding: const EdgeInsets.only(bottom: 2),
-                                            child: _TabChip(tab: tab, active: tab == work.active, vertical: true, onDrag: (at) => _drag(tab, at)),
-                                          ),
+                                        AnimatedSize(
+                                          duration: Motion.medium,
+                                          curve: Motion.easeOut,
+                                          alignment: Alignment.topCenter,
+                                          child: _folded.contains(group.key) && !group.tabs.contains(work.active)
+                                              ? const SizedBox(width: double.infinity)
+                                              : Padding(
+                                                  // Inside its group, as a Mac outline shows it.
+                                                  padding: const EdgeInsets.only(left: 14, bottom: 4),
+                                                  child: Column(
+                                                    children: [
+                                                      for (final tab in group.tabs)
+                                                        Padding(
+                                                          key: _rows.putIfAbsent(tab, GlobalKey.new),
+                                                          padding: const EdgeInsets.only(bottom: 1),
+                                                          child: _TabChip(tab: tab, active: tab == work.active, vertical: true, onDrag: (at) => _drag(tab, at)),
+                                                        ),
+                                                    ],
+                                                  ),
+                                                ),
+                                        ),
                                       ],
                                     ],
                                   );
@@ -463,13 +622,71 @@ class _TabListState extends State<_TabList> {
                           ],
                         ),
                       ),
-                      Container(width: 1, color: t.line),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                     ],
                   ),
                 ),
         );
       },
+    );
+  }
+}
+
+/// A group's header in the tab list, as a Mac outline draws one: an arrow
+/// that folds it, its folder in the accent color, its name and how many.
+class _GroupHead extends StatelessWidget {
+  const _GroupHead({required this.name, required this.full, required this.icon, required this.count, required this.open, required this.onTap});
+  final String name;
+
+  /// The whole folder, shown on hover.
+  final String full;
+  final IconData icon;
+  final int count;
+  final bool open;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Tooltip(
+        message: full,
+        waitDuration: const Duration(milliseconds: 600),
+        child: Pressable(
+          onTap: onTap,
+          radius: 7,
+          label: open ? 'Fold $name' : 'Open $name',
+          builder: (context, s) => AnimatedContainer(
+            duration: Motion.fast,
+            height: 28,
+            padding: const EdgeInsets.only(left: 2, right: 8),
+            decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(7)),
+            child: Row(
+              children: [
+                AnimatedRotation(
+                  turns: open ? .25 : 0,
+                  duration: Motion.fast,
+                  curve: Motion.easeOut,
+                  child: Icon(LucideIcons.chevronRight, size: 12, color: t.t3),
+                ),
+                const SizedBox(width: 4),
+                Icon(icon, size: 15, color: t.accentText),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: t.body.copyWith(fontWeight: FontWeight.w600, height: 1.2),
+                  ),
+                ),
+                Text('$count', style: t.caption.copyWith(color: t.t3)),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -491,13 +708,12 @@ class _PageList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final t = context.tk;
     return ListenableBuilder(
-      listenable: Listenable.merge([core.work, core.library]),
+      listenable: Listenable.merge([core.work, core.library, sideList]),
       builder: (context, _) {
         final work = core.work;
         final lib = core.library;
-        final shown = work.active == null && sshPages.contains(work.section);
+        final shown = work.active == null && sshPages.contains(work.section) && sideList.value;
         if (shown) _lastSsh = work.section;
         int? count(Section s) => switch (s) {
           Section.hosts => lib.hosts.length,
@@ -523,10 +739,6 @@ class _PageList extends StatelessWidget {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
-                                child: Text('SSH', style: t.title),
-                              ),
                               for (final s in sshPages)
                                 Padding(
                                   padding: const EdgeInsets.only(bottom: 2),
@@ -543,8 +755,7 @@ class _PageList extends StatelessWidget {
                           ),
                         ),
                       ),
-                      Container(width: 1, color: t.line),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                     ],
                   ),
                 ),
@@ -694,25 +905,137 @@ class _TabStripState extends State<_TabStrip> {
           const DragToMoveArea(child: SizedBox.expand()),
           ValueListenableBuilder(
             valueListenable: fullScreen,
-            builder: (context, full, child) => AnimatedPadding(
-              duration: Motion.medium,
-              curve: Motion.easeOut,
-              padding: EdgeInsets.only(left: os.isMac && !full ? 14 : 0),
-              child: child,
-            ),
-            child: Padding(
+            builder: (context, full, _) => Padding(
               padding: const EdgeInsets.fromLTRB(0, 8, 8, 6),
               child: ListenableBuilder(
-                listenable: core.work,
+                listenable: Listenable.merge([core.work, sideList, pageBar]),
                 builder: (context, _) {
                   final work = core.work;
+                  final bar = barLayout(full);
+                  final spec = work.active == null ? pageBar.value : null;
+                  final ssh = work.active == null && sshPages.contains(work.section);
+                  final t = context.tk;
                   return Builder(
                     builder: (context) {
                       return Row(
                         children: [
-                          // The tabs are down the side. The top is left free
-                          // for dragging the window, but for these buttons.
-                          const Spacer(),
+                          // Past the window buttons, the sidebar button.
+                          AnimatedContainer(duration: Motion.medium, curve: Motion.easeOut, width: bar.lights ? 20 : 0),
+                          if (bar.lights && bar.hasList) ...[const _SidebarButton(), const SizedBox(width: 6)],
+                          // Over the list: its name, and its + button at its end.
+                          AnimatedSize(
+                            duration: Motion.medium,
+                            curve: Motion.easeOut,
+                            alignment: Alignment.centerLeft,
+                            child: bar.list == 0
+                                ? const SizedBox(height: 30)
+                                : SizedBox(
+                                    width: bar.list - bar.lead,
+                                    child: Row(
+                                      children: [
+                                        SizedBox(width: bar.lights ? 2 : 12),
+                                        Expanded(
+                                          child: Text(
+                                            work.active != null ? 'Terminals' : (ssh ? 'SSH' : spec?.listTitle ?? ''),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: t.title,
+                                          ),
+                                        ),
+                                        if (work.active != null) const _NewTabButton(),
+                                        if (!ssh && work.active == null) ...?spec?.listActions,
+                                        const SizedBox(width: 6),
+                                      ],
+                                    ),
+                                  ),
+                          ),
+                          // The page's name, where its content starts, as a Mac
+                          // toolbar has it. The rest is free for dragging the
+                          // window, but for the buttons.
+                          Expanded(
+                            child: ValueListenableBuilder(
+                              valueListenable: pageBar,
+                              builder: (context, spec, _) {
+                                final page = work.active == null ? spec : null;
+                                // Where the content starts, less what is before it in this row.
+                                final before = bar.list > 0 ? bar.list : bar.lead;
+                                return Stack(
+                                  alignment: Alignment.centerLeft,
+                                  children: [
+                                    if (work.active case final tab?)
+                                      AnimatedPadding(
+                                        duration: Motion.medium,
+                                        curve: Motion.easeOut,
+                                        padding: EdgeInsets.only(left: bar.title - before),
+                                        // Its group and its name, as the list has them: the
+                                        // path is under the command box already.
+                                        child: ListenableBuilder(
+                                          listenable: Listenable.merge([tab, if (tab is TermTab) ...tab.panes]),
+                                          builder: (context, _) {
+                                            final group = _TabListState._groupOf(tab).name;
+                                            final name = _TabChipState._rowTitle(tab);
+                                            return Row(
+                                              children: [
+                                                Flexible(
+                                                  child: Text(group, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.title),
+                                                ),
+                                                if (name.isNotEmpty && name != group) ...[
+                                                  Padding(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                                                    child: Icon(LucideIcons.chevronRight, size: 14, color: t.t3),
+                                                  ),
+                                                  Flexible(
+                                                    child: Text(
+                                                      name,
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: t.title.copyWith(fontWeight: FontWeight.w400, color: t.t2),
+                                                    ),
+                                                  ),
+                                                ],
+                                              ],
+                                            );
+                                          },
+                                        ),
+                                      ),
+                                    if (page != null && page.title.isNotEmpty)
+                                      AnimatedPadding(
+                                        duration: Motion.medium,
+                                        curve: Motion.easeOut,
+                                        padding: EdgeInsets.only(left: bar.title - before),
+                                        child: Row(
+                                          children: [
+                                            Flexible(
+                                              child: Text(page.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.title),
+                                            ),
+                                            if (page.note case final note?) ...[
+                                              const SizedBox(width: 9),
+                                              Padding(
+                                                padding: const EdgeInsets.only(top: 1),
+                                                child: Text(note, maxLines: 1, style: t.small),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                      ),
+                                    if (page?.middle case final middle?) Center(child: middle),
+                                  ],
+                                );
+                              },
+                            ),
+                          ),
+                          ValueListenableBuilder(
+                            valueListenable: pageBar,
+                            builder: (context, spec, _) {
+                              final actions = work.active == null ? spec?.actions ?? const <Widget>[] : const <Widget>[];
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  for (final a in actions) ...[a, const SizedBox(width: 8)],
+                                ],
+                              );
+                            },
+                          ),
                           if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms), const _PanesButton()],
                           if (work.pane != null && !work.pane!.replay)
                             ListenableBuilder(
@@ -726,26 +1049,6 @@ class _TabStripState extends State<_TabStrip> {
                                 onTap: toggleSidePanel,
                               ),
                             ),
-                          const SizedBox(width: 6),
-                          WIconButton(
-                            icon: LucideIcons.search,
-                            label: 'Search hosts, files, commands and settings (${os.appShortcutLabel('P')})',
-                            size: 30,
-                            iconSize: 14,
-                            onTap: () => core.palette.value = true,
-                          ),
-                          ListenableBuilder(
-                            listenable: core.vault,
-                            builder: (context, _) => core.vault.unlocked
-                                ? WIconButton(
-                                    icon: LucideIcons.lock,
-                                    label: 'Lock the vault. Terminals keep running (${os.appShortcutLabel('L', shift: true)})',
-                                    size: 30,
-                                    iconSize: 14,
-                                    onTap: lockVault,
-                                  )
-                                : const SizedBox.shrink(),
-                          ),
                         ],
                       );
                     },
@@ -1254,7 +1557,7 @@ class _TabChipState extends State<_TabChip> {
     if (tab.name != null || tab is! TermTab) return tab.title;
     final pane = tab.pane;
     final frame = pane.frame;
-    final running = frame?.blocks.where((block) => block.phase == rs.BlockPhase.running).lastOrNull?.command.trim();
+    final running = pane.blocks.where((block) => block.phase == rs.BlockPhase.running).lastOrNull?.command.trim();
     if (running != null && running.isNotEmpty) return running;
     if (tab.panes.length > 1) return '${tab.panes.length} terminals';
     if (!pane.local) return 'Terminal';
@@ -1301,42 +1604,54 @@ class _TabChipState extends State<_TabChip> {
             padding: EdgeInsets.only(left: 9, right: tab.pinned ? 8 : 4),
             // Every tab has a shape of its own, so the row reads as tabs; the
             // one in front is lifted off the window.
-            decoration: BoxDecoration(
-              // In the list down the side only the one in front has a shape.
-              color: active || _dragging ? t.card : (s.hovered ? t.f2 : (widget.vertical ? t.f1.withValues(alpha: 0) : t.f1)),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: active || _dragging ? t.cardRim : (widget.vertical ? t.line.withValues(alpha: 0) : t.line)),
-              boxShadow: active || _dragging
-                  ? [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: t.dark ? .32 : .08),
-                        blurRadius: 6,
-                        offset: const Offset(0, 1.5),
-                      ),
-                    ]
-                  : const [],
-            ),
+            decoration: widget.vertical
+                // In the list, as a Mac list: the one in front filled with the
+                // accent, the others plain until the pointer is on them.
+                ? BoxDecoration(color: active ? t.accent : (_dragging || s.hovered ? t.f2 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(7))
+                : BoxDecoration(
+                    color: active || _dragging ? t.card : (s.hovered ? t.f2 : t.f1),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: active || _dragging ? t.cardRim : t.line),
+                    boxShadow: active || _dragging
+                        ? [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: t.dark ? .32 : .08),
+                              blurRadius: 6,
+                              offset: const Offset(0, 1.5),
+                            ),
+                          ]
+                        : const [],
+                  ),
             child: ListenableBuilder(
-              listenable: tab,
+              // A row in the list says what runs in its terminal, so it
+              // follows the terminal too.
+              listenable: widget.vertical && tab is TermTab ? Listenable.merge([tab, ...(tab as TermTab).panes]) : tab,
               builder: (context, _) {
                 final tab = this.tab;
                 final pane = tab is TermTab ? tab.pane : null;
+                final onFill = widget.vertical && active;
                 final Widget mark = pane == null
                     ? Icon(
                         tab is ChangesTab ? (tab.commit != null ? LucideIcons.gitCommitHorizontal : LucideIcons.fileDiff) : LucideIcons.fileCode,
                         size: 13,
-                        color: active ? t.accentText : t.t2,
+                        color: onFill ? t.onAccent : (active ? t.accentText : t.t2),
                       )
                     : switch (pane.frame?.status) {
                         rs.StatusKind.connecting => const PulseDot(size: 7),
                         rs.StatusKind.failed => Icon(LucideIcons.circleAlert, size: 13, color: t.bad),
                         rs.StatusKind.closed => Icon(LucideIcons.circleOff, size: 13, color: t.t3),
                         _ => switch (pane.hostId == null ? null : core.library.host(pane.hostId)) {
-                          final host? => HostGlyph(host, size: 13, plain: active ? t.accentText : t.t2),
-                          null => Icon(pane.local ? LucideIcons.terminal : LucideIcons.server, size: 13, color: active ? t.accentText : t.t2),
+                          final host? => HostGlyph(host, size: 13, plain: onFill ? t.onAccent : (active ? t.accentText : t.t2)),
+                          null => Icon(
+                            pane.local ? LucideIcons.terminal : LucideIcons.server,
+                            size: 13,
+                            color: onFill ? t.onAccent : (active ? t.accentText : t.t2),
+                          ),
                         },
                       };
-                final style = t.label.copyWith(color: active || s.hovered ? t.tx : t.t2, fontWeight: FontWeight.w400);
+                final style = widget.vertical
+                    ? t.body.copyWith(height: 1.2, color: onFill ? t.onAccent : t.tx)
+                    : t.label.copyWith(color: active || s.hovered ? t.tx : t.t2, fontWeight: FontWeight.w400);
                 final name = _name;
                 return Row(
                   children: [
@@ -1397,7 +1712,14 @@ class _TabChipState extends State<_TabChip> {
                       AnimatedOpacity(
                         opacity: active || s.hovered ? 1 : 0,
                         duration: Motion.fast,
-                        child: WIconButton(icon: LucideIcons.x, label: 'Close', size: 20, iconSize: 12, onTap: () => askToClose(context, tab)),
+                        child: WIconButton(
+                          icon: LucideIcons.x,
+                          label: 'Close',
+                          size: 20,
+                          iconSize: 12,
+                          color: onFill ? t.onAccent : null,
+                          onTap: () => askToClose(context, tab),
+                        ),
                       ),
                   ],
                 );
@@ -1410,34 +1732,103 @@ class _TabChipState extends State<_TabChip> {
   }
 }
 
-/// The top of a page: its name on the left, its buttons on the right.
-class PageHeader extends StatelessWidget {
-  const PageHeader({super.key, required this.title, this.note, this.actions = const []});
+/// What the page in front puts in the window's toolbar: its name, a few
+/// words, its buttons, and in the middle what picks its parts.
+class BarSpec {
+  const BarSpec({required this.title, this.note, this.actions = const [], this.middle, this.listTitle, this.listActions = const [], this.listWidth = 0});
   final String title;
   final String? note;
   final List<Widget> actions;
+  final Widget? middle;
+
+  /// The page's own list, at its start, beside the rail: its name and
+  /// buttons go in the toolbar over it, as the SSH list's do.
+  final String? listTitle;
+  final List<Widget> listActions;
+  final double listWidth;
+}
+
+/// The toolbar of the page in front. Null while no page says.
+final pageBar = ValueNotifier<BarSpec?>(null);
+
+/// The top of a page, as a Mac window has it: its name at the start of
+/// the toolbar, its buttons at the end. Nothing of it is drawn in the page.
+class PageHeader extends StatefulWidget {
+  const PageHeader({
+    super.key,
+    required this.title,
+    this.note,
+    this.actions = const [],
+    this.middle,
+    this.listTitle,
+    this.listActions = const [],
+    this.listWidth = 0,
+  });
+  final String title;
+  final String? note;
+  final List<Widget> actions;
+  final Widget? middle;
+  final String? listTitle;
+  final List<Widget> listActions;
+  final double listWidth;
 
   @override
-  Widget build(BuildContext context) {
-    final t = context.tk;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(10, 4, 4, 12),
-      child: Row(
-        children: [
-          Text(title, style: t.largeTitle.copyWith(fontSize: 20 * t.uiScale)),
-          if (note != null) ...[
-            const SizedBox(width: 10),
-            Padding(
-              padding: const EdgeInsets.only(top: 5),
-              child: Text(note!, style: t.small),
-            ),
-          ],
-          const Spacer(),
-          for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
-        ],
-      ),
-    );
+  State<PageHeader> createState() => _PageHeaderState();
+}
+
+class _PageHeaderState extends State<PageHeader> {
+  /// The header whose page is in the toolbar now.
+  static _PageHeaderState? _shown;
+
+  /// Headers in the order they came. The newest page has the toolbar: the
+  /// page going away still draws while it fades, and must not take it back.
+  static int _made = 0, _newest = 0;
+  final int _born = ++_made;
+
+  /// Puts this page in the toolbar, after this frame: the toolbar can't
+  /// change while the page is drawn.
+  void _put() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _born < _newest) return;
+      _newest = _born;
+      _shown = this;
+      pageBar.value = BarSpec(
+        title: widget.title,
+        note: widget.note,
+        actions: widget.actions,
+        middle: widget.middle,
+        listTitle: widget.listTitle,
+        listActions: widget.listActions,
+        listWidth: widget.listWidth,
+      );
+    });
   }
+
+  @override
+  void initState() {
+    super.initState();
+    _put();
+  }
+
+  @override
+  void didUpdateWidget(PageHeader old) {
+    super.didUpdateWidget(old);
+    _put();
+  }
+
+  @override
+  void dispose() {
+    if (_shown == this) {
+      _shown = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_shown == null) pageBar.value = null;
+      });
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox(height: 6);
 }
 
 /// What a page shows when it has nothing to list yet.

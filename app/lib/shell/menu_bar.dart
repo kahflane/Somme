@@ -238,6 +238,7 @@ class AppMenuBar extends StatelessWidget {
               menus: [
                 PlatformMenuItemGroup(
                   members: [
+                    item('Show or Hide Sidebar', toggleSideList, key: const SingleActivator(LogicalKeyboardKey.keyS, meta: true, control: true)),
                     item('Toggle Side Panel', when(live, toggleSidePanel), key: cmd(LogicalKeyboardKey.keyS, shift: true)),
                     item(
                       'Session Logs',
@@ -309,13 +310,15 @@ class AppMenuBar extends StatelessWidget {
               menus: [
                 PlatformMenuItemGroup(
                   members: [
+                    item('Terminals', when(open, showTerminals), key: cmd(LogicalKeyboardKey.digit1, alt: true)),
+                    item('SSH', when(open, showSsh), key: cmd(LogicalKeyboardKey.digit2, alt: true)),
                     item('Hosts', when(open, () => go(Section.hosts)), key: cmd(LogicalKeyboardKey.keyH, shift: true)),
                     item('Files', when(open, () => go(Section.files))),
                     item('Keychain', when(open, () => go(Section.keychain))),
                     item('Snippets', when(open, () => go(Section.snippets))),
                     item('Port Forwarding', when(open, () => go(Section.forwards))),
                     item('Known Hosts', when(open, () => go(Section.knownHosts))),
-                    item('Automations', when(open, () => go(Section.automations)), key: cmd(LogicalKeyboardKey.keyU, shift: true)),
+                    item('Automations', when(open, () => go(Section.automations)), key: cmd(LogicalKeyboardKey.digit3, alt: true)),
                   ],
                 ),
                 PlatformMenuItemGroup(

@@ -189,11 +189,13 @@ class _HostsPageState extends State<HostsPage> {
                 PageHeader(
                   title: 'Hosts',
                   actions: [
-                    PageSearch(controller: _search, hint: 'Search hosts or type user@host to connect', width: 320, onSubmitted: (_) => _connectFirst()),
-                    WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
+                    // The main action last, at the edge, as Mac toolbars have it.
                     Builder(
                       builder: (context) => WIconButton(icon: LucideIcons.ellipsis, label: 'More', onTap: () => _more(context)),
                     ),
+                    WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
+                    // The search field last, at the far right, as Mac toolbars have it.
+                    PageSearch(controller: _search, hint: 'Search hosts or type user@host to connect', onSubmitted: (_) => _connectFirst()),
                   ],
                 ),
                 if (lib.loaded)
@@ -256,8 +258,8 @@ class _HostsPageState extends State<HostsPage> {
         title: 'No hosts yet',
         text: 'Add a server to connect to, or import the hosts from your ~/.ssh/config.',
         actions: [
-          WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
           WButton(label: 'Import ~/.ssh/config', height: 28, onTap: _import),
+          WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
         ],
       );
     }

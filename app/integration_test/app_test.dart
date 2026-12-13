@@ -11,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:re_editor/re_editor.dart' show CodeEditor, CodeLineSelection, DefaultCodeChunkIndicator;
 import 'package:somme/core/core.dart';
@@ -42,7 +41,7 @@ import 'package:somme/features/terminal/terminal_view.dart';
 import 'package:somme/main.dart';
 import 'package:somme/platform/open_with.dart';
 import 'package:somme/platform/platform_info.dart' as os;
-import 'package:somme/shell/app_shell.dart' show SidebarRow;
+import 'package:somme/shell/app_shell.dart' show SidebarRow, sideList, sshPages;
 import 'package:somme/src/rust/api/auto_chat.dart' as ac;
 import 'package:somme/src/rust/api/automations.dart' as au;
 import 'package:somme/src/rust/api/credits.dart' as cr;
@@ -152,6 +151,7 @@ void main() {
     await waitUntil(tester, () => core.library.hosts.length == 8, why: 'eight hosts');
     await settle(tester, 900);
     await shot(tester, '05-hosts');
+    expectSearchLast(tester);
 
     step('keychain');
     await tester.tap(rail('Keychain'));
@@ -173,6 +173,7 @@ void main() {
     await waitUntil(tester, () => core.library.identities.length == 1, why: 'the identity');
     await settle(tester, 700);
     await shot(tester, '08-keychain');
+    expectSearchLast(tester);
 
     step('snippets and forwards');
     await data.snippetSave(label: 'Disk space', script: 'df -h');
@@ -180,6 +181,7 @@ void main() {
     await tester.tap(rail('Snippets'));
     await waitFor(tester, find.text('Restart nginx'));
     await shot(tester, '09-snippets');
+    expectSearchLast(tester);
 
     final db = core.library.hosts.firstWhere((h) => h.label == 'db-primary');
     await data.forwardSave(
@@ -205,6 +207,7 @@ void main() {
     await tester.tap(rail('Known Hosts'));
     await waitFor(tester, find.text('No known hosts yet'));
     await shot(tester, '12-known-hosts');
+    expectSearchLast(tester);
 
     step('settings');
     await tester.tap(rail('Settings'));
@@ -226,7 +229,7 @@ void main() {
     expect(find.text('Remember the commands you type'), findsOneWidget);
     await shot(tester, '14a-settings-more');
     // Credits: the open source work, which a few typed words narrow down.
-    await tester.tap(find.text('Credits'));
+    await tester.tap(rail('Credits'));
     await waitFor(tester, field('Filter libraries'));
     final libraries = cr.credits().where((credit) => credit.kind != cr.CreditKind.other).length;
     expect(libraries, greaterThan(500));
@@ -246,7 +249,7 @@ void main() {
     await settle(tester, 300);
     expect(find.text('No library matches.'), findsOneWidget);
     expect(find.text('0 of $libraries libraries'), findsOneWidget);
-    await tester.tap(find.text('General'));
+    await tester.tap(rail('General'));
     await waitFor(tester, find.text('Appearance'));
     // Back to the SSH pages, then to Hosts in their list.
     await tester.tap(rail('SSH'));
@@ -330,7 +333,7 @@ void main() {
     );
     await tester.tap(rail('Settings'));
     await waitFor(tester, find.text('Appearance'));
-    await tester.tap(find.text('AI'));
+    await tester.tap(rail('AI'));
     await waitFor(tester, find.text('Use AI'));
     await settle(tester, 700);
     expect(aiSettings()['on'], isFalse);
@@ -399,12 +402,13 @@ void main() {
     await tester.ensureVisible(find.byKey(const Key('ai-jev')));
     await tester.enterText(inside('ai-jev', field('Paste your API key')), 'jev-key');
     await tapShown(inside('ai-jev', find.text('Save')));
-    await waitFor(tester, inside('ai-jev', find.text('Saved.')));
+    // How it went shows as a toast.
+    await waitFor(tester, find.text('Saved.'));
     expect(inside('ai-jev', find.text(keySaved)), findsOneWidget);
     await tapShown(inside('ai-jev', find.text('Test')));
-    await waitFor(tester, inside('ai-jev', find.text("A test can't reach the web.")));
+    await waitFor(tester, find.text("A test can't reach the web."));
     await tapShown(inside('ai-jev', find.text('Remove key')));
-    await waitFor(tester, inside('ai-jev', find.text('The key is removed.')));
+    await waitFor(tester, find.text('The key is removed.'));
     expect(inside('ai-jev', find.text('No key is saved yet.')), findsOneWidget);
 
     // Web search, through a search server on this computer.
@@ -792,7 +796,8 @@ void main() {
     // The guard: the rules as written, and a box to try a command on them.
     const tryHint = 'Try a command, like: DROP TABLE users';
     final tryBox = field(tryHint);
-    Finder ruleButton(String label) => find.widgetWithText(WButton, label);
+    Finder rulePick(int i) => find.byKey(ValueKey('guard-rule-$i'));
+    Finder picks(String label) => find.descendant(of: find.byType(WSelect<bool>), matching: find.text(label));
     await tester.ensureVisible(tryBox);
     await settle(tester);
     expect(find.text('Block all drop, delete or truncate'), findsWidgets);
@@ -801,13 +806,20 @@ void main() {
     await tapShown(find.text('Check'));
     await waitFor(tester, find.text('Would be blocked.'));
     expect(find.text('Caught by the quick check on this computer.'), findsOneWidget);
-    // A rule can ask instead of block.
-    await tapShown(ruleButton('Block'));
-    expect(ruleButton('Block'), findsNothing);
+    // A rule can ask instead of block, from its pop-up.
+    await tapShown(rulePick(0));
+    // The menu is open: its Block, beside the rule's own.
+    await waitUntil(tester, () => find.text('Block').evaluate().length >= 2, why: 'the menu');
+    await tapShown(find.text('Ask').last);
+    await settle(tester);
+    expect(picks('Block'), findsNothing);
     await tapShown(find.text('Check'));
     await waitFor(tester, find.text('Would ask you first.'));
-    await tapShown(ruleButton('Ask').first);
-    expect(ruleButton('Block'), findsOneWidget);
+    await tapShown(rulePick(0));
+    await waitFor(tester, find.text('Block'));
+    await tapShown(find.text('Block').last);
+    await settle(tester);
+    expect(picks('Block'), findsOneWidget);
     // What the quick check does not know goes to the LLM.
     fake.answers.add('{"answers": {"rule_0": {"yes": 0.02}, "rule_1": {"yes": 0.03}}}');
     await tester.ensureVisible(tryBox);
@@ -826,18 +838,24 @@ void main() {
     await tester.ensureVisible(find.text('Strictness'));
     await settle(tester);
     await shot(tester, '14j-agents-guard');
-    // New rules are saved as typed, and the starting ones come back.
-    await tester.ensureVisible(field('Block all drop, delete or truncate'));
+    // A new rule is saved when it's written; − takes one away, and the
+    // starting ones come back.
+    List<Object?> rules() => (core.settings['guardRules'] as List).map((rule) => (rule as Map)['text']).toList();
+    await tapShown(find.byTooltip('Add a rule'));
+    await waitFor(tester, field('A new rule, like: Block all deletes'));
+    await fill(tester, 'A new rule, like: Block all deletes', 'Ask before restarting a service');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
     await settle(tester);
-    await fill(tester, 'Block all drop, delete or truncate', 'Block all drop, delete or truncate\nAsk before restarting a service');
-    await tapShown(find.text('Save rules'));
-    expect((core.settings['guardRules'] as List).map((rule) => (rule as Map)['text']), [
-      'Block all drop, delete or truncate',
-      'Ask before restarting a service',
-    ]);
+    expect(rules(), hasLength(3));
+    expect(rules().last, 'Ask before restarting a service');
     expect(find.text('Ask before restarting a service'), findsOneWidget);
-    await tapShown(find.text('Use the starting rules'));
-    expect((core.settings['guardRules'] as List).length, 2);
+    await tapShown(find.text('Ask before restarting a service'));
+    await tapShown(find.byTooltip('Remove the picked rule'));
+    await settle(tester);
+    expect(rules(), hasLength(2));
+    expect(find.text('Ask before restarting a service'), findsNothing);
+    await tapShown(find.text('Restore Defaults'));
+    expect(rules(), hasLength(2));
     expect(find.text('Ask before anything on hosts tagged production'), findsOneWidget);
     await tapShown(find.text('Strict'));
     expect(core.settings.text('guardStrictness'), 'strict');
@@ -1162,6 +1180,9 @@ void main() {
     Directory('${spot.path}/my docs').createSync();
     File('${spot.path}/notes.txt').writeAsStringSync('hi\n');
     await run('cd ${spot.path}');
+    // A web address looks like a link all the time.
+    await run('echo see https://example.com/docs.');
+    final urlBlock = term.blocks.last.id;
     await run('ls -1');
     final lsBlock = term.blocks.last.id;
     Offset cellAt(int block, int row, int col) {
@@ -1173,6 +1194,19 @@ void main() {
     rs.LinkDto? linkNow() => (tester.widget(find.byWidgetPredicate((w) => w is TermScreen && w.block == lsBlock)) as TermScreen).link;
     final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
     await mouse.addPointer(location: Offset.zero);
+    // The address is blue and underlined before the mouse is near, and a
+    // click opens it in the browser: in a test, only written down.
+    final urlRuns = term.rows(urlBlock, 0, 1).first!.runs.where((run) => run.text.contains('example.com')).toList();
+    expect(urlRuns, isNotEmpty);
+    expect(urlRuns.every((run) => run.flags & 4 != 0), isTrue);
+    rs.LinkDto? linkOn(int block) => (tester.widget(find.byWidgetPredicate((w) => w is TermScreen && w.block == block)) as TermScreen).link;
+    await mouse.moveTo(cellAt(urlBlock, 0, 10));
+    await waitUntil(tester, () => linkOn(urlBlock)?.url ?? false, why: 'the address to be a link under the mouse');
+    expect(linkOn(urlBlock)!.path, 'https://example.com/docs');
+    await mouse.down(cellAt(urlBlock, 0, 10));
+    await mouse.up();
+    await settle(tester, 300);
+    expect(openedLinks, ['https://example.com/docs']);
     // "my docs" is the first row: a name with a space is one link.
     await mouse.moveTo(cellAt(lsBlock, 0, 4));
     await waitUntil(tester, () => linkNow() != null, why: 'the folder name to turn into a link');
@@ -1458,6 +1492,22 @@ void main() {
     core.work.show(second);
     await settle(tester, 300);
 
+    step('the rail by keys');
+    // Option-Cmd and a number go to the rail's places; Ctrl-Cmd-S hides the
+    // list beside the rail, as View > Hide Sidebar does on the Mac.
+    final before = core.work.active;
+    await chord2(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit2);
+    await waitUntil(tester, () => core.work.active == null && sshPages.contains(core.work.section), why: 'Option-Cmd-2 to show the SSH pages');
+    await chord2(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.altLeft, LogicalKeyboardKey.digit1);
+    await waitUntil(tester, () => core.work.active == before, why: 'Option-Cmd-1 to go back to the terminal');
+    await chord2(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.keyS);
+    expect(sideList.value, isFalse);
+    await settle(tester, 400);
+    await shot(tester, '20c-no-sidebar');
+    await chord2(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.controlLeft, LogicalKeyboardKey.keyS);
+    expect(sideList.value, isTrue);
+    await settle(tester, 400);
+
     step('panes side by side');
     // Cmd+D cuts the tab in two. The new pane takes the keyboard.
     final one = second.pane;
@@ -1524,7 +1574,8 @@ void main() {
     // A tab can be named, and it can go back to naming itself.
     second.rename('  my shell ');
     await settle(tester, 200);
-    expect(find.text('my shell'), findsOneWidget);
+    // In the list, and in the toolbar after the group's name.
+    expect(find.text('my shell'), findsNWidgets(2));
     second.rename('');
     // The last pane takes the tab with it, so it asks first: its shell still runs.
     await chord(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyW);
@@ -2985,7 +3036,7 @@ void main() {
     await settle(tester, 400);
     // Locking closes the vault only: the terminals stay as they are.
     final tabsLocked = core.work.tabs.length;
-    await tester.tap(find.byWidgetPredicate((w) => w is WIconButton && w.icon == LucideIcons.lock));
+    await tester.tap(rail('Lock'));
     await waitUntil(tester, () => core.vault.status?.unlocked == false, why: 'the vault to lock');
     expect(core.work.tabs.length, tabsLocked);
     expect(first.frame?.status, rs.StatusKind.connected);

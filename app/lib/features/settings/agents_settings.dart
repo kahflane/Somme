@@ -8,6 +8,7 @@ import '../../src/rust/api/agents.dart' as ag;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/motion.dart';
+import '../../widgets/surfaces.dart';
 import '../agents/agents_model.dart';
 import '../agents/script_log.dart';
 import '../github/github_widgets.dart' show Busy;
@@ -287,8 +288,9 @@ class _CodeBox extends StatelessWidget {
   }
 }
 
-/// The guard's rules, in the user's own words, and a box to try a command
-/// against them.
+/// The guard's rules and a place to try them, as Mac settings lay out a
+/// list: a box of rules, each with a pop-up for Block or Ask, + and − under
+/// it, and Restore Defaults. Every change is saved at once.
 class _GuardSetup extends StatefulWidget {
   const _GuardSetup({super.key});
 
@@ -297,11 +299,18 @@ class _GuardSetup extends StatefulWidget {
 }
 
 class _GuardSetupState extends State<_GuardSetup> {
-  final _rules = TextEditingController();
   final _tried = TextEditingController();
   List<ag.GuardRuleDto> _saved = const [];
   bool _checking = false;
   ag.GuardVerdictDto? _verdict;
+
+  /// The rule picked in the list, for − to take away.
+  int? _picked;
+
+  /// The rule being written: its place, or the end for a new one.
+  int? _editing;
+  final _edit = TextEditingController();
+  final _editFocus = FocusNode();
 
   @override
   void initState() {
@@ -311,35 +320,82 @@ class _GuardSetupState extends State<_GuardSetup> {
     } on Object {
       _saved = const [];
     }
-    _rules.text = _text(_saved);
+    _editFocus.addListener(() {
+      if (!_editFocus.hasFocus && _editing != null) _endEdit(save: true);
+    });
   }
 
   @override
   void dispose() {
-    _rules.dispose();
     _tried.dispose();
+    _edit.dispose();
+    _editFocus.dispose();
     super.dispose();
   }
 
-  static String _text(List<ag.GuardRuleDto> rules) => rules.map((rule) => rule.text).join('\n');
+  static String _text(List<String> rules) => rules.where((rule) => rule.trim().isNotEmpty).join('\n');
 
-  void _took(List<ag.GuardRuleDto> rules, {bool fill = false}) {
-    core.settings.load();
-    setState(() {
-      _saved = rules;
-      if (fill) _rules.text = _text(rules);
-    });
-  }
-
-  void _do(List<ag.GuardRuleDto> Function() work, {bool fill = false}) {
+  void _do(List<ag.GuardRuleDto> Function() work) {
     try {
-      _took(work(), fill: fill);
+      final rules = work();
+      core.settings.load();
+      setState(() {
+        _saved = rules;
+        if (_picked != null && _picked! >= rules.length) _picked = null;
+      });
     } on Object catch (e) {
       core.notes.show(sayError(e), bad: true);
     }
   }
 
-  /// Checks the typed command against the typed rules, as an agent's would be.
+  /// Saves the rules with one changed, added or taken away.
+  void _save(List<String> rules) => _do(() => ag.guardSave(text: _text(rules)));
+
+  void _startEdit(int at) {
+    setState(() {
+      _editing = at;
+      _picked = at < _saved.length ? at : null;
+      _edit.text = at < _saved.length ? _saved[at].text : '';
+      _edit.selection = TextSelection(baseOffset: 0, extentOffset: _edit.text.length);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _editFocus.requestFocus();
+    });
+  }
+
+  void _endEdit({required bool save}) {
+    final at = _editing;
+    if (at == null) return;
+    setState(() => _editing = null);
+    final text = _edit.text.trim();
+    if (!save) return;
+    final rules = [for (final rule in _saved) rule.text];
+    if (at < rules.length) {
+      if (text == rules[at]) return;
+      // Emptied: the rule goes.
+      if (text.isEmpty) {
+        rules.removeAt(at);
+      } else {
+        rules[at] = text;
+      }
+    } else {
+      if (text.isEmpty) return;
+      rules.add(text);
+    }
+    _save(rules);
+  }
+
+  void _remove() {
+    final at = _picked;
+    if (at == null || at >= _saved.length) return;
+    _save([
+      for (final (i, rule) in _saved.indexed)
+        if (i != at) rule.text,
+    ]);
+    setState(() => _picked = null);
+  }
+
+  /// Checks a command against the rules, as an agent's would be.
   Future<void> _check() async {
     final command = _tried.text.trim();
     if (command.isEmpty || _checking) return;
@@ -349,7 +405,7 @@ class _GuardSetupState extends State<_GuardSetup> {
     });
     ag.GuardVerdictDto? verdict;
     try {
-      verdict = await ag.guardCheck(command: command, rules: _rules.text);
+      verdict = await ag.guardCheck(command: command, rules: _text([for (final rule in _saved) rule.text]));
     } on Object catch (e) {
       core.notes.show(sayError(e), bad: true);
     }
@@ -363,118 +419,204 @@ class _GuardSetupState extends State<_GuardSetup> {
   @override
   Widget build(BuildContext context) {
     final t = context.tk;
-    final changed = _rules.text.trim() != _text(_saved).trim();
     final ai = (core.settings['ai'] as Map?) ?? const {};
     final checksOff = !(ai['on'] == true && ai['guard'] == true);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: formPad,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('Rules', style: t.body.copyWith(height: 1.25)),
+              const SizedBox(height: 2),
+              Text(
+                'In your own words. Ask lets you say yes first; Block stops the command. Double-click a rule to change it.',
+                style: t.caption.copyWith(height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              _rulesBox(t),
+              if (checksOff)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text('Guard checks are off in Settings › AI, so only the quick check runs.', style: t.caption),
+                ),
+            ],
+          ),
+        ),
+        const Hairline(indent: 12),
+        Padding(padding: formPad, child: _tryBox(t)),
+      ],
+    );
+  }
+
+  /// The rules, as a Mac list box: rows, and the + and − bar under them.
+  Widget _rulesBox(Tokens t) {
+    final rows = <Widget>[
+      for (final (i, rule) in _saved.indexed) _ruleRow(t, i, rule),
+      if (_editing == _saved.length) _editRow(t, 'A new rule, like: Block all deletes'),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: t.dark ? t.f1 : Colors.white.withValues(alpha: .7),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: t.line2, width: .5),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (rows.isEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 14, 12, 14),
+              child: Text('No rules. Agents run what they ask.', style: t.small),
+            ),
+          for (final (i, row) in rows.indexed) ...[if (i > 0) Hairline(indent: 10), row],
+          Container(height: .5, color: t.line2),
+          SizedBox(
+            height: 30,
+            child: Row(
+              children: [
+                const SizedBox(width: 4),
+                WIconButton(icon: LucideIcons.plus, label: 'Add a rule', size: 24, iconSize: 14, onTap: () => _startEdit(_saved.length)),
+                Container(width: .5, height: 14, color: t.line2),
+                WIconButton(icon: LucideIcons.minus, label: 'Remove the picked rule', size: 24, iconSize: 14, onTap: _picked == null ? null : _remove),
+                const Spacer(),
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: WButton(label: 'Restore Defaults', height: 22, onTap: () => _do(ag.guardReset)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _ruleRow(Tokens t, int i, ag.GuardRuleDto rule) {
+    if (_editing == i) return _editRow(t, 'A rule, like: Block all deletes');
+    final picked = _picked == i;
+    return AnimatedContainer(
+      duration: Motion.fast,
+      color: picked ? t.f2 : t.f2.withValues(alpha: 0),
+      padding: const EdgeInsets.only(right: 6),
+      child: Row(
+        children: [
+          // Clicks on the rule pick it, a double-click changes it. The
+          // pop-up has its own, so it opens at once.
+          Expanded(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() => _picked = picked ? null : i),
+              onDoubleTap: () => _startEdit(i),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
+                child: Row(
+                  children: [
+                    Icon(rule.asks ? LucideIcons.circleQuestionMark : LucideIcons.shieldX, size: 14, color: rule.asks ? t.warn : t.bad),
+                    const SizedBox(width: 9),
+                    Expanded(child: Text(rule.text, style: t.body.copyWith(height: 1.3))),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            width: 92,
+            child: WSelect<bool>(
+              key: ValueKey('guard-rule-$i'),
+              value: rule.asks,
+              height: 24,
+              choices: const [Choice(false, 'Block'), Choice(true, 'Ask')],
+              onChanged: (asks) {
+                if (asks != rule.asks) _do(() => ag.guardFlip(index: i));
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _editRow(Tokens t, String hint) => Padding(
+    padding: const EdgeInsets.fromLTRB(8, 4, 6, 4),
+    child: CallbackShortcuts(
+      bindings: {const SingleActivator(LogicalKeyboardKey.escape): () => _endEdit(save: false)},
+      child: WField(controller: _edit, focusNode: _editFocus, hint: hint, height: 28, radius: 6, onSubmitted: (_) => _endEdit(save: true)),
+    ),
+  );
+
+  /// A command tried on the rules, and what would happen to it.
+  Widget _tryBox(Tokens t) {
     final verdict = _verdict;
     final (IconData icon, String word, Color tint) = switch (verdict?.decision) {
       'run' => (LucideIcons.circleCheck, 'Would run.', t.ok),
       'ask' => (LucideIcons.circleQuestionMark, 'Would ask you first.', t.warn),
       _ => (LucideIcons.shieldX, 'Would be blocked.', t.bad),
     };
-    return Padding(
-      padding: formPad,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text('What should Somme stop?', style: t.body.copyWith(fontWeight: FontWeight.w600, height: 1.25)),
-          const SizedBox(height: 3),
-          Text(
-            'One rule per line, in your own words. Rules that start with Ask, Confirm or Check with me ask you first. The rest block.',
-            style: t.caption.copyWith(height: 1.4),
-          ),
-          const SizedBox(height: 9),
-          WField(
-            controller: _rules,
-            hint: 'Block all drop, delete or truncate',
-            lines: 5,
-            radius: 8,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              SetButton('Save rules', primary: true, onTap: changed ? () => _do(() => ag.guardSave(text: _rules.text), fill: true) : null),
-              SetButton('Use the starting rules', quiet: true, onTap: () => _do(ag.guardReset, fill: true)),
-            ],
-          ),
-          if (_saved.isNotEmpty) const SizedBox(height: 12),
-          for (final (i, rule) in _saved.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 5),
-              child: Row(
-                children: [
-                  Tooltip(
-                    message: 'Click to switch Block and Ask',
-                    waitDuration: const Duration(milliseconds: 600),
-                    child: SizedBox(
-                      width: 56,
-                      child: WButton(
-                        label: rule.asks ? 'Ask' : 'Block',
-                        height: 22,
-                        radius: 6,
-                        expand: true,
-                        danger: !rule.asks,
-                        onTap: () => _do(() => ag.guardFlip(index: i)),
-                      ),
-                    ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text('Try a command', style: t.body.copyWith(height: 1.25)),
+        const SizedBox(height: 2),
+        Text('See what the guard would do with it, as if an agent asked.', style: t.caption.copyWith(height: 1.4)),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(
+              child: setField(_tried, hint: 'Try a command, like: DROP TABLE users', onSubmitted: (_) => _check()),
+            ),
+            const SizedBox(width: 8),
+            SetButton('Check', icon: LucideIcons.shield, onTap: _checking ? null : _check),
+            if (_checking) const Padding(padding: EdgeInsets.only(left: 9), child: Busy()),
+          ],
+        ),
+        AnimatedSize(
+          duration: Motion.fast,
+          curve: Motion.easeOut,
+          alignment: Alignment.topLeft,
+          child: verdict == null
+              ? const SizedBox(width: double.infinity)
+              : Container(
+                  margin: const EdgeInsets.only(top: 10),
+                  padding: const EdgeInsets.fromLTRB(10, 9, 12, 10),
+                  decoration: BoxDecoration(
+                    color: tint.withValues(alpha: t.dark ? .12 : .08),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  const SizedBox(width: 10),
-                  Expanded(child: Text(rule.text, style: t.body.copyWith(height: 1.35))),
-                ],
-              ),
-            ),
-          if (checksOff)
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: Text('Guard checks are off in Settings › AI, so only the quick check runs.', style: t.caption),
-            ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: setField(_tried, hint: 'Try a command, like: DROP TABLE users', onSubmitted: (_) => _check()),
-              ),
-              const SizedBox(width: 8),
-              SetButton('Check', icon: LucideIcons.shield, onTap: _checking ? null : _check),
-              if (_checking) const Padding(padding: EdgeInsets.only(left: 9), child: Busy()),
-            ],
-          ),
-          AnimatedSize(
-            duration: Motion.fast,
-            curve: Motion.easeOut,
-            alignment: Alignment.topLeft,
-            child: verdict == null
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: 10, left: 2),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Row(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 1),
+                        child: Icon(icon, size: 16, color: tint),
+                      ),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(icon, size: 14, color: tint),
-                            const SizedBox(width: 7),
                             Text(
                               word,
                               style: t.body.copyWith(fontWeight: FontWeight.w600, color: tint, height: 1.25),
                             ),
+                            if (verdict.reason.isNotEmpty) ...[const SizedBox(height: 3), Text(verdict.reason, style: t.body.copyWith(height: 1.4))],
+                            const SizedBox(height: 2),
+                            Text(verdict.by, style: t.caption),
                           ],
                         ),
-                        if (verdict.reason.isNotEmpty) ...[const SizedBox(height: 4), Text(verdict.reason, style: t.body.copyWith(height: 1.4))],
-                        const SizedBox(height: 3),
-                        Text(verdict.by, style: t.caption),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
-          ),
-        ],
-      ),
+                ),
+        ),
+      ],
     );
   }
 }

@@ -86,7 +86,7 @@ class _ForwardsPageState extends State<ForwardsPage> {
                           : 'Open a port on this computer that leads to a port on the server\'s side, like a database only the server can reach.',
                       actions: [if (lib.hosts.isNotEmpty) WButton(label: 'New forward', primary: true, height: 28, onTap: () => edit(null))],
                     )
-                  : ListView(
+                  : ColumnList(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                       children: [
                         RowCard(

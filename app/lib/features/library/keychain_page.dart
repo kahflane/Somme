@@ -90,7 +90,6 @@ class _KeychainPageState extends State<KeychainPage> {
             PageHeader(
               title: 'Keychain',
               actions: [
-                PageSearch(controller: _search, hint: 'Search keys and identities'),
                 WButton(
                   label: 'New identity',
                   height: 28,
@@ -108,6 +107,8 @@ class _KeychainPageState extends State<KeychainPage> {
                   height: 28,
                   onTap: () => showSheet<void>(context, builder: (_) => const _NewKeySheet()),
                 ),
+                // The search field last, at the far right, as on every page.
+                PageSearch(controller: _search, hint: 'Search keys and identities'),
               ],
             ),
             Expanded(
@@ -134,7 +135,7 @@ class _KeychainPageState extends State<KeychainPage> {
                     )
                   : keys.isEmpty && identities.isEmpty
                   ? const Align(alignment: Alignment.topLeft, child: NoMatch('No keys or identities match.'))
-                  : ListView(
+                  : ColumnList(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                       children: [
                         if (keys.isNotEmpty) ...[

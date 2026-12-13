@@ -84,13 +84,16 @@ class WButton extends StatelessWidget {
 
 /// Small square glyph button.
 class WIconButton extends StatelessWidget {
-  const WIconButton({super.key, required this.icon, required this.label, this.onTap, this.size = 28, this.iconSize = 16, this.active = false});
+  const WIconButton({super.key, required this.icon, required this.label, this.onTap, this.size = 28, this.iconSize = 16, this.active = false, this.color});
 
   final IconData icon;
   final String label;
   final VoidCallback? onTap;
   final double size, iconSize;
   final bool active;
+
+  /// The icon's color, for a button on a colored fill.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
@@ -106,8 +109,11 @@ class WIconButton extends StatelessWidget {
           duration: Motion.fast,
           width: size,
           height: size,
-          decoration: BoxDecoration(color: s.hovered || active ? t.f2 : Colors.transparent, borderRadius: BorderRadius.circular(7)),
-          child: Icon(icon, size: iconSize, color: s.hovered || active ? t.tx : t.t2),
+          decoration: BoxDecoration(
+            color: s.hovered || active ? (color == null ? t.f2 : color!.withValues(alpha: .18)) : Colors.transparent,
+            borderRadius: BorderRadius.circular(7),
+          ),
+          child: Icon(icon, size: iconSize, color: color ?? (s.hovered || active ? t.tx : t.t2)),
         ),
       ),
     );

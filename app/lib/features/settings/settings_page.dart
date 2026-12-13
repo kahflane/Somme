@@ -523,48 +523,84 @@ class _SettingsPageState extends State<SettingsPage> {
         // A search looks through every page, so the tabs step aside.
         final tab = searching ? 0 : settingsTab.value;
 
-        return Column(
+        // As System Settings has it: a list of the parts beside the rail,
+        // with the search at its top, and the part's name in the toolbar.
+        final list = ListenableBuilder(
+          listenable: sideList,
+          builder: (context, _) => AnimatedSize(
+            duration: Motion.medium,
+            curve: Motion.easeOut,
+            alignment: Alignment.centerLeft,
+            child: !sideList.value
+                ? const SizedBox(height: double.infinity)
+                : SizedBox(
+                    width: _listWidth,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 6, 16, 0),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          WField(
+                            controller: _search,
+                            hint: 'Search',
+                            height: 28,
+                            radius: 8,
+                            padding: const EdgeInsets.only(left: 9, right: 4),
+                            leading: Icon(LucideIcons.search, size: 14, color: t.t2),
+                            trailing: [if (searching) WIconButton(icon: LucideIcons.x, label: 'Clear', size: 22, iconSize: 12, onTap: _search.clear)],
+                          ),
+                          const SizedBox(height: 10),
+                          for (final (i, (icon, label, hint)) in _sections.indexed)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 2),
+                              child: NavRow(
+                                icon: icon,
+                                label: label,
+                                hint: hint,
+                                selected: !searching && i == tab,
+                                onTap: () {
+                                  _search.clear();
+                                  settingsTab.value = i;
+                                },
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+          ),
+        );
+
+        return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            PageHeader(
-              title: 'Settings',
-              actions: [
-                SizedBox(
-                  width: 210,
-                  child: WField(
-                    controller: _search,
-                    hint: 'Search settings',
-                    height: 28,
-                    radius: 8,
-                    padding: const EdgeInsets.only(left: 9, right: 4),
-                    leading: Icon(LucideIcons.search, size: 14, color: t.t2),
-                    trailing: [if (searching) WIconButton(icon: LucideIcons.x, label: 'Clear', size: 22, iconSize: 12, onTap: _search.clear)],
-                  ),
-                ),
-              ],
-            ),
-            AnimatedSize(
-              duration: Motion.medium,
-              curve: Motion.easeOut,
-              alignment: Alignment.topCenter,
-              child: searching ? const SizedBox(width: double.infinity) : _Tabs(index: tab, onChanged: (i) => settingsTab.value = i),
-            ),
+            list,
             Expanded(
-              child: ListView(
-                // Each page starts at its top.
-                key: ValueKey(searching ? -1 : tab),
-                padding: const EdgeInsets.fromLTRB(4, 0, 4, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 680),
-                      child: tab == 1
-                          ? const AiSettings()
-                          : tab == 2
-                          ? const AgentsSettings()
-                          : tab == 3
-                          ? const CreditsSettings()
-                          : _general(context, words),
+                  PageHeader(title: searching ? 'Search Results' : _sections[tab].$2, listTitle: 'Settings', listWidth: _listWidth),
+                  Expanded(
+                    child: ListView(
+                      // Each page starts at its top.
+                      key: ValueKey(searching ? -1 : tab),
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 24),
+                      children: [
+                        // At the start, under the toolbar's name, as wide as reads well.
+                        Align(
+                          alignment: Alignment.topLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 680),
+                            child: tab == 1
+                                ? const AiSettings()
+                                : tab == 2
+                                ? const AgentsSettings()
+                                : tab == 3
+                                ? const CreditsSettings()
+                                : _general(context, words),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -575,6 +611,16 @@ class _SettingsPageState extends State<SettingsPage> {
       },
     );
   }
+
+  static const _listWidth = 214.0;
+
+  /// The parts of the settings, in the list beside the rail.
+  static const _sections = [
+    (LucideIcons.slidersHorizontal, 'General', 'Look, terminals, sync and your account.'),
+    (LucideIcons.sparkles, 'AI', 'Models, keys, web search and tool servers.'),
+    (LucideIcons.bot, 'Agents', 'The coding agents, and the guard over what they run.'),
+    (LucideIcons.heart, 'Credits', 'The open source work Somme is built on.'),
+  ];
 }
 
 /// The title over a part of the settings, a few words under it, and a
@@ -768,55 +814,6 @@ class ResetButton extends StatelessWidget {
             child: WIconButton(icon: LucideIcons.undo2, label: 'Reset to default', size: 24, iconSize: 13, onTap: onTap),
           ),
   );
-}
-
-/// The pages of the settings, as a row of tabs like a Mac settings window.
-class _Tabs extends StatelessWidget {
-  const _Tabs({required this.index, required this.onChanged});
-  final int index;
-  final ValueChanged<int> onChanged;
-
-  static const _tabs = [(LucideIcons.slidersHorizontal, 'General'), (LucideIcons.sparkles, 'AI'), (LucideIcons.bot, 'Agents'), (LucideIcons.heart, 'Credits')];
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tk;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 14),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (final (i, (icon, label)) in _tabs.indexed)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 2),
-              child: Pressable(
-                radius: 9,
-                label: label,
-                selected: i == index,
-                onTap: () => onChanged(i),
-                builder: (context, s) => AnimatedContainer(
-                  duration: Motion.fast,
-                  width: 74,
-                  padding: const EdgeInsets.only(top: 7, bottom: 6),
-                  decoration: BoxDecoration(color: i == index ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(9)),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(icon, size: 18, color: i == index ? t.accentText : t.t2),
-                      const SizedBox(height: 4),
-                      Text(
-                        label,
-                        style: TextStyle(fontSize: 11.5 * t.uiScale, height: 1.2, color: i == index ? t.tx : t.t2),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
 }
 
 /// A row of small previews, one for each theme.

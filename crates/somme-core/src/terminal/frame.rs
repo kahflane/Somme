@@ -512,6 +512,24 @@ fn run_flags(flags: Flags) -> u8 {
     out
 }
 
+/// The columns of every web address on a row. Most rows have none, so a
+/// quick look for "http" comes first.
+fn row_urls(row: &alacritty_terminal::grid::Row<alacritty_terminal::term::cell::Cell>, used: usize) -> Vec<std::ops::Range<usize>> {
+    let has = (0..used.saturating_sub(3)).any(|col| {
+        row[Column(col)].c == 'h' && row[Column(col + 1)].c == 't' && row[Column(col + 2)].c == 't' && row[Column(col + 3)].c == 'p'
+    });
+    if !has {
+        return Vec::new();
+    }
+    let spacer = Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER;
+    let cells: crate::terminal::links::Row = (0..used)
+        .map(|column| (column, &row[Column(column)]))
+        .filter(|(_, cell)| !cell.flags.intersects(spacer))
+        .map(|(column, cell)| (column, cell.c, if cell.flags.contains(Flags::WIDE_CHAR) { 2 } else { 1 }))
+        .collect();
+    crate::terminal::links::urls_in(&cells)
+}
+
 fn encode_row(term: &Term<Listener>, line: Line, theme: &TerminalTheme) -> RowData {
     let grid = term.grid();
     let row = &grid[line];
@@ -529,19 +547,26 @@ fn encode_row(term: &Term<Listener>, line: Line, theme: &TerminalTheme) -> RowDa
         }
         used -= 1;
     }
+    // Web addresses look like links, so it is clear a click opens them.
+    let urls = row_urls(row, used);
+    let link = colors::pack(theme.ansi[4]);
     for col in 0..used {
         let cell = &row[Column(col)];
         if cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
             continue;
         }
+        let in_url = urls.iter().any(|columns| columns.contains(&col));
         let (fg, bg) = cell_colors(cell.fg, cell.bg, cell.flags, term, theme);
-        let fg = colors::pack(fg);
+        let fg = if in_url { link } else { colors::pack(fg) };
         let bg = bg.map_or(NO_COLOR, colors::pack);
         let wide = cell.flags.contains(Flags::WIDE_CHAR);
         let c = if cell.c == '\0' { ' ' } else { cell.c };
         let extra = cell.zerowidth();
         let simple = !wide && extra.is_none() && (' '..='~').contains(&c);
         let mut flags = run_flags(cell.flags);
+        if in_url {
+            flags |= RUN_UNDERLINE;
+        }
         if simple {
             flags |= RUN_SIMPLE;
         }

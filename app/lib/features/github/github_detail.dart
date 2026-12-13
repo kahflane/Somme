@@ -184,9 +184,9 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
                   child: WField(controller: _title, focusNode: _titleFocus, height: 30, radius: 8, onSubmitted: _model.rename),
                 ),
                 const SizedBox(width: 6),
-                WButton(label: 'Save', primary: true, height: 28, onTap: _model.busy ? null : () => _model.rename(_title.text)),
-                const SizedBox(width: 6),
                 WButton(label: 'Cancel', height: 28, onTap: () => _model.editTitle(false)),
+                const SizedBox(width: 6),
+                WButton(label: 'Save', primary: true, height: 28, onTap: _model.busy ? null : () => _model.rename(_title.text)),
               ],
             )
           else
