@@ -1,0 +1,471 @@
+//! The editor's files: which disk each is on, its text, and saving it.
+
+use std::collections::HashMap;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::Arc;
+
+use flutter_rust_bridge::frb;
+use parking_lot::Mutex;
+use somme_core::editor::tools::Tool;
+use somme_core::editor::{blame, jq, markdown, scratch, system_open, text};
+use somme_core::terminal::disk::{Disk, DiskError};
+
+use super::app::{run, ApiError};
+use super::big::big_keep;
+use super::terminal::term_disk;
+use crate::state;
+
+/// The servers whose files are open in an editor, by the number the app
+/// knows each by. This computer is always 0, and is not in here.
+static DISKS: Mutex<Option<HashMap<u64, Disk>>> = Mutex::new(None);
+static NEXT_DISK: AtomicU64 = AtomicU64::new(1);
+
+/// The disk a terminal's shell runs on, as a number to open its files with:
+/// 0 for this computer. The number stays good after the terminal closes, so
+/// a file from it can still be saved, until [`editor_disk_close`].
+pub async fn editor_disk(term: u64) -> Result<u64, ApiError> {
+    let disk = term_disk(term).await?;
+    if disk.is_local() {
+        return Ok(0);
+    }
+    let mut disks = DISKS.lock();
+    let disks = disks.get_or_insert_with(HashMap::new);
+    if let Some((id, _)) = disks.iter().find(|(_, known)| known.same(&disk)) {
+        return Ok(*id);
+    }
+    let id = NEXT_DISK.fetch_add(1, Ordering::Relaxed);
+    disks.insert(id, disk);
+    Ok(id)
+}
+
+/// Lets go of a server once no editor shows a file from it.
+#[frb(sync)]
+pub fn editor_disk_close(disk: u64) {
+    if let Some(disks) = DISKS.lock().as_mut() {
+        disks.remove(&disk);
+    }
+}
+
+#[frb(ignore)]
+pub(crate) fn disk_of(disk: u64) -> Result<Disk, ApiError> {
+    if disk == 0 {
+        return Ok(Disk::Local);
+    }
+    DISKS.lock().as_ref().and_then(|disks| disks.get(&disk).cloned()).ok_or_else(|| ApiError::new("gone", "The server is not connected any more."))
+}
+
+/// How a disk's refusal is told to the app. `denied` means sudo may still
+/// do it, `password` and `password-wrong` that sudo wants the password.
+#[frb(ignore)]
+pub(crate) fn refusal(err: DiskError, can_sudo: bool) -> ApiError {
+    let kind = match &err {
+        DiskError::Denied if can_sudo => "denied",
+        DiskError::Password { wrong: false } => "password",
+        DiskError::Password { wrong: true } => "password-wrong",
+        DiskError::Cancelled => "cancelled",
+        _ => "disk",
+    };
+    ApiError::new(kind, err.to_string())
+}
+
+/// A file's text, ready for the editor.
+pub struct FileDoc {
+    pub text: String,
+    /// Set for a file too big or too long for the code editor. Its text
+    /// stays in the core under this number, for the `big_*` functions, and
+    /// `text` is empty.
+    pub big: Option<u64>,
+}
+
+/// Reads a file as text. With `sudo` it is read as root on the server, with
+/// the user's sudo `password` when sudo asked for one.
+pub async fn editor_read(disk: u64, path: String, sudo: bool, password: Option<String>) -> Result<FileDoc, ApiError> {
+    let disk = disk_of(disk)?;
+    let can_sudo = disk.can_sudo() && !sudo;
+    disk.run(move |disk| {
+        let path = Path::new(&path);
+        if sudo { text::read_as_root(disk, path, password.as_deref()) } else { text::read(disk, path) }
+    })
+    .await
+    .map(|read| match read {
+        text::FileText::Small(text) => FileDoc { text, big: None },
+        text::FileText::Big(text) => FileDoc {
+            text: String::new(),
+            big: Some(big_keep(text)),
+        },
+    })
+    .map_err(|err| refusal(err, can_sudo))
+}
+
+/// Saves a file's text. With `sudo` it is written as root on the server.
+pub async fn editor_write(disk: u64, path: String, text: String, sudo: bool, password: Option<String>) -> Result<(), ApiError> {
+    let disk = disk_of(disk)?;
+    let can_sudo = disk.can_sudo() && !sudo;
+    disk.run(move |disk| {
+        let path = Path::new(&path);
+        if sudo { text::write_as_root(disk, path, &text, password.as_deref()) } else { text::write(disk, path, &text) }
+    })
+    .await
+    .map_err(|err| refusal(err, can_sudo))
+}
+
+/// Whether a file opens in the system's app instead of the editor: images,
+/// PDFs, archives and the like.
+#[frb(sync)]
+pub fn editor_opens_outside(path: String) -> bool {
+    system_open::opens_outside(Path::new(&path))
+}
+
+/// A copy of a file on this computer, for the system's app to open. A file
+/// on a server is downloaded first. Returns where the copy is.
+pub async fn editor_local_copy(disk: u64, path: String) -> Result<String, ApiError> {
+    let disk = disk_of(disk)?;
+    run(system_open::local_copy(disk, PathBuf::from(path)))
+        .await
+        .map(|local| local.to_string_lossy().into_owned())
+        .map_err(|err| refusal(err, false))
+}
+
+/// Makes a new empty file that is not saved anywhere yet. It is kept in the
+/// app's own folder, so its text is still there after a restart.
+pub async fn editor_scratch_new() -> Result<String, ApiError> {
+    let dir = scratch::dir(&state::app()?.services.data_dir);
+    run(async move { scratch::create(&dir) })
+        .await
+        .map(|path| path.to_string_lossy().into_owned())
+        .map_err(|err| ApiError::new("io", format!("Could not make a new file: {err}")))
+}
+
+/// Whether a file is one of the app's own, not saved anywhere yet.
+#[frb(sync)]
+pub fn editor_is_scratch(path: String) -> bool {
+    state::app().is_ok_and(|app| Path::new(&path).starts_with(scratch::dir(&app.services.data_dir)))
+}
+
+/// Throws a not-saved-anywhere file away, when its tab is closed.
+pub async fn editor_scratch_drop(path: String) {
+    let Ok(app) = state::app() else { return };
+    let dir = scratch::dir(&app.services.data_dir);
+    let path = PathBuf::from(path);
+    // Only the app's own files are ever removed here.
+    if path.starts_with(&dir) {
+        let _ = run(async move { std::fs::remove_file(path) }).await;
+    }
+}
+
+/// An editor file that was open when the app last ran.
+pub struct OpenEntry {
+    pub path: String,
+    pub scratch: bool,
+}
+
+/// The files on this computer to open again in their own tabs.
+pub async fn editor_open_list() -> Vec<OpenEntry> {
+    let Ok(app) = state::app() else { return Vec::new() };
+    let dir = app.services.data_dir.clone();
+    run(async move { scratch::load_list(&dir) })
+        .await
+        .into_iter()
+        .map(|entry| OpenEntry { path: entry.path.to_string_lossy().into_owned(), scratch: entry.scratch })
+        .collect()
+}
+
+pub async fn editor_open_list_save(entries: Vec<OpenEntry>) {
+    let Ok(app) = state::app() else { return };
+    let dir = app.services.data_dir.clone();
+    let entries: Vec<scratch::OpenEntry> =
+        entries.into_iter().map(|entry| scratch::OpenEntry { path: PathBuf::from(entry.path), scratch: entry.scratch }).collect();
+    run(async move { scratch::save_list(&dir, &entries) }).await;
+}
+
+// ---------------------------------------------------------------- text tools
+
+/// A change the editor can make to the picked text, or to the whole file.
+pub enum TextTool {
+    FormatJson,
+    MinifyJson,
+    Base64Encode,
+    Base64Decode,
+    UrlEncode,
+    UrlDecode,
+}
+
+/// The text after the tool, or why the tool can't change it. A whole big
+/// file takes a while, so this does not hold up the screen.
+pub async fn editor_tool(tool: TextTool, text: String) -> Result<String, ApiError> {
+    apply_tool(tool, text).await
+}
+
+#[frb(ignore)]
+pub(crate) async fn apply_tool(tool: TextTool, text: String) -> Result<String, ApiError> {
+    let tool = match tool {
+        TextTool::FormatJson => Tool::FormatJson,
+        TextTool::MinifyJson => Tool::MinifyJson,
+        TextTool::Base64Encode => Tool::Base64Encode,
+        TextTool::Base64Decode => Tool::Base64Decode,
+        TextTool::UrlEncode => Tool::UrlEncode,
+        TextTool::UrlDecode => Tool::UrlDecode,
+    };
+    match tokio::task::spawn_blocking(move || tool.apply(&text)).await {
+        Ok(Ok(text)) => Ok(text),
+        Ok(Err(why)) => Err(ApiError::new("tool", why)),
+        Err(_) => Err(ApiError::new("tool", "The tool stopped.")),
+    }
+}
+
+// ---------------------------------------------------------------- blame
+
+/// One commit that some lines of a file come from.
+pub struct BlameChange {
+    /// None for lines not committed yet.
+    pub sha: Option<String>,
+    pub author: String,
+    /// Seconds since 1970.
+    pub time: i64,
+    pub summary: String,
+}
+
+/// Who last changed each line of a file, as git tells it.
+pub struct Blame {
+    pub changes: Vec<BlameChange>,
+    /// For each line, from the first, which of `changes` it comes from, or
+    /// -1 when git does not know.
+    pub lines: Vec<i32>,
+}
+
+/// Blames the file at `path` on this computer as it reads now, saved or
+/// not. None when the file is not in a repo, not committed, or too long.
+pub async fn editor_blame(path: String, text: String) -> Option<Blame> {
+    let found = tokio::task::spawn_blocking(move || blame::read(Path::new(&path), &text)).await.ok()??;
+    let mut changes: Vec<BlameChange> = Vec::new();
+    let mut seen: Vec<*const blame::Change> = Vec::new();
+    let lines = found
+        .lines()
+        .iter()
+        .map(|line| {
+            let Some(change) = line else { return -1 };
+            let at = Arc::as_ptr(change);
+            let ix = seen.iter().position(|known| *known == at).unwrap_or_else(|| {
+                seen.push(at);
+                changes.push(BlameChange {
+                    sha: change.sha.clone(),
+                    author: change.author.clone(),
+                    time: change.time,
+                    summary: change.summary.clone(),
+                });
+                changes.len() - 1
+            });
+            i32::try_from(ix).unwrap_or(-1)
+        })
+        .collect();
+    Some(Blame { changes, lines })
+}
+
+// ---------------------------------------------------------------- jq
+
+/// What a jq filter gave.
+pub struct JqOutcome {
+    /// The results as pretty JSON, one after another.
+    pub text: String,
+    pub count: u32,
+    /// More results were left out.
+    pub cut: bool,
+    /// The first input that failed, and how many did.
+    pub error: Option<String>,
+    pub errors: u32,
+}
+
+/// The filters still running, by the number the app gave each.
+static JQ_RUNS: Mutex<Option<HashMap<u64, Arc<AtomicBool>>>> = Mutex::new(None);
+
+/// Runs a jq filter over JSON or JSON Lines text. `run` names it for
+/// [`editor_jq_stop`]. A filter that is not valid comes back as an error
+/// of kind `jq`, and a stopped one as `stopped`.
+pub async fn editor_jq(run: u64, filter: String, input: String, slurp: bool) -> Result<JqOutcome, ApiError> {
+    run_jq(run, filter, slurp, move || input).await
+}
+
+/// `input` gives the text once the filter is off the screen's thread: a
+/// big file's text takes a while to put together.
+#[frb(ignore)]
+pub(crate) async fn run_jq(run: u64, filter: String, slurp: bool, input: impl FnOnce() -> String + Send + 'static) -> Result<JqOutcome, ApiError> {
+    let cancel = Arc::new(AtomicBool::new(false));
+    JQ_RUNS.lock().get_or_insert_with(HashMap::new).insert(run, cancel.clone());
+    let stop = cancel.clone();
+    let done = tokio::task::spawn_blocking(move || jq::run(&filter, &input(), slurp, &stop)).await;
+    if let Some(runs) = JQ_RUNS.lock().as_mut() {
+        runs.remove(&run);
+    }
+    if cancel.load(Ordering::Relaxed) {
+        return Err(ApiError::new("stopped", "The filter was stopped."));
+    }
+    match done {
+        Ok(Ok(out)) => Ok(JqOutcome {
+            text: out.text,
+            count: u32::try_from(out.count).unwrap_or(u32::MAX),
+            cut: out.cut,
+            error: out.error,
+            errors: u32::try_from(out.errors).unwrap_or(u32::MAX),
+        }),
+        Ok(Err(why)) => Err(ApiError::new("jq", why)),
+        Err(_) => Err(ApiError::new("jq", "The filter stopped.")),
+    }
+}
+
+/// Tells a running filter to stop.
+#[frb(sync)]
+pub fn editor_jq_stop(run: u64) {
+    if let Some(cancel) = JQ_RUNS.lock().as_ref().and_then(|runs| runs.get(&run)) {
+        cancel.store(true, Ordering::Relaxed);
+    }
+}
+
+// ---------------------------------------------------------------- markdown
+
+/// How one top-level piece of a Markdown file shows in the preview.
+pub enum MdKind {
+    /// As Markdown.
+    Markdown,
+    /// As a Mermaid diagram, drawn from `text`.
+    Mermaid,
+    /// As its source: it has no look of its own, like a link definition.
+    Source,
+}
+
+/// One top-level piece of a Markdown file: a paragraph, a list, a table, a
+/// code block, and so on.
+pub struct MdBlock {
+    /// Where it is in the text, counted the way Dart counts.
+    pub start: u32,
+    pub end: u32,
+    pub kind: MdKind,
+    /// What to show, which may differ from the source, as for front matter.
+    pub text: String,
+}
+
+pub struct MdDoc {
+    pub blocks: Vec<MdBlock>,
+    /// The link definitions, which each block needs to show the links that
+    /// use them.
+    pub definitions: String,
+}
+
+/// Splits a Markdown file into the blocks its preview shows and edits.
+pub async fn editor_md_parse(text: String) -> MdDoc {
+    let split = move || {
+        let (blocks, definitions, _) = markdown::parse(&text);
+        let places: Vec<usize> = blocks.iter().flat_map(|block| [block.range.start, block.range.end]).collect();
+        // Blocks come in order and do not overlap, so the places only go up.
+        let places = markdown::utf16_offsets(&text, &places);
+        let at = |ix: usize| u32::try_from(places.get(ix).copied().unwrap_or_default()).unwrap_or(u32::MAX);
+        let blocks = blocks
+            .into_iter()
+            .enumerate()
+            .map(|(ix, block)| {
+                let (kind, text) = match block.kind {
+                    markdown::Kind::Markdown(text) => (MdKind::Markdown, text),
+                    markdown::Kind::Mermaid(code) => (MdKind::Mermaid, code),
+                    markdown::Kind::Source(text) => (MdKind::Source, text),
+                };
+                MdBlock {
+                    start: at(ix * 2),
+                    end: at(ix * 2 + 1),
+                    kind,
+                    text,
+                }
+            })
+            .collect();
+        MdDoc { blocks, definitions }
+    };
+    tokio::task::spawn_blocking(split).await.unwrap_or(MdDoc {
+        blocks: Vec::new(),
+        definitions: String::new(),
+    })
+}
+
+/// Where an image a Markdown file names is.
+pub enum MdPlace {
+    /// On the web, over a secure line.
+    Web,
+    /// In the link itself, a `data:` one.
+    Inline,
+    /// A file, on the disk the Markdown file is on.
+    File { path: String },
+    /// Never loaded: it would reach another computer, or is not secure.
+    Blocked,
+}
+
+/// Says where the image at `url` is, for a Markdown file in `folder`.
+#[frb(sync)]
+pub fn editor_md_place(url: String, folder: Option<String>) -> MdPlace {
+    match markdown::place(&url, folder.as_deref().map(Path::new)) {
+        markdown::Place::Web => MdPlace::Web,
+        markdown::Place::Inline => MdPlace::Inline,
+        markdown::Place::File(path) => MdPlace::File {
+            path: path.to_string_lossy().into_owned(),
+        },
+        markdown::Place::Blocked => MdPlace::Blocked,
+    }
+}
+
+/// A picture from the web, for a Markdown file or a GitHub page. Only
+/// secure addresses on the open internet are asked, and a redirect is
+/// followed only to another such address. None when it can't be shown. A
+/// test asks nothing.
+pub async fn editor_web_picture(url: String) -> Option<Vec<u8>> {
+    if state::test_mode() {
+        return None;
+    }
+    run(async move { somme_core::web_images::fetch(&url).await.ok() }).await
+}
+
+/// An image's bytes, and whether it is drawn with lines (SVG) or with dots.
+pub struct MdImage {
+    pub bytes: Vec<u8>,
+    pub drawn: bool,
+}
+
+fn md_image(bytes: Vec<u8>, kind: markdown::ImageKind) -> MdImage {
+    MdImage {
+        bytes,
+        drawn: kind == markdown::ImageKind::Drawn,
+    }
+}
+
+/// Reads an image file a Markdown file shows, from the disk that file is
+/// on. None when it can't be read or is not an image.
+pub async fn editor_md_image(disk: u64, path: String) -> Option<MdImage> {
+    let disk = disk_of(disk).ok()?;
+    let file = PathBuf::from(&path);
+    let bytes = disk.run(move |disk| disk.read(&file, markdown::IMAGE_LIMIT)).await.ok()?;
+    let kind = markdown::image_kind(&bytes, &path)?;
+    Some(md_image(bytes, kind))
+}
+
+/// The image inside a `data:` link.
+pub async fn editor_md_inline(url: String) -> Option<MdImage> {
+    let (bytes, kind) = tokio::task::spawn_blocking(move || markdown::inline_image(&url)).await.ok()??;
+    Some(md_image(bytes, kind))
+}
+
+/// A Mermaid diagram as a picture.
+pub struct MdDiagram {
+    pub png: Vec<u8>,
+    /// How big it asks to be shown. The picture has more dots, to stay sharp.
+    pub width: f32,
+    pub height: f32,
+}
+
+/// Draws a Mermaid diagram. A diagram that can't be drawn says why.
+pub async fn editor_mermaid(code: String, dark: bool) -> Result<MdDiagram, ApiError> {
+    match tokio::task::spawn_blocking(move || markdown::draw(&code, dark)).await {
+        Ok(Ok(diagram)) => Ok(MdDiagram {
+            png: diagram.png,
+            width: diagram.width,
+            height: diagram.height,
+        }),
+        Ok(Err(why)) => Err(ApiError::new("mermaid", why)),
+        Err(_) => Err(ApiError::new("mermaid", "The diagram could not be drawn.")),
+    }
+}

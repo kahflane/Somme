@@ -1,0 +1,159 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../platform/platform_info.dart' as os;
+import '../../src/rust/api/agents.dart' as ag;
+import '../../theme/tokens.dart';
+import '../../widgets/controls.dart';
+import '../../widgets/motion.dart';
+import '../../widgets/surfaces.dart';
+import 'agents_model.dart';
+
+/// Characters of a script shown in the question.
+const _shownScript = 1200;
+
+/// The guard's questions, one at a time, over everything else: an agent or
+/// an automation wants to do something the rules say to ask about first.
+class GuardLayer extends StatelessWidget {
+  const GuardLayer({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: agentsModel,
+      builder: (context, _) {
+        final ask = agentsModel.asking;
+        return IgnorePointer(
+          ignoring: ask == null,
+          child: Swap(
+            duration: Motion.medium,
+            child: ask == null ? const SizedBox.expand(key: ValueKey('none')) : _AskSheet(key: ValueKey(ask.id), ask: ask),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AskSheet extends StatefulWidget {
+  const _AskSheet({super.key, required this.ask});
+  final ag.GuardAskDto ask;
+
+  @override
+  State<_AskSheet> createState() => _AskSheetState();
+}
+
+class _AskSheetState extends State<_AskSheet> {
+  /// What had the keyboard before, so it gets it back.
+  final _keyboard = FocusReturn();
+
+  void _answer(bool allow) {
+    agentsModel.answer(widget.ask, allow: allow);
+    _keyboard.giveBack();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    final ask = widget.ask;
+    var shown = ask.script.trim();
+    if (shown.characters.length > _shownScript) shown = '${shown.characters.take(_shownScript)}\n[…]';
+    final question = ask.question;
+    final title = question ?? 'Allow this command?';
+    final said = question != null ? '${ask.who} asks.' : '${ask.who} wants to run this on ${ask.host}.';
+    // Deny is the one Return and Esc pick, so nothing is allowed by accident.
+    return FocusScope(
+      child: CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.escape): () => _answer(false),
+          const SingleActivator(LogicalKeyboardKey.enter): () => _answer(false),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: t.scrim),
+              Center(
+                child: SizedBox(
+                  width: 460,
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: PopPanel(
+                      radius: 14,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  decoration: BoxDecoration(color: t.f2, borderRadius: BorderRadius.circular(9)),
+                                  child: Icon(LucideIcons.shieldQuestionMark, size: 17, color: t.warn),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(title, style: t.title),
+                                      const SizedBox(height: 3),
+                                      Text(said, style: t.small),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (shown.isNotEmpty) ...[
+                              const SizedBox(height: 12),
+                              Container(
+                                constraints: const BoxConstraints(maxHeight: 220),
+                                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                                decoration: BoxDecoration(color: t.f1, borderRadius: BorderRadius.circular(8)),
+                                child: SingleChildScrollView(
+                                  child: SelectableText(
+                                    shown,
+                                    style: TextStyle(
+                                      fontFamily: t.mono,
+                                      fontFamilyFallback: os.monoFontFallback,
+                                      fontSize: 12 * t.uiScale,
+                                      height: 1.45,
+                                      color: t.tx,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if (question == null && ask.reason.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Text(ask.reason, style: t.small.copyWith(height: 1.45)),
+                            ],
+                            const SizedBox(height: 16),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                WButton(label: 'Deny', height: 28, primary: true, onTap: () => _answer(false)),
+                                const SizedBox(width: 8),
+                                WButton(label: 'Allow', height: 28, onTap: () => _answer(true)),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ).pop(origin: Alignment.center),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

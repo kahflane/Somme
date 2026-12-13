@@ -1,0 +1,30 @@
+[package]
+name = "rust_lib_somme"
+version = "0.4.0"
+edition = "2021"
+license = "AGPL-3.0-only"
+description = "The bridge between Somme's Rust core and its Flutter app"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "staticlib"]
+
+[dependencies]
+flutter_rust_bridge = "=2.13.0"
+somme-core = { path = "../../crates/somme-core" }
+somme-ai = { path = "../../crates/somme-ai" }
+somme-automation = { path = "../../crates/somme-automation" }
+somme-application = { path = "../../crates/somme-application" }
+somme-domain = { path = "../../crates/somme-domain" }
+alacritty_terminal = "0.26"
+anyhow = "1"
+futures = "0.3"
+parking_lot = "0.12"
+serde_json = "1"
+tokio = { version = "1", features = ["full"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+uuid = { version = "1", features = ["v4", "v7", "serde"] }
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(frb_expand)'] }

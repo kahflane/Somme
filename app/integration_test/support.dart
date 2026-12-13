@@ -1,0 +1,185 @@
+// Shared by the tests that run the real app with its real core.
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:somme/main.dart';
+import 'package:somme/src/rust/frb_generated.dart';
+import 'package:window_manager/window_manager.dart';
+
+/// Where pictures of the screens go. No pictures when empty.
+const shotsDir = String.fromEnvironment('SOMME_SHOTS');
+
+bool _started = false;
+
+/// Starts the bridge to the core and sizes the window. Runs once.
+Future<void> startRealApp() async {
+  if (_started) return;
+  _started = true;
+  WidgetsBinding.instance.addObserver(_KeepDrawing());
+  _KeepDrawing.fix(WidgetsBinding.instance.lifecycleState);
+  await RustLib.init();
+  await windowManager.ensureInitialized();
+  await windowManager.setSize(const Size(1320, 840));
+}
+
+/// macOS tells the app it is hidden when its window is covered or on another
+/// desktop, and Flutter then stops drawing. A test waiting for the next
+/// frame would hang for good. And an app that is not in front loses its
+/// keyboard: Flutter takes it from whatever had it, so the test's next key
+/// goes nowhere. Someone working on this computer does both all the time.
+/// So the app under test is told it is in front, whatever macOS says, one
+/// step at a time, as Flutter wants these changes made.
+class _KeepDrawing with WidgetsBindingObserver {
+  static void fix(AppLifecycleState? state) {
+    final next = switch (state) {
+      AppLifecycleState.paused => AppLifecycleState.hidden,
+      AppLifecycleState.hidden => AppLifecycleState.inactive,
+      AppLifecycleState.inactive => AppLifecycleState.resumed,
+      _ => null,
+    };
+    if (next == null) return;
+    scheduleMicrotask(() {
+      if (WidgetsBinding.instance.lifecycleState == state) WidgetsBinding.instance.handleAppLifecycleStateChanged(next);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) => fix(state);
+}
+
+final _clock = Stopwatch()..start();
+
+/// Says in the log which step the test is on, and when.
+void step(String what) => debugPrint('STEP ${(_clock.elapsedMilliseconds / 1000).toStringAsFixed(1)}s  $what');
+
+Future<void> settle(WidgetTester tester, [int ms = 400]) async {
+  for (var i = 0; i < ms ~/ 50; i++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+}
+
+/// Pumps until [ok] is true. Fails with [why] after [seconds].
+Future<void> waitUntil(WidgetTester tester, bool Function() ok, {int seconds = 20, required String why}) async {
+  final end = DateTime.now().add(Duration(seconds: seconds));
+  while (DateTime.now().isBefore(end)) {
+    await tester.pump(const Duration(milliseconds: 50));
+    if (ok()) return;
+  }
+  final onScreen = [
+    for (final e in find.byType(Text).evaluate())
+      if ((e.widget as Text).data case final String d when d.trim().isNotEmpty) d,
+  ];
+  // Who has the keyboard tells a lost key from a slow answer.
+  final keys = FocusManager.instance.primaryFocus;
+  final has = '${keys?.debugLabel ?? keys?.context?.widget.runtimeType}, app ${WidgetsBinding.instance.lifecycleState?.name}';
+  fail('Waited $seconds s for $why. Keyboard at: $has. On screen: ${onScreen.take(80).map((t) => t.replaceAll('\n', ' / ')).join(' | ')}');
+}
+
+/// Pumps until [what] is on screen, then lets motion finish.
+Future<void> waitFor(WidgetTester tester, Finder what, {int seconds = 20, String? why}) async {
+  await waitUntil(tester, () => what.evaluate().isNotEmpty, seconds: seconds, why: why ?? '$what');
+  await settle(tester, 700);
+}
+
+/// Saves a picture of the whole app as it is drawn now.
+Future<void> shot(WidgetTester tester, String name) async {
+  if (shotsDir.isEmpty) return;
+  await settle(tester, 300);
+  final boundary = appBoundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+  await tester.runAsync(() async {
+    final image = await boundary.toImage(pixelRatio: 2);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    Directory(shotsDir).createSync(recursive: true);
+    File('$shotsDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+  });
+  debugPrint('SHOT $name');
+}
+
+Finder field(String hint) => find.widgetWithText(TextField, hint);
+
+/// Clicks the field with this hint, then types into it. The click matters:
+/// a field that lost the keyboard does not take typed text.
+Future<void> fill(WidgetTester tester, String hint, String text) async {
+  await tester.tap(field(hint));
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.enterText(field(hint), text);
+  await tester.pump(const Duration(milliseconds: 50));
+}
+
+/// A real SSH server on this computer, for the time of one test. It takes
+/// one key, listens on 127.0.0.1 only, and logs in as whoever runs the test.
+class TestSshd {
+  TestSshd._(this._process, this.port, this.user, this.clientKey);
+
+  final Process _process;
+  final int port;
+  final String user;
+
+  /// The private key the server lets in.
+  final String clientKey;
+
+  /// Null where there is no sshd to run (Windows, or a bare CI box).
+  static Future<TestSshd?> start(WidgetTester tester, Directory dir) async {
+    const sshd = '/usr/sbin/sshd';
+    final user = Platform.environment['USER'];
+    if (!File(sshd).existsSync() || user == null) return null;
+    return tester.runAsync<TestSshd?>(() async {
+      final home = Directory('${dir.path}/sshd')..createSync(recursive: true);
+      for (final name in ['hostkey', 'client']) {
+        final made = await Process.run('ssh-keygen', ['-q', '-t', 'ed25519', '-N', '', '-f', '${home.path}/$name', '-C', 'somme-test']);
+        if (made.exitCode != 0) return null;
+      }
+      File('${home.path}/client.pub').copySync('${home.path}/authorized_keys');
+      // A port nobody uses: ask for any, note it, give it back.
+      final probe = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final port = probe.port;
+      await probe.close();
+      final process = await Process.start(sshd, [
+        '-D',
+        '-e',
+        '-f',
+        '/dev/null',
+        '-p',
+        '$port',
+        '-h',
+        '${home.path}/hostkey',
+        '-o',
+        'ListenAddress=127.0.0.1',
+        '-o',
+        'AuthorizedKeysFile=${home.path}/authorized_keys',
+        '-o',
+        'StrictModes=no',
+        '-o',
+        'UsePAM=no',
+        '-o',
+        'PasswordAuthentication=no',
+        '-o',
+        'KbdInteractiveAuthentication=no',
+        '-o',
+        'PidFile=${home.path}/pid',
+        '-o',
+        'Subsystem=sftp internal-sftp',
+      ]);
+      process.stderr.drain<void>();
+      process.stdout.drain<void>();
+      for (var i = 0; i < 50; i++) {
+        try {
+          final socket = await Socket.connect(InternetAddress.loopbackIPv4, port, timeout: const Duration(milliseconds: 200));
+          socket.destroy();
+          return TestSshd._(process, port, user, File('${home.path}/client').readAsStringSync());
+        } on SocketException {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+      }
+      process.kill();
+      return null;
+    });
+  }
+
+  void stop() => _process.kill();
+}

@@ -1,0 +1,298 @@
+import 'dart:io' show Platform;
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../platform/platform_info.dart' as os;
+import 'app_themes.dart';
+
+/// Design tokens. One look on every system: a soft window ground, glass
+/// panels, the system font and one accent. Every value comes from the app
+/// theme's small palette, so all fifteen themes share the same shapes.
+@immutable
+class Tokens extends ThemeExtension<Tokens> {
+  const Tokens({
+    required this.theme,
+    required this.dark,
+    required this.accent,
+    required this.onAccent,
+    required this.tx,
+    required this.t2,
+    required this.t3,
+    required this.accentText,
+    required this.ok,
+    required this.warn,
+    required this.bad,
+    required this.f1,
+    required this.f2,
+    required this.f3,
+    required this.f4,
+    required this.line,
+    required this.line2,
+    required this.window,
+    required this.windowBase,
+    required this.glass,
+    required this.glassRim,
+    required this.glassShadow,
+    required this.card,
+    required this.cardRim,
+    required this.bubble,
+    required this.segOn,
+    required this.pop,
+    required this.popRim,
+    required this.popShadow,
+    required this.scrim,
+    required this.ring,
+    required this.uiScale,
+    required this.mono,
+  });
+
+  final AppTheme theme;
+  final bool dark;
+  final Color accent;
+
+  /// Text and glyphs on an accent fill.
+  final Color onAccent;
+
+  /// Text: main, second, third.
+  final Color tx, t2, t3;
+
+  /// Accent used for text and glyphs on the window.
+  final Color accentText;
+  final Color ok, warn, bad;
+
+  /// Fills, from soft to strong.
+  final Color f1, f2, f3, f4;
+  final Color line, line2;
+  final List<Color> window;
+  final Color windowBase;
+  final Color glass, glassRim;
+  final List<BoxShadow> glassShadow;
+  final Color card, cardRim;
+  final Color bubble;
+  final Color segOn;
+  final Color pop, popRim;
+  final List<BoxShadow> popShadow;
+  final Color scrim;
+  final Color ring;
+
+  /// Text sizes follow the "app text size" setting. 1 is 13 px body text.
+  final double uiScale;
+
+  /// The fixed-width font, for code, paths and keys.
+  final String mono;
+
+  factory Tokens.from(AppTheme theme, {double uiScale = 1, String mono = 'JetBrains Mono'}) {
+    final dark = theme.dark;
+    final bg = theme.background;
+    final fg = theme.foreground;
+    final ink = dark ? Colors.white : Colors.black;
+    Color a(Color c, double alpha) => c.withValues(alpha: alpha);
+    final muted = readable(theme.muted, fg, ink, [bg, theme.surface]);
+    final accentText = readable(theme.primary, fg, ink, [bg, theme.surface], wanted: 4.2);
+    return Tokens(
+      theme: theme,
+      dark: dark,
+      accent: theme.primary,
+      onAccent: theme.onPrimary,
+      tx: fg,
+      t2: muted,
+      t3: Color.lerp(muted, bg, dark ? .22 : .12)!,
+      accentText: accentText,
+      ok: readable(theme.green, fg, ink, [bg], wanted: 3),
+      warn: readable(theme.yellow, fg, ink, [bg], wanted: 3),
+      bad: readable(theme.red, fg, ink, [bg], wanted: 3.4),
+      f1: a(fg, dark ? .055 : .04),
+      f2: a(fg, dark ? .095 : .07),
+      f3: a(fg, dark ? .14 : .105),
+      f4: a(fg, dark ? .19 : .145),
+      line: a(fg, dark ? .085 : .09),
+      line2: a(fg, dark ? .15 : .15),
+      window: dark
+          ? [Color.lerp(bg, Colors.black, .22)!, Color.lerp(bg, theme.surface, .55)!, Color.lerp(theme.surface, theme.raised, .55)!]
+          : [Color.lerp(bg, Colors.white, .6)!, Color.lerp(bg, theme.surface, .7)!, Color.lerp(theme.surface, theme.raised, .9)!],
+      windowBase: Color.lerp(bg, theme.surface, .5)!,
+      glass: dark ? a(Color.lerp(fg, Colors.white, .5)!, .052) : a(Colors.white, .62),
+      glassRim: dark ? a(Colors.white, .13) : a(Colors.black, .1),
+      glassShadow: dark
+          ? const [BoxShadow(color: Color(0x47000000), blurRadius: 32, offset: Offset(0, 12))]
+          : const [BoxShadow(color: Color(0x14000000), blurRadius: 28, offset: Offset(0, 10))],
+      card: dark ? a(Color.lerp(fg, Colors.white, .5)!, .055) : a(Colors.white, .74),
+      cardRim: dark ? a(Colors.white, .1) : a(Colors.black, .09),
+      bubble: Color.lerp(theme.raised, fg, dark ? .08 : .04)!,
+      segOn: dark ? a(Colors.white, .2) : Colors.white,
+      pop: (dark ? Color.lerp(theme.surface, theme.raised, .6)! : Color.lerp(theme.background, Colors.white, .6)!).withValues(alpha: .955),
+      popRim: dark ? a(Colors.white, .2) : a(Colors.black, .18),
+      popShadow: dark
+          ? const [BoxShadow(color: Color(0x8C000000), blurRadius: 64, offset: Offset(0, 24))]
+          : const [BoxShadow(color: Color(0x42000000), blurRadius: 64, offset: Offset(0, 24))],
+      scrim: dark ? const Color(0x6B000000) : const Color(0x33000000),
+      ring: a(accentText, dark ? .5 : .4),
+      uiScale: uiScale,
+      mono: mono,
+    );
+  }
+
+  static Tokens of(BuildContext context) => Theme.of(context).extension<Tokens>()!;
+
+  double _s(double size) => size * uiScale;
+
+  // Text styles. 13 body, 11 caption, 15 bold title.
+  TextStyle get body => TextStyle(fontSize: _s(13), height: 1.4, color: tx, fontWeight: FontWeight.w400, letterSpacing: sfTracking(13));
+  TextStyle get bodyStrong => body.copyWith(fontWeight: FontWeight.w600);
+  TextStyle get small => TextStyle(fontSize: _s(12), height: 1.35, color: t2, letterSpacing: sfTracking(12));
+  TextStyle get caption =>
+      TextStyle(fontSize: _s(11), height: 1.35, color: t2, letterSpacing: sfTracking(11), fontFeatures: const [FontFeature.tabularFigures()]);
+  TextStyle get captionStrong => caption.copyWith(fontWeight: FontWeight.w600);
+  TextStyle get title => TextStyle(fontSize: _s(15), height: 1.25, color: tx, fontWeight: FontWeight.w700, letterSpacing: sfTracking(15));
+  TextStyle get largeTitle => TextStyle(fontSize: _s(22), height: 1.2, color: tx, fontWeight: FontWeight.w700, letterSpacing: sfTracking(22));
+  TextStyle get label => TextStyle(fontSize: _s(12), height: 1.2, color: tx, fontWeight: FontWeight.w500, letterSpacing: sfTracking(12));
+
+  /// Fixed-width text, for paths, keys and codes.
+  TextStyle get code => TextStyle(
+    fontSize: _s(12),
+    height: 1.4,
+    color: tx,
+    fontFamily: mono,
+    fontFamilyFallback: os.monoFontFallback,
+    fontFeatures: const [FontFeature.disable('liga'), FontFeature.disable('calt')],
+  );
+
+  @override
+  Tokens copyWith() => this;
+
+  @override
+  Tokens lerp(ThemeExtension<Tokens>? other, double t) => t < .5 || other is! Tokens ? this : other;
+}
+
+extension TokensContext on BuildContext {
+  Tokens get tk => Tokens.of(this);
+}
+
+/// Motion. One smooth curve and one springy one, used everywhere.
+abstract final class Motion {
+  static const easeOut = Cubic(.22, 1, .36, 1);
+  static const spring = Cubic(.34, 1.45, .64, 1);
+
+  /// A soft spring with no bounce past the end, for panels that slide.
+  static const glide = Cubic(.32, .72, 0, 1);
+  static const fast = Duration(milliseconds: 150);
+  static const medium = Duration(milliseconds: 260);
+  static const slide = Duration(milliseconds: 380);
+  static const rise = Duration(milliseconds: 500);
+  static const pop = Duration(milliseconds: 450);
+}
+
+/// The Mac system font is drawn a little tighter or looser at each size.
+/// macOS does this by itself for native apps; Flutter does not, so the same
+/// numbers (from Apple's type guide) are set here.
+double sfTracking(double size) {
+  if (!Platform.isMacOS) return 0;
+  if (size <= 11) return .06;
+  if (size <= 12) return 0;
+  if (size <= 13) return -.08;
+  if (size <= 14) return -.15;
+  if (size <= 15) return -.23;
+  if (size <= 16) return -.31;
+  if (size <= 17) return -.43;
+  if (size <= 20) return -.45;
+  return -.26;
+}
+
+/// How far apart two colors are in light, as WCAG counts it: 1 to 21.
+double contrast(Color a, Color b) {
+  double light(Color c) {
+    double ch(double v) => v <= .03928 ? v / 12.92 : math.pow((v + .055) / 1.055, 2.4).toDouble();
+    return .2126 * ch(c.r) + .7152 * ch(c.g) + .0722 * ch(c.b);
+  }
+
+  final la = light(a), lb = light(b);
+  return (math.max(la, lb) + .05) / (math.min(la, lb) + .05);
+}
+
+/// [color] moved toward [toward], then on toward [last] if that is not
+/// enough, just far enough to read on each of [on].
+Color readable(Color color, Color toward, Color last, List<Color> on, {double wanted = 4.5}) {
+  bool reads(Color c) => on.every((back) => contrast(c, back) >= wanted);
+  for (var i = 0; i <= 20; i++) {
+    final c = Color.lerp(color, toward, i / 20)!;
+    if (reads(c)) return c;
+  }
+  for (var i = 0; i <= 20; i++) {
+    final c = Color.lerp(toward, last, i / 20)!;
+    if (reads(c)) return c;
+  }
+  return last;
+}
+
+String? systemFontFamily() => os.uiFontFamily;
+
+ThemeData sommeTheme(AppTheme theme, {double uiScale = 1, String mono = 'JetBrains Mono', String? fontFamily}) {
+  final t = Tokens.from(theme, uiScale: uiScale, mono: mono);
+  final base = ThemeData(
+    useMaterial3: true,
+    brightness: theme.dark ? Brightness.dark : Brightness.light,
+    fontFamily: fontFamily ?? systemFontFamily(),
+    fontFamilyFallback: os.uiFontFallback,
+    splashFactory: NoSplash.splashFactory,
+    highlightColor: Colors.transparent,
+    hoverColor: Colors.transparent,
+    scaffoldBackgroundColor: t.windowBase,
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: t.accent,
+      brightness: theme.dark ? Brightness.dark : Brightness.light,
+      primary: t.accent,
+      surface: t.windowBase,
+    ),
+    textSelectionTheme: TextSelectionThemeData(cursorColor: t.accentText, selectionColor: t.accent.withValues(alpha: .35)),
+    tooltipTheme: TooltipThemeData(
+      waitDuration: const Duration(milliseconds: 600),
+      decoration: BoxDecoration(
+        color: t.pop,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: t.popRim, width: .5),
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+      textStyle: TextStyle(fontSize: 11.5 * uiScale, color: t.tx, height: 1.3),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      thickness: const WidgetStatePropertyAll(7),
+      radius: const Radius.circular(4),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => t.tx.withValues(alpha: states.contains(WidgetState.hovered) || states.contains(WidgetState.dragged) ? .38 : .22),
+      ),
+      crossAxisMargin: 2,
+      mainAxisMargin: 4,
+    ),
+    extensions: [t],
+  );
+  return base.copyWith(
+    // Material adds its own wide letter spacing. Turn it off.
+    textTheme: _noSpacing(base.textTheme.apply(bodyColor: t.tx, displayColor: t.tx)),
+  );
+}
+
+TextTheme _noSpacing(TextTheme t) {
+  TextStyle? f(TextStyle? s) => s?.copyWith(letterSpacing: 0);
+  return TextTheme(
+    displayLarge: f(t.displayLarge),
+    displayMedium: f(t.displayMedium),
+    displaySmall: f(t.displaySmall),
+    headlineLarge: f(t.headlineLarge),
+    headlineMedium: f(t.headlineMedium),
+    headlineSmall: f(t.headlineSmall),
+    titleLarge: f(t.titleLarge),
+    titleMedium: f(t.titleMedium),
+    titleSmall: f(t.titleSmall),
+    bodyLarge: f(t.bodyLarge),
+    bodyMedium: f(t.bodyMedium),
+    bodySmall: f(t.bodySmall),
+    labelLarge: f(t.labelLarge),
+    labelMedium: f(t.labelMedium),
+    labelSmall: f(t.labelSmall),
+  );
+}
+
+/// What we call this device in the app: "this Mac", "this PC".
+String get deviceWord => Platform.isMacOS ? 'Mac' : (Platform.isWindows ? 'PC' : 'computer');

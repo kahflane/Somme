@@ -1,11 +1,11 @@
-# Builds Somme for macOS, Windows and Linux. The Apple chip and Intel Mac
-# builds are joined into one app that runs on both.
+# Builds Somme for macOS, Windows and Linux with Flutter. The Mac app runs
+# on both Apple chip and Intel Macs.
 #
 # Only macOS is built and released unless the repository variable
 # RELEASE_WINDOWS_LINUX is true.
 #
-# Push a tag like v0.2.0 (matching `version` in Cargo.toml) to publish a
-# GitHub release with every build, SHA256SUMS and, when the signing key is
+# Push a tag like v0.4.0 (matching `version` in app/pubspec.yaml) to publish
+# a GitHub release with every build, SHA256SUMS and, when the signing key is
 # set, SHA256SUMS.sig. Somme's updater reads that release.
 #
 # Run it by hand (Actions > Release > Run workflow) to only build and check:
@@ -13,7 +13,7 @@
 #
 # Signing: put the private key file's text in the repository secret
 # SOMME_UPDATE_SIGNING_KEY, and its public key in
-# crates/somme-desktop/assets/update-key.pub. Without the secret, the release
+# crates/somme-core/assets/update-key.pub. Without the secret, the release
 # has no signature and Somme only offers to open its page.
 #
 # Mac signing: with these secrets the Mac app is signed with a Developer ID
@@ -45,6 +45,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
+  # The Flutter the app is built and tested with.
+  FLUTTER_VERSION: "3.41.6"
 
 jobs:
   build:
@@ -52,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(vars.RELEASE_WINDOWS_LINUX == 'true' && '[{"name":"macos-aarch64","os":"macos-15"},{"name":"macos-x86_64","os":"macos-15-intel"},{"name":"linux-x86_64","os":"ubuntu-22.04"},{"name":"windows-x86_64","os":"windows-2022"}]' || '[{"name":"macos-aarch64","os":"macos-15"},{"name":"macos-x86_64","os":"macos-15-intel"}]') }}
+        include: ${{ fromJSON(vars.RELEASE_WINDOWS_LINUX == 'true' && '[{"name":"macos-universal","os":"macos-15"},{"name":"linux-x86_64","os":"ubuntu-22.04"},{"name":"windows-x86_64","os":"windows-2022"}]' || '[{"name":"macos-universal","os":"macos-15"}]') }}
     runs-on: ${{ matrix.os }}
     # Windows may wait hours for a person to approve its signing.
     timeout-minutes: ${{ matrix.os == 'windows-2022' && 360 || 120 }}
@@ -63,67 +65,192 @@ jobs:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          # One Mac app holds both chips' code.
+          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.name }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
 
       - name: Install Linux libraries
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
-            pkg-config cmake clang libssl-dev libdbus-1-dev libasound2-dev \
+            pkg-config cmake ninja-build clang libgtk-3-dev liblzma-dev libstdc++-12-dev \
+            libssl-dev libdbus-1-dev libasound2-dev \
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev \
             libxcb1-dev libvulkan-dev libfontconfig1-dev libfreetype6-dev libzstd-dev
 
       - name: Read the version
         shell: bash
         run: |
-          version=$(grep -m1 '^version = ' Cargo.toml | cut -d'"' -f2)
+          version=$(grep -m1 '^version: ' app/pubspec.yaml | sed 's/^version: *//; s/+.*$//')
           echo "VERSION=$version" >> "$GITHUB_ENV"
           if [ "${GITHUB_REF_TYPE}" = "tag" ] && [ "${GITHUB_REF_NAME}" != "v$version" ]; then
-            echo "::error::The tag ${GITHUB_REF_NAME} doesn't match version $version in Cargo.toml."
+            echo "::error::The tag ${GITHUB_REF_NAME} doesn't match version $version in app/pubspec.yaml."
             exit 1
           fi
 
       - name: Build for macOS
         if: runner.os == 'macOS'
-        run: |
-          arch=$(rustc -vV | sed -n 's/^host: //p' | cut -d- -f1)
-          app=$(crates/somme-desktop/macos-app.sh --release | tail -n 1)
-          mkdir -p dist
-          # The universal job below joins this with the other chip's.
-          ditto -c -k --keepParent "$app" "dist/Somme-$VERSION-macos-$arch.zip"
+        working-directory: app
+        run: flutter build macos --release
 
       - name: Build for Linux
         if: runner.os == 'Linux'
+        working-directory: app
+        run: flutter build linux --release
+
+      - name: Build for Windows
+        if: runner.os == 'Windows'
+        working-directory: app
+        run: flutter build windows --release
+
+      # Flutter gives the app a quick signature. A release gets a real one.
+      - name: Sign and notarize the Mac app
+        if: runner.os == 'macOS'
+        env:
+          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
+          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
+          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
+          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
+          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
         run: |
-          cargo build --release --locked -p somme-desktop
+          app=app/build/macos/Build/Products/Release/Somme.app
+          if [ -z "$CERTIFICATE" ] || [ -z "$NOTARY_KEY" ]; then
+            echo "::warning::MACOS_CERTIFICATE or APPLE_NOTARY_KEY isn't set, so the Mac app has a quick signature and macOS warns when it's first opened."
+            codesign --force --deep --sign - "$app"
+            codesign --verify --deep "$app"
+            exit 0
+          fi
+          # A keychain of its own, holding only the Developer ID certificate.
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(openssl rand -hex 24)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 3600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          # A secret pasted with Enter or a space at its end keeps them.
+          certificate_password=$(printf '%s' "$CERTIFICATE_PASSWORD" | sed -e 's/[[:space:]]*$//')
+          NOTARY_KEY_ID=$(printf '%s' "$NOTARY_KEY_ID" | tr -d '[:space:]')
+          NOTARY_ISSUER=$(printf '%s' "$NOTARY_ISSUER" | tr -d '[:space:]')
+          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
+          if ! security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$certificate_password" -T /usr/bin/codesign; then
+            rm -f "$RUNNER_TEMP/certificate.p12"
+            echo "::error::The .p12 in MACOS_CERTIFICATE didn't open with MACOS_CERTIFICATE_PASSWORD."
+            exit 1
+          fi
+          rm -f "$RUNNER_TEMP/certificate.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+          # Apple's middle certificates, so the signature reaches Apple's root.
+          for ca in DeveloperIDCA DeveloperIDG2CA; do
+            curl -fsSL "https://www.apple.com/certificateauthority/$ca.cer" -o "$RUNNER_TEMP/$ca.cer"
+            security import "$RUNNER_TEMP/$ca.cer" -k "$keychain" >/dev/null || true
+          done
+          read -ra others <<< "$(security list-keychains -d user | xargs)"
+          security list-keychains -d user -s "$keychain" "${others[@]}"
+          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -n 1)
+          if [ -z "$identity" ]; then
+            echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate."
+            exit 1
+          fi
+          # Each library inside is signed before the app that holds it.
+          find "$app/Contents/Frameworks" "$app/Contents/MacOS" -depth \( -name '*.framework' -o -name '*.dylib' \) -print0 |
+            while IFS= read -r -d '' inside; do
+              codesign --force --options runtime --timestamp --keychain "$keychain" --sign "$identity" "$inside"
+            done
+          codesign --force --options runtime --timestamp --keychain "$keychain" \
+            --entitlements app/macos/Runner/Release.entitlements --sign "$identity" "$app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+
+          # Apple checks the app, then macOS opens it with no warning.
+          key="$RUNNER_TEMP/notary.p8"
+          printf '%s\n' "$NOTARY_KEY" > "$key"
+          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
+          result=$(xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
+            --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --output-format json)
+          echo "$result"
+          if [ "$(echo "$result" | jq -r .status)" != "Accepted" ]; then
+            xcrun notarytool log "$(echo "$result" | jq -r .id)" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" || true
+            rm -f "$key"
+            echo "::error::Apple didn't accept the app."
+            exit 1
+          fi
+          rm -f "$key"
+          # Staple the result to the app, so it opens offline too. Apple's
+          # ticket server drops the line now and then, which lost the 0.3.0
+          # release, so this tries a few times.
+          for try in 1 2 3 4 5; do
+            if xcrun stapler staple "$app"; then
+              break
+            fi
+            if [ "$try" = 5 ]; then
+              echo "::error::The notarization ticket could not be stapled to the app."
+              exit 1
+            fi
+            sleep $((try * 20))
+          done
+          spctl --assess --type execute --verbose=2 "$app"
+
+      - name: Zip the Mac app
+        if: runner.os == 'macOS'
+        run: |
+          app=app/build/macos/Build/Products/Release/Somme.app
+          # Earlier Somme versions read Info.plist as text before they update
+          # to this one, so it must be XML and name this version.
+          head -c 5 "$app/Contents/Info.plist" | grep -q '<?xml'
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
+          test -f "$app/Contents/MacOS/Somme"
+          # One chip at a time: some versions of lipo take only one here.
+          for file in "$app/Contents/MacOS/Somme" "$app/Contents/Frameworks/rust_lib_somme.framework/rust_lib_somme"; do
+            for chip in arm64 x86_64; do
+              lipo "$file" -verify_arch "$chip"
+            done
+          done
+          mkdir -p dist
+          # The updater unpacks this with `ditto -x -k` and wants Somme.app at the top.
+          ditto -c -k --keepParent "$app" "dist/Somme-$VERSION-macos-universal.zip"
+
+      - name: Pack for Linux
+        if: runner.os == 'Linux'
+        run: |
           root="Somme-$VERSION-linux-x86_64"
-          mkdir -p "dist/$root"
-          cp target/release/somme-desktop "dist/$root/somme"
-          cp crates/somme-desktop/assets/icon.svg "dist/$root/somme.svg"
+          mkdir -p dist
+          cp -R app/build/linux/x64/release/bundle "dist/$root"
+          cp crates/somme-core/assets/icon.svg "dist/$root/somme.svg"
           cat > "dist/$root/somme.desktop" <<'EOF'
           [Desktop Entry]
           Type=Application
           Name=Somme
           Comment=SSH client and terminal
-          Exec=somme %U
+          Exec=somme %F
           Icon=somme
           Terminal=false
+          StartupWMClass=app.somme.desktop
           Categories=Development;System;TerminalEmulator;
           EOF
           tar -C dist -czf "dist/$root.tar.gz" "$root"
           rm -rf "dist/$root"
 
-      - name: Build for Windows
+      # The program needs these beside it on a Windows that has no Visual
+      # C++ runtime installed.
+      - name: Gather the Windows program
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          cargo build --release --locked -p somme-desktop
+          out=app/build/windows/x64/runner/Release
+          for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
+            cp "/c/Windows/System32/$dll" "$out/"
+          done
           mkdir -p unsigned
-          cp target/release/somme-desktop.exe unsigned/Somme.exe
+          cp "$out/Somme.exe" unsigned/Somme.exe
 
       # SignPath signs Somme.exe for free, as Somme is open source. Only
       # releases are signed, and each waits for an approver on signpath.io.
@@ -157,15 +284,16 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: |
-          exe=unsigned/Somme.exe
+          out=app/build/windows/x64/runner/Release
           if [ "$SIGNPATH" = true ]; then
-            exe=signed/Somme.exe
+            cp signed/Somme.exe "$out/Somme.exe"
           else
             echo "::warning::SIGNPATH_API_TOKEN isn't set or this isn't a release, so Somme.exe isn't signed."
           fi
-          mkdir -p dist
-          cp "$exe" dist/Somme.exe
-          (cd dist && 7z a "Somme-$VERSION-windows-x86_64.zip" Somme.exe >/dev/null && rm Somme.exe)
+          # Somme.exe needs the files beside it, so the whole folder is zipped.
+          mkdir -p dist pack
+          cp -R "$out" pack/Somme
+          (cd pack && 7z a "../dist/Somme-$VERSION-windows-x86_64.zip" Somme >/dev/null)
 
       - uses: actions/upload-artifact@v4
         with:
@@ -173,123 +301,21 @@ jobs:
           path: dist/*
           if-no-files-found: error
 
-  universal:
-    name: Build macos-universal
-    needs: build
-    runs-on: macos-15
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          pattern: macos-*
-          path: parts
-
-      - name: Join the Apple chip and Intel apps
-        run: |
-          arm=$(ls parts/macos-aarch64/Somme-*-macos-aarch64.zip)
-          version=$(basename "$arm" | sed 's/^Somme-\(.*\)-macos-aarch64\.zip$/\1/')
-          ditto -x -k "$arm" arm
-          ditto -x -k parts/macos-x86_64/Somme-"$version"-macos-x86_64.zip intel
-          exe=Contents/MacOS/Somme
-          lipo -create "arm/Somme.app/$exe" "intel/Somme.app/$exe" -output universal
-          mv universal "arm/Somme.app/$exe"
-          lipo "arm/Somme.app/$exe" -verify_arch arm64 x86_64
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-
-      - uses: actions/checkout@v4
-        with:
-          path: source
-          sparse-checkout: crates/somme-desktop/macos.entitlements
-          sparse-checkout-cone-mode: false
-
-      # Joining breaks the old signature, so the app is signed again here.
-      - name: Sign and notarize the Mac app
-        env:
-          CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
-          NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
-          NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
-          NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
-        run: |
-          app=arm/Somme.app
-          if [ -z "$CERTIFICATE" ] || [ -z "$NOTARY_KEY" ]; then
-            echo "::warning::MACOS_CERTIFICATE or APPLE_NOTARY_KEY isn't set, so the Mac app has a quick signature and macOS warns when it's first opened."
-            codesign --force --sign - "$app"
-            codesign --verify "$app"
-            exit 0
-          fi
-          # A keychain of its own, holding only the Developer ID certificate.
-          keychain="$RUNNER_TEMP/signing.keychain-db"
-          password=$(openssl rand -hex 24)
-          security create-keychain -p "$password" "$keychain"
-          security set-keychain-settings -lut 3600 "$keychain"
-          security unlock-keychain -p "$password" "$keychain"
-          # A secret pasted with Enter or a space at its end keeps them.
-          certificate_password=$(printf '%s' "$CERTIFICATE_PASSWORD" | sed -e 's/[[:space:]]*$//')
-          NOTARY_KEY_ID=$(printf '%s' "$NOTARY_KEY_ID" | tr -d '[:space:]')
-          NOTARY_ISSUER=$(printf '%s' "$NOTARY_ISSUER" | tr -d '[:space:]')
-          printf '%s' "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/certificate.p12"
-          if ! security import "$RUNNER_TEMP/certificate.p12" -k "$keychain" -P "$certificate_password" -T /usr/bin/codesign; then
-            rm -f "$RUNNER_TEMP/certificate.p12"
-            echo "::error::The .p12 in MACOS_CERTIFICATE didn't open with MACOS_CERTIFICATE_PASSWORD."
-            exit 1
-          fi
-          rm -f "$RUNNER_TEMP/certificate.p12"
-          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
-          # Apple's middle certificates, so the signature reaches Apple's root.
-          for ca in DeveloperIDCA DeveloperIDG2CA; do
-            curl -fsSL "https://www.apple.com/certificateauthority/$ca.cer" -o "$RUNNER_TEMP/$ca.cer"
-            security import "$RUNNER_TEMP/$ca.cer" -k "$keychain" >/dev/null || true
-          done
-          read -ra others <<< "$(security list-keychains -d user | xargs)"
-          security list-keychains -d user -s "$keychain" "${others[@]}"
-          identity=$(security find-identity -v -p codesigning "$keychain" | sed -n 's/.*"\(Developer ID Application: .*\)"$/\1/p' | head -n 1)
-          if [ -z "$identity" ]; then
-            echo "::error::MACOS_CERTIFICATE holds no Developer ID Application certificate."
-            exit 1
-          fi
-          codesign --force --options runtime --timestamp --keychain "$keychain" \
-            --entitlements source/crates/somme-desktop/macos.entitlements --sign "$identity" "$app"
-          codesign --verify --strict --verbose=2 "$app"
-
-          # Apple checks the app, then macOS opens it with no warning.
-          key="$RUNNER_TEMP/notary.p8"
-          printf '%s\n' "$NOTARY_KEY" > "$key"
-          ditto -c -k --keepParent "$app" "$RUNNER_TEMP/notarize.zip"
-          result=$(xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" \
-            --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" --wait --output-format json)
-          echo "$result"
-          if [ "$(echo "$result" | jq -r .status)" != "Accepted" ]; then
-            xcrun notarytool log "$(echo "$result" | jq -r .id)" --key "$key" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER" || true
-            rm -f "$key"
-            echo "::error::Apple didn't accept the app."
-            exit 1
-          fi
-          rm -f "$key"
-          # Staple the result to the app, so it opens offline too.
-          xcrun stapler staple "$app"
-          spctl --assess --type execute --verbose=2 "$app"
-
-      - name: Zip the Mac app
-        run: |
-          mkdir -p dist
-          # The updater unpacks this with `ditto -x -k` and wants Somme.app at the top.
-          ditto -c -k --keepParent arm/Somme.app "dist/Somme-$VERSION-macos-universal.zip"
-
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos-universal
-          path: dist/*
-          if-no-files-found: error
-
   release:
     name: Publish
-    needs: [build, universal]
+    needs: build
     if: github.ref_type == 'tag'
-    # macOS, so the signing tool in the Mac build runs as it is.
+    # macOS, so the signing tool in the Mac app runs as it is.
     runs-on: macos-15
     permissions:
       contents: write
     steps:
+      # Only for the release's own notes, when it has some.
+      - uses: actions/checkout@v4
+        with:
+          path: repo
+          sparse-checkout: .github/releases
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -298,8 +324,6 @@ jobs:
       - name: List the checksums
         working-directory: dist
         run: |
-          # Only the joined Mac app and the zipped Windows program are published.
-          rm -f Somme-*-macos-aarch64.zip Somme-*-macos-x86_64.zip Somme.exe
           shasum -a 256 Somme-* > SHA256SUMS && cat SHA256SUMS
 
       - name: Sign the checksums
@@ -329,8 +353,19 @@ jobs:
             # SignPath asks for this on every release page.
             notes="[Code signing policy](https://github.com/$GITHUB_REPOSITORY#code-signing-policy): free code signing provided by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org)."
           fi
-          gh release create "$GITHUB_REF_NAME" dist/* \
-            --repo "$GITHUB_REPOSITORY" \
-            --title "Somme ${GITHUB_REF_NAME#v}" \
-            --notes "$notes" \
-            --generate-notes
+          # A release says what is new in .github/releases/<tag>.md. Without
+          # that file, GitHub lists the changes since the last release.
+          written="repo/.github/releases/$GITHUB_REF_NAME.md"
+          if [ -f "$written" ]; then
+            { cat "$written"; if [ -n "$notes" ]; then printf '\n\n%s\n' "$notes"; fi; } > "$RUNNER_TEMP/notes.md"
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Somme ${GITHUB_REF_NAME#v}" \
+              --notes-file "$RUNNER_TEMP/notes.md"
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "Somme ${GITHUB_REF_NAME#v}" \
+              --notes "$notes" \
+              --generate-notes
+          fi

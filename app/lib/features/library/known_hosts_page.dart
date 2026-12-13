@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/core.dart';
+import '../../shell/app_shell.dart';
+import '../../src/rust/api/data.dart' as data;
+import '../../widgets/controls.dart';
+import '../../widgets/motion.dart';
+import 'common.dart';
+
+/// Servers whose keys Somme trusts.
+class KnownHostsPage extends StatelessWidget {
+  const KnownHostsPage({super.key});
+
+  static Future<void> _delete(BuildContext context, data.KnownHostDto k) async {
+    if (!await confirm(
+      context,
+      title: 'Forget ${k.host}?',
+      text: 'Somme will ask you to check this server\'s key the next time you connect.',
+      action: 'Forget',
+    ))
+      return;
+    try {
+      await data.knownHostDelete(id: k.id);
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: core.library,
+      builder: (context, _) {
+        final lib = core.library;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const PageHeader(title: 'Known Hosts'),
+            Expanded(
+              child: !lib.loaded
+                  ? const SizedBox.shrink()
+                  : lib.knownHosts.isEmpty
+                  ? const EmptyState(
+                      icon: LucideIcons.fingerprint,
+                      title: 'No known hosts yet',
+                      text: 'The first time you connect to a server, Somme shows its key and asks if you trust it. Trusted servers are listed here.',
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                      children: [
+                        RowCard(
+                          indent: 55,
+                          children: [
+                            for (final k in lib.knownHosts)
+                              ItemRow(
+                                key: ValueKey(k.id),
+                                icon: LucideIcons.fingerprint,
+                                title: k.port == 22 ? k.host : '${k.host}:${k.port}',
+                                text: '${k.keyType}  ${k.fingerprint}',
+                                mono: true,
+                                actions: [
+                                  WIconButton(
+                                    icon: LucideIcons.copy,
+                                    label: 'Copy fingerprint',
+                                    size: 26,
+                                    iconSize: 14,
+                                    onTap: () {
+                                      Clipboard.setData(ClipboardData(text: k.fingerprint));
+                                      core.notes.show('Fingerprint copied');
+                                    },
+                                  ),
+                                  WIconButton(icon: LucideIcons.trash2, label: 'Forget', size: 26, iconSize: 14, onTap: () => _delete(context, k)),
+                                ],
+                              ),
+                          ],
+                        ).rise(),
+                      ],
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}

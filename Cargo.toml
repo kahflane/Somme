@@ -9,7 +9,9 @@ members = [
     "crates/somme-patch",
     "crates/somme-computer",
     "crates/somme-cloud",
+    "crates/somme-core",
     "crates/somme-desktop",
+    "app/rust",
 ]
 # Copies of other people's crates with a small change; see vendor/README.md.
 exclude = ["vendor/gpui-component"]
@@ -28,6 +30,7 @@ somme-ai = { path = "crates/somme-ai" }
 somme-automation = { path = "crates/somme-automation" }
 somme-patch = { path = "crates/somme-patch" }
 somme-computer = { path = "crates/somme-computer" }
+somme-core = { path = "crates/somme-core" }
 
 anyhow = "1"
 axum = "0.8"
@@ -78,6 +81,13 @@ opt-level = 2
 lto = true
 codegen-units = 1
 strip = true
+
+# Flutter builds the core from Xcode, which names a newer macOS as the oldest
+# one the app runs on. Stripping then breaks the macros and build scripts,
+# which run on the computer that builds. They never ship, so they are left
+# as they are.
+[profile.release.build-override]
+strip = false
 
 [patch.crates-io]
 gpui-component = { path = "vendor/gpui-component" }

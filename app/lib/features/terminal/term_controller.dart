@@ -1,0 +1,306 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+
+import '../../src/rust/api/app.dart' show ApiError, TermSignal;
+import '../../src/rust/api/terminal.dart' as rs;
+
+/// One terminal, as the app sees it. The core says "something changed"; this
+/// reads the new state once per drawn frame, however often that is said.
+/// What a menu or a key can ask of the terminal in front.
+enum TermCommand {
+  copy,
+  paste,
+  selectAll,
+  clear,
+  find,
+  findNext,
+  findPrevious,
+  zoomIn,
+  zoomOut,
+  zoomReset,
+  scrollTop,
+  scrollBottom,
+  copyLastCommand,
+  copyLastOutput,
+}
+
+/// How something told over a terminal is going.
+enum NoteState { busy, done, failed }
+
+/// A few words shown over a terminal for a while, like an upload going on.
+class PaneNote {
+  const PaneNote(this.id, this.text, this.state);
+  final int id;
+  final String text;
+  final NoteState state;
+}
+
+String _items(int count) => count == 1 ? '1 item' : '$count items';
+
+class TermController extends ChangeNotifier {
+  TermController(this.id, {required this.label, required this.local, this.hostId, this.replay = false});
+
+  final int id;
+  final String label;
+  final bool local;
+  final String? hostId;
+
+  /// A recorded session being played back. Nothing can be typed into it.
+  final bool replay;
+
+  /// Set by the view that shows this terminal: puts text where typing
+  /// goes, without running it.
+  void Function(String text)? inserter;
+
+  /// Puts text where the keyboard types: the command box at a prompt, the
+  /// running program else.
+  void insert(String text) {
+    final put = inserter;
+    if (put != null) {
+      put(text);
+    } else {
+      rs.termPaste(id: id, text: text);
+    }
+  }
+
+  /// Set by the view that shows this terminal. It answers false when the
+  /// command is not for it now, like a copy while another field has the
+  /// keyboard.
+  bool Function(TermCommand command)? commander;
+
+  bool command(TermCommand what) => commander?.call(what) ?? false;
+
+  /// Runs a script, as if it was typed and Enter pressed.
+  void run(String script) => rs.termRun(id: id, text: script);
+
+  String? _whenConnected;
+
+  /// Runs a script once the session is connected: at once when it is.
+  void runWhenConnected(String script) {
+    if (frame?.status == rs.StatusKind.connected) {
+      run(script);
+    } else {
+      _whenConnected = script;
+    }
+  }
+
+  // ---- notes and dropped files
+
+  /// How long a note about something finished stays.
+  static const _noteTime = Duration(seconds: 6);
+
+  /// What is told over the terminal now, oldest first.
+  final notes = ValueNotifier<List<PaneNote>>(const []);
+  int _nextNote = 0;
+
+  /// Tells something that is going on. The number names it for [endNote].
+  int addNote(String text) {
+    final id = ++_nextNote;
+    notes.value = [...notes.value, PaneNote(id, text, NoteState.busy)];
+    return id;
+  }
+
+  /// Takes a note away at once.
+  void dropNote(int id) {
+    if (_disposed) return;
+    notes.value = [...notes.value.where((note) => note.id != id)];
+  }
+
+  /// Says how it ended. The note goes after a while.
+  void endNote(int id, String text, NoteState state) {
+    if (_disposed) return;
+    notes.value = [
+      for (final note in notes.value)
+        if (note.id == id) PaneNote(id, text, state) else note,
+    ];
+    Timer(_noteTime, () {
+      if (!_disposed) notes.value = [...notes.value.where((note) => note.id != id)];
+    });
+  }
+
+  /// A live shell takes dropped files; a recording or a closed one doesn't.
+  bool get takesDrops => !replay && frame?.status == rs.StatusKind.connected;
+
+  /// Files and folders dragged onto the terminal. On this computer, a text
+  /// file goes to `openFile` and a folder becomes the shell's folder;
+  /// anything else is typed in as a path. On a server, all of it is copied
+  /// into the shell's folder there.
+  Future<void> dropped(List<String> paths, {required void Function(String path) openFile}) async {
+    if (paths.isEmpty || !takesDrops) return;
+    focusAsk.value++;
+    if (!local) return _upload(paths);
+    final sorted = await rs.termDropSort(paths: paths);
+    if (_disposed) return;
+    final rest = <(bool, String)>[];
+    var skipped = 0;
+    for (final item in sorted) {
+      if (item.kind == rs.DropKind.text) {
+        openFile(item.path);
+        continue;
+      }
+      final word = item.word;
+      if (word == null) {
+        skipped++;
+      } else {
+        rest.add((item.kind == rs.DropKind.folder, word));
+      }
+    }
+    if (skipped > 0) {
+      endNote(addNote(''), "Didn't type ${_items(skipped)}. The name has characters the shell would act on.", NoteState.failed);
+    }
+    // One folder becomes the shell's folder, when the shell waits for a command.
+    if (rest.length == 1 && rest.first.$1 && skipped == 0 && rs.termShellWaits(id: id)) {
+      run(rs.termCdCommand(word: rest.first.$2));
+      return;
+    }
+    if (rest.isNotEmpty) insert('${[for (final (_, word) in rest) word].join(' ')} ');
+  }
+
+  Future<void> _upload(List<String> paths) async {
+    final note = addNote('Uploading ${_items(paths.length)}…');
+    try {
+      final done = await rs.termUpload(id: id, paths: paths);
+      endNote(note, 'Uploaded ${done.files == 1 ? '1 file' : '${done.files} files'} to ${done.dir}', NoteState.done);
+    } on Object catch (e) {
+      endNote(note, 'Upload failed. ${e is ApiError ? e.message : e}', NoteState.failed);
+    }
+  }
+
+  rs.Frame? frame;
+
+  /// Every block, oldest first. Finished ones are read once and kept.
+  final List<rs.BlockInfo> blocks = [];
+
+  /// When each running block started, by its id, for a clock that ticks.
+  final Map<int, DateTime> started = {};
+
+  /// Rings once for each bell, so views can flash.
+  final bell = ValueNotifier<int>(0);
+
+  /// Rings when this terminal should take the keyboard: panes moved
+  /// around it, and the keyboard may have been left with none of them.
+  final focusAsk = ValueNotifier<int>(0);
+
+  bool _scheduled = false;
+  bool _disposed = false;
+  final Map<int, _Screen> _screens = {};
+
+  /// Bumped when terminal colors or the font change: every kept row is old.
+  int _look = 0;
+
+  String get title {
+    final t = frame?.title ?? '';
+    return t.isEmpty ? label : t;
+  }
+
+  /// The core has something new. Read it with the next frame.
+  void changed() {
+    if (_scheduled || _disposed) return;
+    _scheduled = true;
+    SchedulerBinding.instance.scheduleFrameCallback((_) {
+      _scheduled = false;
+      if (!_disposed) refresh();
+    });
+  }
+
+  void signal(TermSignal signal) {
+    if (signal == TermSignal.bell) bell.value++;
+    changed();
+  }
+
+  void refresh() {
+    final old = frame;
+    var from = blocks.indexWhere((b) => b.phase != rs.BlockPhase.done);
+    if (from < 0) from = blocks.length;
+    var next = rs.termFrame(id: id, fromBlock: from);
+    if (next == null) return;
+    // Blocks were cleared or laid out again: everything kept is old.
+    if (next.blocksLen < from || (old != null && next.layoutEpoch != old.layoutEpoch)) {
+      from = 0;
+      _screens.clear();
+      next = rs.termFrame(id: id, fromBlock: 0) ?? next;
+    }
+    if (from < blocks.length) blocks.removeRange(from, blocks.length);
+    blocks.addAll(next.blocks);
+    final now = DateTime.now();
+    for (final b in next.blocks) {
+      if (b.phase == rs.BlockPhase.done) {
+        started.remove(b.id);
+      } else {
+        started.putIfAbsent(b.id, () => now.subtract(Duration(milliseconds: b.tookMs)));
+      }
+    }
+    frame = next;
+    final waiting = _whenConnected;
+    if (waiting != null && next.status == rs.StatusKind.connected) {
+      _whenConnected = null;
+      run(waiting);
+    }
+    notifyListeners();
+  }
+
+  /// Terminal colors or the font changed.
+  void lookChanged() {
+    _look++;
+    _screens.clear();
+    notifyListeners();
+  }
+
+  rs.BlockInfo? block(int id) {
+    for (var i = blocks.length - 1; i >= 0; i--) {
+      if (blocks[i].id == id) return blocks[i];
+    }
+    return null;
+  }
+
+  /// Rows `first..first + count` of a block, or of the main screen when
+  /// [block] is null. Rows already read are kept until they can change.
+  List<rs.RowData?> rows(int? block, int first, int count) {
+    final f = frame;
+    if (f == null || count <= 0) return const [];
+    final done = block != null && this.block(block)?.phase == rs.BlockPhase.done;
+    // A finished block never changes. A live screen may, with every change.
+    final stamp = done ? -1 : f.generation;
+    final screen = _screens.putIfAbsent(block ?? -1, _Screen.new);
+    if (screen.stamp != stamp || screen.look != _look) {
+      screen.rows.clear();
+      screen.stamp = stamp;
+      screen.look = _look;
+    }
+    var missing = false;
+    for (var i = first; i < first + count; i++) {
+      if (!screen.rows.containsKey(i)) {
+        missing = true;
+        break;
+      }
+    }
+    if (missing) {
+      final got = rs.termRows(id: id, block: block, first: first, count: count);
+      for (var i = 0; i < got.length; i++) {
+        screen.rows[first + i] = got[i];
+      }
+      // Keep what is near the view, not a whole long history.
+      if (screen.rows.length > 2400) {
+        screen.rows.removeWhere((row, _) => row < first - 600 || row > first + count + 600);
+      }
+    }
+    return [for (var i = first; i < first + count; i++) screen.rows[i]];
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    bell.dispose();
+    focusAsk.dispose();
+    notes.dispose();
+    super.dispose();
+  }
+}
+
+class _Screen {
+  int stamp = -2;
+  int look = -1;
+  final Map<int, rs.RowData> rows = {};
+}

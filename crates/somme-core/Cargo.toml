@@ -1,0 +1,68 @@
+[package]
+name = "somme-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "Somme's app logic, with no UI toolkit in it"
+
+[dependencies]
+somme-domain.workspace = true
+somme-application.workspace = true
+somme-infrastructure.workspace = true
+somme-ai.workspace = true
+somme-automation.workspace = true
+somme-patch.workspace = true
+somme-computer.workspace = true
+alacritty_terminal = "0.26"
+anyhow.workspace = true
+async-trait.workspace = true
+base64.workspace = true
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+# Only one Somme opens the database: the app, or the background service.
+fs4 = "0.13"
+jaq-all = { version = "0.3", default-features = false, features = ["std-all"] }
+markdown = "1"
+mermaid-rs-renderer = { version = "0.3", default-features = false }
+resvg = "0.46"
+dirs.workspace = true
+# Checks that an update is signed by Somme's makers.
+ed25519-dalek = "3.0"
+futures = "0.3"
+# ripgrep's folder walker, for searching files.
+ignore = "0.4"
+lsp-types = { version = "0.97", features = ["proposed"] }
+memchr = "2"
+notify = "8.2"
+parking_lot = "0.12"
+percent-encoding = "2"
+rand.workspace = true
+regex = "1"
+# Reads the version out of a downloaded app.
+roxmltree = "0.21"
+ropey = { version = "=2.0.0-beta.1", features = ["metric_chars", "metric_lines_lf"] }
+reqwest.workspace = true
+# MCP servers' tools, for agents: the official client.
+rmcp = { version = "3.8", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
+trash = "5"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tempfile = "3"
+thiserror.workspace = true
+tokio.workspace = true
+tokio-util.workspace = true
+tracing.workspace = true
+tracing-subscriber.workspace = true
+uuid.workspace = true
+# Speech to text for the voice button: whisper.cpp, and the microphone.
+whisper-rs = "0.16"
+cpal = "0.18"
+zeroize.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+whisper-rs = { version = "0.16", features = ["metal"] }
+
+
+[lints]
+workspace = true

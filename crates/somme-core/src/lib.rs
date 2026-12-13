@@ -1,0 +1,29 @@
+//! Somme's app logic with no UI toolkit in it. The Flutter app talks to this
+//! crate through a thin bridge; nothing here knows how a screen is drawn.
+
+pub mod ai;
+pub mod automations;
+pub mod computer;
+pub mod credits;
+pub mod download;
+pub mod editor;
+pub mod files;
+pub mod filter;
+pub mod fonts;
+pub mod git;
+pub mod github;
+pub mod host_os;
+pub mod mcp;
+pub mod open_with;
+pub mod pinned;
+pub mod runtime;
+pub mod search;
+pub mod services;
+pub mod settings;
+pub mod terminal;
+pub mod update;
+pub mod voice;
+pub mod web_images;
+
+/// The name people see. Data folders and keychain entries keep their old names.
+pub const APP_NAME: &str = "Somme";

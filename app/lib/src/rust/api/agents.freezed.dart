@@ -1,0 +1,310 @@
+// GENERATED CODE - DO NOT MODIFY BY HAND
+// coverage:ignore-file
+// ignore_for_file: type=lint
+// ignore_for_file: unused_element, deprecated_member_use, deprecated_member_use_from_same_package, use_function_type_syntax_for_parameters, unnecessary_const, avoid_init_to_null, invalid_override_different_default_values_named, prefer_expression_function_bodies, annotate_overrides, invalid_annotation_target, unnecessary_question_mark
+
+part of 'agents.dart';
+
+// **************************************************************************
+// FreezedGenerator
+// **************************************************************************
+
+// dart format off
+T _$identity<T>(T value) => value;
+/// @nodoc
+mixin _$AgentsEvent {
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsEvent);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'AgentsEvent()';
+}
+
+
+}
+
+/// @nodoc
+class $AgentsEventCopyWith<$Res>  {
+$AgentsEventCopyWith(AgentsEvent _, $Res Function(AgentsEvent) __);
+}
+
+
+/// Adds pattern-matching-related methods to [AgentsEvent].
+extension AgentsEventPatterns on AgentsEvent {
+/// A variant of `map` that fallback to returning `orElse`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( AgentsEvent_Changed value)?  changed,TResult Function( AgentsEvent_Settings value)?  settings,TResult Function( AgentsEvent_Ask value)?  ask,required TResult orElse(),}){
+final _that = this;
+switch (_that) {
+case AgentsEvent_Changed() when changed != null:
+return changed(_that);case AgentsEvent_Settings() when settings != null:
+return settings(_that);case AgentsEvent_Ask() when ask != null:
+return ask(_that);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// Callbacks receives the raw object, upcasted.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case final Subclass2 value:
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( AgentsEvent_Changed value)  changed,required TResult Function( AgentsEvent_Settings value)  settings,required TResult Function( AgentsEvent_Ask value)  ask,}){
+final _that = this;
+switch (_that) {
+case AgentsEvent_Changed():
+return changed(_that);case AgentsEvent_Settings():
+return settings(_that);case AgentsEvent_Ask():
+return ask(_that);}
+}
+/// A variant of `map` that fallback to returning `null`.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case final Subclass value:
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( AgentsEvent_Changed value)?  changed,TResult? Function( AgentsEvent_Settings value)?  settings,TResult? Function( AgentsEvent_Ask value)?  ask,}){
+final _that = this;
+switch (_that) {
+case AgentsEvent_Changed() when changed != null:
+return changed(_that);case AgentsEvent_Settings() when settings != null:
+return settings(_that);case AgentsEvent_Ask() when ask != null:
+return ask(_that);case _:
+  return null;
+
+}
+}
+/// A variant of `when` that fallback to an `orElse` callback.
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return orElse();
+/// }
+/// ```
+
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  changed,TResult Function()?  settings,TResult Function( GuardAskDto field0)?  ask,required TResult orElse(),}) {final _that = this;
+switch (_that) {
+case AgentsEvent_Changed() when changed != null:
+return changed();case AgentsEvent_Settings() when settings != null:
+return settings();case AgentsEvent_Ask() when ask != null:
+return ask(_that.field0);case _:
+  return orElse();
+
+}
+}
+/// A `switch`-like method, using callbacks.
+///
+/// As opposed to `map`, this offers destructuring.
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case Subclass2(:final field2):
+///     return ...;
+/// }
+/// ```
+
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  changed,required TResult Function()  settings,required TResult Function( GuardAskDto field0)  ask,}) {final _that = this;
+switch (_that) {
+case AgentsEvent_Changed():
+return changed();case AgentsEvent_Settings():
+return settings();case AgentsEvent_Ask():
+return ask(_that.field0);}
+}
+/// A variant of `when` that fallback to returning `null`
+///
+/// It is equivalent to doing:
+/// ```dart
+/// switch (sealedClass) {
+///   case Subclass(:final field):
+///     return ...;
+///   case _:
+///     return null;
+/// }
+/// ```
+
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  changed,TResult? Function()?  settings,TResult? Function( GuardAskDto field0)?  ask,}) {final _that = this;
+switch (_that) {
+case AgentsEvent_Changed() when changed != null:
+return changed();case AgentsEvent_Settings() when settings != null:
+return settings();case AgentsEvent_Ask() when ask != null:
+return ask(_that.field0);case _:
+  return null;
+
+}
+}
+
+}
+
+/// @nodoc
+
+
+class AgentsEvent_Changed extends AgentsEvent {
+  const AgentsEvent_Changed(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsEvent_Changed);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'AgentsEvent.changed()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class AgentsEvent_Settings extends AgentsEvent {
+  const AgentsEvent_Settings(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsEvent_Settings);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'AgentsEvent.settings()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class AgentsEvent_Ask extends AgentsEvent {
+  const AgentsEvent_Ask(this.field0): super._();
+  
+
+ final  GuardAskDto field0;
+
+/// Create a copy of AgentsEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$AgentsEvent_AskCopyWith<AgentsEvent_Ask> get copyWith => _$AgentsEvent_AskCopyWithImpl<AgentsEvent_Ask>(this, _$identity);
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is AgentsEvent_Ask&&(identical(other.field0, field0) || other.field0 == field0));
+}
+
+
+@override
+int get hashCode => Object.hash(runtimeType,field0);
+
+@override
+String toString() {
+  return 'AgentsEvent.ask(field0: $field0)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $AgentsEvent_AskCopyWith<$Res> implements $AgentsEventCopyWith<$Res> {
+  factory $AgentsEvent_AskCopyWith(AgentsEvent_Ask value, $Res Function(AgentsEvent_Ask) _then) = _$AgentsEvent_AskCopyWithImpl;
+@useResult
+$Res call({
+ GuardAskDto field0
+});
+
+
+
+
+}
+/// @nodoc
+class _$AgentsEvent_AskCopyWithImpl<$Res>
+    implements $AgentsEvent_AskCopyWith<$Res> {
+  _$AgentsEvent_AskCopyWithImpl(this._self, this._then);
+
+  final AgentsEvent_Ask _self;
+  final $Res Function(AgentsEvent_Ask) _then;
+
+/// Create a copy of AgentsEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? field0 = null,}) {
+  return _then(AgentsEvent_Ask(
+null == field0 ? _self.field0 : field0 // ignore: cast_nullable_to_non_nullable
+as GuardAskDto,
+  ));
+}
+
+
+}
+
+// dart format on

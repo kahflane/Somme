@@ -1,6 +1,6 @@
 # Runs the tests on macOS, Windows and Linux. The language server test
 # downloads Node.js and a server for real, so it shows Somme can install
-# them on each system.
+# them on each system. The app itself is tested on macOS.
 
 name: Checks
 
@@ -45,4 +45,38 @@ jobs:
             libxcb1-dev libvulkan-dev libfontconfig1-dev libfreetype6-dev libzstd-dev
 
       - name: Install language servers for real
-        run: cargo test --locked -p somme-desktop -- editor::servers editor::lsp --include-ignored
+        run: cargo test --locked -p somme-core --lib -- editor::servers editor::lsp --include-ignored
+
+  # The shared core's own tests, then the whole app driven as a user would:
+  # a real window, a real shell, stand-ins for everything on the network.
+  app:
+    name: Test the app
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: app
+
+      - uses: subosito/flutter-action@v2
+        with:
+          # The same Flutter as the release.
+          flutter-version: "3.41.6"
+          channel: stable
+          cache: true
+
+      - name: Test the core
+        run: cargo test --locked -p somme-core --lib
+
+      - name: Check the app's code
+        working-directory: app
+        # Notes don't fail the check. Warnings and errors do.
+        run: flutter analyze --no-fatal-infos lib integration_test
+
+      - name: Test the app
+        working-directory: app
+        run: flutter test integration_test/app_test.dart -d macos

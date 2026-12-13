@@ -1,0 +1,399 @@
+import 'dart:io';
+
+import 'package:file_selector/file_selector.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
+import '../../core/core.dart';
+import '../../shell/app_shell.dart';
+import '../../src/rust/api/data.dart' as data;
+import '../../widgets/controls.dart';
+import '../../widgets/menu.dart';
+import '../../widgets/motion.dart';
+import 'common.dart';
+
+/// SSH keys, and identities: a user, password and key saved once and used
+/// by many hosts.
+class KeychainPage extends StatelessWidget {
+  const KeychainPage({super.key});
+
+  static Future<void> _deleteKey(BuildContext context, data.KeyDto k) async {
+    if (!await confirm(
+      context,
+      title: 'Delete the key "${k.label}"?',
+      text: 'Hosts that use it will ask for a password. The private key cannot be brought back.',
+      action: 'Delete',
+    ))
+      return;
+    try {
+      await data.keyDelete(id: k.id);
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
+  }
+
+  static Future<void> _deleteIdentity(BuildContext context, data.IdentityDto i) async {
+    if (!await confirm(context, title: 'Delete the identity "${i.label}"?', text: 'Hosts that use it keep their own user and key.', action: 'Delete')) return;
+    try {
+      await data.identityDelete(id: i.id);
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
+  }
+
+  static void _copyPublic(data.KeyDto k) {
+    Clipboard.setData(ClipboardData(text: k.publicKey));
+    core.notes.show('Public key copied');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: core.library,
+      builder: (context, _) {
+        final lib = core.library;
+        final empty = lib.keys.isEmpty && lib.identities.isEmpty;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            PageHeader(
+              title: 'Keychain',
+              actions: [
+                WButton(
+                  label: 'New identity',
+                  height: 28,
+                  onTap: () => showSheet<void>(context, builder: (_) => const _IdentitySheet(null)),
+                ),
+                WButton(
+                  label: 'Import key',
+                  height: 28,
+                  onTap: () => showSheet<void>(context, width: 460, builder: (_) => const _ImportKeySheet()),
+                ),
+                WButton(
+                  label: 'New key',
+                  icon: LucideIcons.plus,
+                  primary: true,
+                  height: 28,
+                  onTap: () => showSheet<void>(context, builder: (_) => const _NewKeySheet()),
+                ),
+              ],
+            ),
+            Expanded(
+              child: !lib.loaded
+                  ? const SizedBox.shrink()
+                  : empty
+                  ? EmptyState(
+                      icon: LucideIcons.keyRound,
+                      title: 'No keys yet',
+                      text: 'Make a new SSH key here, or bring in one you already use. Keys are locked with your master password.',
+                      actions: [
+                        WButton(
+                          label: 'New key',
+                          primary: true,
+                          height: 28,
+                          onTap: () => showSheet<void>(context, builder: (_) => const _NewKeySheet()),
+                        ),
+                        WButton(
+                          label: 'Import key',
+                          height: 28,
+                          onTap: () => showSheet<void>(context, width: 460, builder: (_) => const _ImportKeySheet()),
+                        ),
+                      ],
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
+                      children: [
+                        if (lib.keys.isNotEmpty) ...[
+                          const GroupTitle('Keys', first: true),
+                          RowCard(
+                            indent: 55,
+                            children: [
+                              for (final k in lib.keys)
+                                ItemRow(
+                                  key: ValueKey(k.id),
+                                  icon: LucideIcons.keyRound,
+                                  title: k.label,
+                                  text: '${k.algorithm}  ${k.fingerprint}',
+                                  mono: true,
+                                  onTap: () => _copyPublic(k),
+                                  actions: [
+                                    WIconButton(icon: LucideIcons.copy, label: 'Copy public key', size: 26, iconSize: 14, onTap: () => _copyPublic(k)),
+                                    WIconButton(
+                                      icon: LucideIcons.pencil,
+                                      label: 'Rename',
+                                      size: 26,
+                                      iconSize: 14,
+                                      onTap: () => showSheet<void>(context, builder: (_) => _RenameKeySheet(k)),
+                                    ),
+                                    WIconButton(icon: LucideIcons.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _deleteKey(context, k)),
+                                  ],
+                                ),
+                            ],
+                          ).rise(),
+                        ],
+                        if (lib.identities.isNotEmpty) ...[
+                          GroupTitle('Identities', first: lib.keys.isEmpty),
+                          RowCard(
+                            indent: 55,
+                            children: [
+                              for (final i in lib.identities)
+                                ItemRow(
+                                  key: ValueKey(i.id),
+                                  icon: LucideIcons.circleUser,
+                                  title: i.label,
+                                  text: [
+                                    i.username,
+                                    if (i.hasPassword) 'password',
+                                    if (lib.key(i.keyId) != null) 'key ${lib.key(i.keyId)!.label}',
+                                  ].join('  ·  '),
+                                  onTap: () => showSheet<void>(context, builder: (_) => _IdentitySheet(i)),
+                                  actions: [
+                                    WIconButton(
+                                      icon: LucideIcons.pencil,
+                                      label: 'Edit',
+                                      size: 26,
+                                      iconSize: 14,
+                                      onTap: () => showSheet<void>(context, builder: (_) => _IdentitySheet(i)),
+                                    ),
+                                    WIconButton(icon: LucideIcons.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _deleteIdentity(context, i)),
+                                  ],
+                                ),
+                            ],
+                          ).rise(1),
+                        ],
+                      ],
+                    ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _NewKeySheet extends StatefulWidget {
+  const _NewKeySheet();
+
+  @override
+  State<_NewKeySheet> createState() => _NewKeySheetState();
+}
+
+class _NewKeySheetState extends State<_NewKeySheet> with SheetWork {
+  final _label = TextEditingController();
+  int _kind = 0;
+  static const _kinds = ['ed25519', 'rsa', 'ecdsa'];
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  void _go() => run(() async {
+    final label = _label.text.trim();
+    await data.keyGenerate(label: label.isEmpty ? 'My key' : label, algorithm: _kinds[_kind]);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SheetBody(
+      title: 'New key',
+      text: 'Ed25519 is small, fast and works on any server from the last ten years.',
+      action: busy ? 'Making' : 'Make key',
+      onAction: _go,
+      busy: busy,
+      error: error,
+      children: [
+        FieldLabel(
+          'Name',
+          child: formField(_label, hint: 'My key', autofocus: true, onSubmitted: (_) => _go()),
+        ),
+        const SizedBox(height: 12),
+        FieldLabel(
+          'Kind',
+          child: Segmented(items: const ['Ed25519', 'RSA', 'ECDSA'], index: _kind, onChanged: (i) => setState(() => _kind = i)),
+        ),
+      ],
+    );
+  }
+}
+
+class _ImportKeySheet extends StatefulWidget {
+  const _ImportKeySheet();
+
+  @override
+  State<_ImportKeySheet> createState() => _ImportKeySheetState();
+}
+
+class _ImportKeySheetState extends State<_ImportKeySheet> with SheetWork {
+  final _label = TextEditingController();
+  final _key = TextEditingController();
+  final _passphrase = TextEditingController();
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _key.dispose();
+    _passphrase.dispose();
+    super.dispose();
+  }
+
+  Future<void> _pick() async {
+    final home = core.info.home;
+    final file = await openFile(initialDirectory: home == null ? null : '$home/.ssh');
+    if (file == null) return;
+    try {
+      final text = await File(file.path).readAsString();
+      setState(() {
+        _key.text = text;
+        if (_label.text.trim().isEmpty) _label.text = file.name;
+      });
+    } on Object {
+      setState(() => error = 'That file could not be read as a key.');
+    }
+  }
+
+  void _go() => run(() async {
+    if (_key.text.trim().isEmpty) throw StateError('Paste a private key, or choose its file.');
+    final label = _label.text.trim();
+    await data.keyImport(label: label.isEmpty ? 'Imported key' : label, privateKey: _key.text, passphrase: _passphrase.text);
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SheetBody(
+      title: 'Import key',
+      action: busy ? 'Importing' : 'Import',
+      onAction: _go,
+      busy: busy,
+      error: error,
+      children: [
+        FieldLabel('Name', child: formField(_label, hint: 'id_ed25519', autofocus: true)),
+        const SizedBox(height: 12),
+        FieldLabel('Private key', child: formField(_key, hint: '-----BEGIN OPENSSH PRIVATE KEY-----', mono: true, lines: 6)),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: WButton(label: 'Choose file…', icon: LucideIcons.folderOpen, onTap: _pick),
+        ),
+        const SizedBox(height: 12),
+        FieldLabel(
+          'Passphrase',
+          note: 'Only if the key has one.',
+          child: formField(_passphrase, obscure: true, onSubmitted: (_) => _go()),
+        ),
+      ],
+    );
+  }
+}
+
+class _RenameKeySheet extends StatefulWidget {
+  const _RenameKeySheet(this.keyDto);
+  final data.KeyDto keyDto;
+
+  @override
+  State<_RenameKeySheet> createState() => _RenameKeySheetState();
+}
+
+class _RenameKeySheetState extends State<_RenameKeySheet> with SheetWork {
+  late final _label = TextEditingController(text: widget.keyDto.label);
+
+  @override
+  void dispose() {
+    _label.dispose();
+    super.dispose();
+  }
+
+  void _go() => run(() => data.keyRename(id: widget.keyDto.id, label: _label.text.trim()));
+
+  @override
+  Widget build(BuildContext context) => SheetBody(
+    title: 'Rename key',
+    action: 'Rename',
+    onAction: _go,
+    busy: busy,
+    error: error,
+    children: [formField(_label, autofocus: true, onSubmitted: (_) => _go())],
+  );
+}
+
+class _IdentitySheet extends StatefulWidget {
+  const _IdentitySheet(this.identity);
+  final data.IdentityDto? identity;
+
+  @override
+  State<_IdentitySheet> createState() => _IdentitySheetState();
+}
+
+class _IdentitySheetState extends State<_IdentitySheet> with SheetWork {
+  late final _label = TextEditingController(text: widget.identity?.label ?? '');
+  late final _user = TextEditingController(text: widget.identity?.username ?? '');
+  final _password = TextEditingController();
+  late String? _keyId = widget.identity?.keyId;
+  bool _clear = false;
+
+  bool get _saved => (widget.identity?.hasPassword ?? false) && !_clear;
+
+  @override
+  void dispose() {
+    _label.dispose();
+    _user.dispose();
+    _password.dispose();
+    super.dispose();
+  }
+
+  void _go() => run(() async {
+    final user = _user.text.trim();
+    if (user.isEmpty) throw StateError('Type the user name.');
+    final label = _label.text.trim();
+    await data.identitySave(
+      id: widget.identity?.id,
+      label: label.isEmpty ? user : label,
+      username: user,
+      password: _password.text.isNotEmpty
+          ? data.SecretChange.set_(value: _password.text)
+          : (_clear ? const data.SecretChange.clear() : const data.SecretChange.keep()),
+      keyId: _keyId,
+    );
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final keys = core.library.keys;
+    return SheetBody(
+      title: widget.identity == null ? 'New identity' : 'Edit identity',
+      text: 'A user, password and key saved once. Pick it on any host that signs in the same way.',
+      action: busy ? 'Saving' : 'Save',
+      onAction: _go,
+      busy: busy,
+      error: error,
+      children: [
+        FieldLabel('Name', child: formField(_label, hint: 'Work admin', autofocus: true)),
+        const SizedBox(height: 12),
+        FieldLabel('User', child: formField(_user, hint: 'root')),
+        const SizedBox(height: 12),
+        FieldLabel(
+          'Password',
+          child: Row(
+            children: [
+              Expanded(
+                child: formField(_password, obscure: true, hint: _saved ? 'Saved' : 'None', onSubmitted: (_) => _go()),
+              ),
+              if (_saved) ...[const SizedBox(width: 6), WButton(label: 'Remove', height: 30, radius: 8, onTap: () => setState(() => _clear = true))],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        FieldLabel(
+          'Key',
+          child: WSelect<String?>(
+            value: _keyId,
+            choices: [const Choice(null, 'None'), for (final k in keys) Choice(k.id, k.label)],
+            onChanged: (v) => setState(() => _keyId = v),
+          ),
+        ),
+      ],
+    );
+  }
+}

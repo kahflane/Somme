@@ -1,9 +1,9 @@
 <div align="center">
-  <img src="crates/somme-desktop/assets/icon.svg" alt="Somme" width="96" />
+  <img src="crates/somme-core/assets/icon.svg" alt="Somme" width="96" />
 
   <h1>Somme</h1>
 
-  <p><strong>A native SSH client and terminal, written in Rust.<br />Hosts, keys, SFTP, port forwarding, a code editor and git, in one fast app.</strong></p>
+  <p><strong>A native SSH client and terminal, with a Rust core and a Flutter face.<br />Hosts, keys, SFTP, port forwarding, a code editor and git, in one fast app.</strong></p>
 
   <p>
     <a href="https://github.com/kahflane/Somme/releases/latest"><img src="https://img.shields.io/github/v/release/kahflane/Somme?style=for-the-badge&color=3B82F6&label=release" alt="Latest release" /></a>
@@ -15,7 +15,7 @@
     <img src="https://img.shields.io/badge/Windows-0078D4?style=flat-square&logo=windows&logoColor=white" alt="Windows" />
     <img src="https://img.shields.io/badge/Linux-FCC624?style=flat-square&logo=linux&logoColor=black" alt="Linux" />
     <img src="https://img.shields.io/badge/Rust-B7410E?style=flat-square&logo=rust&logoColor=white" alt="Rust" />
-    <img src="https://img.shields.io/badge/GPUI-GPU%20drawn-0EA5E9?style=flat-square" alt="GPUI" />
+    <img src="https://img.shields.io/badge/Flutter-GPU%20drawn-0EA5E9?style=flat-square&logo=flutter&logoColor=white" alt="Flutter" />
     <img src="https://img.shields.io/badge/MCP-server-111827?style=flat-square" alt="MCP server" />
   </p>
 
@@ -39,7 +39,7 @@
   <tr>
     <td width="50%" valign="top">
       <h3>⚡ Native, not a web page</h3>
-      <p>Built in Rust on GPUI, the GPU-drawn UI toolkit behind the Zed editor. No Electron, no bundled browser. It opens fast and scrolls smoothly, even with huge logs.</p>
+      <p>A Rust core does the work: SSH, the terminal, files and sync. Flutter draws the app on the GPU, the same on every system. No Electron, no bundled browser. It opens fast and scrolls smoothly, even with huge logs.</p>
     </td>
     <td width="50%" valign="top">
       <h3>🔐 Your secrets stay yours</h3>
@@ -130,7 +130,7 @@ Download the latest build from [**Releases**](https://github.com/kahflane/Somme/
 | System | File | How |
 |---|---|---|
 | macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.zip` | Unzip, then drag `Somme.app` to Applications. |
-| Windows | `Somme-<version>-windows-x86_64.zip` | Unzip, then run `Somme.exe`. |
+| Windows | `Somme-<version>-windows-x86_64.zip` | Unzip, then run `Somme.exe` in the `Somme` folder. Keep the files beside it. |
 | Linux | `Somme-<version>-linux-x86_64.tar.gz` | Unpack, then run `somme`. A `.desktop` file and icon are inside. |
 
 The Windows build isn't signed yet, so Windows may say "Windows protected your PC" the first time. Click **More info**, then **Run anyway**.
@@ -142,7 +142,7 @@ Somme changes your system only when you say so. On Windows and Linux it asks bef
 ### Uninstall
 
 1. Run `Somme --uninstall`. On macOS that is `/Applications/Somme.app/Contents/MacOS/Somme --uninstall`. It takes Somme out of Open With and stops it starting at login.
-2. Delete `Somme.app`, `Somme.exe` or the `somme` folder.
+2. Delete `Somme.app`, or the `Somme` folder you unpacked.
 3. To remove your data too, delete Somme's data folder:
    - macOS: `~/Library/Application Support/app.somme.desktop`
    - Windows: `%APPDATA%\app.somme.desktop`
@@ -169,34 +169,37 @@ Mac builds are signed with our Apple Developer ID and notarized by Apple. Window
 
 ## Build from source
 
-You need Rust 1.88 or newer.
+You need Rust 1.88 or newer and [Flutter](https://docs.flutter.dev/get-started/install) 3.41 or newer, set up for desktop.
 
 ```sh
 git clone https://github.com/kahflane/Somme.git
-cd Somme
-cargo run -p somme-desktop
+cd Somme/app
+flutter run -d macos      # or: -d windows, -d linux
 ```
 
-On macOS, `crates/somme-desktop/macos-app.sh --release` builds `Somme.app` with its name and icon. On Linux, install these first (Debian and Ubuntu names):
+`flutter build macos --release` (or `windows`, `linux`) builds the app to share. Flutter builds the Rust core by itself. On Linux, install these first (Debian and Ubuntu names):
 
 ```sh
-sudo apt-get install pkg-config cmake clang libssl-dev libdbus-1-dev libasound2-dev \
+sudo apt-get install pkg-config cmake ninja-build clang libgtk-3-dev liblzma-dev libstdc++-12-dev \
+  libssl-dev libdbus-1-dev libasound2-dev \
   libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libx11-xcb-dev \
   libxcb1-dev libvulkan-dev libfontconfig1-dev libfreetype6-dev libzstd-dev
 ```
 
-Run the tests with `cargo test --workspace`.
+The code is in two parts: `crates/` holds the Rust core, and `app/` the Flutter app, with the bridge between them in `app/rust`. After a change to `app/rust/src/api`, run `flutter_rust_bridge_codegen generate` in `app`.
+
+Run the core's tests with `cargo test -p somme-core --lib`. Test the whole app, in a real window with its data in a temporary folder, with `flutter test integration_test/app_test.dart -d macos` in `app`.
 
 ## Tech stack
 
 | Part | Built with |
 |---|---|
-| UI | [GPUI](https://www.gpui.rs) |
+| UI | [Flutter](https://flutter.dev), joined to the Rust core by [flutter_rust_bridge](https://github.com/fzyzcjy/flutter_rust_bridge) |
 | Terminal | [alacritty_terminal](https://github.com/alacritty/alacritty), [portable-pty](https://github.com/wezterm/wezterm) |
 | SSH, SFTP and tunnels | [russh](https://github.com/Eugeny/russh), [russh-sftp](https://github.com/AspectUnk/russh-sftp) |
 | Data and sync | [Turso](https://turso.tech) |
 | Encryption | XChaCha20-Poly1305 and Argon2, from [RustCrypto](https://github.com/RustCrypto) |
-| Editor | [tree-sitter](https://tree-sitter.github.io), [ropey](https://github.com/cessen/ropey), language servers over LSP |
+| Editor | [re_editor](https://github.com/reqable/re-editor), [ropey](https://github.com/cessen/ropey) for huge files, language servers over LSP |
 | Voice | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) through [whisper-rs](https://github.com/tazz4843/whisper-rs) |
 
 Every library Somme ships with is listed in the app, under Settings › Credits.

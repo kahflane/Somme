@@ -1,0 +1,1190 @@
+import 'dart:async';
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_animate/flutter_animate.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:re_editor/re_editor.dart' show CodeEditorTapRegion;
+import 'package:window_manager/window_manager.dart';
+
+import '../core/core.dart';
+import '../core/work_tab.dart';
+import '../features/editor/editor_actions.dart';
+import '../features/editor/editor_pane.dart';
+import '../features/files/files_page.dart';
+import '../features/git/changes.dart';
+import '../features/github/github_model.dart';
+import '../features/github/github_widgets.dart';
+import '../features/github/profile.dart';
+import '../features/hosts/hosts_page.dart';
+import '../features/library/forwards_page.dart';
+import '../features/library/keychain_page.dart';
+import '../features/library/known_hosts_page.dart';
+import '../features/library/snippets_page.dart';
+import '../features/settings/settings_page.dart';
+import '../features/terminal/side_panel.dart';
+import '../features/terminal/tab_view.dart';
+import '../features/automations/automations_page.dart';
+import '../features/terminal/term_tab.dart';
+import '../features/update/update.dart';
+import '../platform/platform_info.dart' as os;
+import '../src/rust/api/terminal.dart' as rs;
+import '../theme/tokens.dart';
+import '../widgets/controls.dart';
+import '../widgets/host_icon.dart';
+import '../widgets/menu.dart';
+import '../widgets/motion.dart';
+import '../widgets/pressable.dart';
+import '../widgets/surfaces.dart';
+
+extension SectionLook on Section {
+  String get label => switch (this) {
+    Section.hosts => 'Hosts',
+    Section.files => 'Files',
+    Section.keychain => 'Keychain',
+    Section.forwards => 'Port Forwarding',
+    Section.snippets => 'Snippets',
+    Section.knownHosts => 'Known Hosts',
+    Section.automations => 'Automations',
+    Section.settings => 'Settings',
+  };
+
+  IconData get icon => switch (this) {
+    Section.hosts => LucideIcons.server,
+    Section.files => LucideIcons.folderTree,
+    Section.keychain => LucideIcons.keyRound,
+    Section.forwards => LucideIcons.arrowLeftRight,
+    Section.snippets => LucideIcons.squareTerminal,
+    Section.knownHosts => LucideIcons.fingerprint,
+    Section.automations => LucideIcons.workflow,
+    Section.settings => LucideIcons.settings,
+  };
+}
+
+/// The app once the vault is open: sidebar, tabs, and the page or terminal.
+class AppShell extends StatelessWidget {
+  const AppShell({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final work = core.work;
+    return CallbackShortcuts(
+      bindings: {
+        os.appShortcut(LogicalKeyboardKey.keyT): work.openLocal,
+        os.appShortcutMore(LogicalKeyboardKey.keyU): () => work.go(Section.automations),
+        os.appShortcut(LogicalKeyboardKey.keyN): work.newEditor,
+        os.appShortcut(LogicalKeyboardKey.keyO): work.pickFiles,
+        // Closes the pane with the keyboard, and the tab with its last pane.
+        os.appShortcut(LogicalKeyboardKey.keyW): () => closeFront(context),
+        os.appShortcutMore(LogicalKeyboardKey.keyW): () {
+          final tab = work.active;
+          if (tab != null) askToClose(context, tab);
+        },
+        os.appShortcut(LogicalKeyboardKey.keyD): () => work.split(Axis.horizontal),
+        os.appShortcutMore(LogicalKeyboardKey.keyD): () => work.split(Axis.vertical),
+        os.appShortcut(LogicalKeyboardKey.bracketRight): () => work.termTab?.step(1),
+        os.appShortcut(LogicalKeyboardKey.bracketLeft): () => work.termTab?.step(-1),
+        os.appShortcut(LogicalKeyboardKey.keyI, alt: true): () => work.termTab?.toggleBroadcast(),
+        os.appShortcut(LogicalKeyboardKey.keyS, shift: true): toggleSidePanel,
+        os.appShortcut(LogicalKeyboardKey.keyP): () => core.palette.value = !core.palette.value,
+        os.appShortcut(LogicalKeyboardKey.comma): () => work.go(Section.settings),
+        os.appShortcut(LogicalKeyboardKey.keyH, shift: true): () => work.go(Section.hosts),
+        os.appShortcut(LogicalKeyboardKey.keyL, shift: true): () async {
+          final error = await core.vault.lock();
+          if (error != null) core.notes.show(error, bad: true);
+        },
+        const SingleActivator(LogicalKeyboardKey.tab, control: true): () => work.step(1),
+        const SingleActivator(LogicalKeyboardKey.tab, control: true, shift: true): () => work.step(-1),
+        // With Shift held, the bracket keys come in under either name.
+        for (final key in const [LogicalKeyboardKey.bracketRight, LogicalKeyboardKey.braceRight]) os.appShortcutMore(key): () => work.step(1),
+        for (final key in const [LogicalKeyboardKey.bracketLeft, LogicalKeyboardKey.braceLeft]) os.appShortcutMore(key): () => work.step(-1),
+        for (var i = 0; i < 9; i++)
+          os.appShortcut(LogicalKeyboardKey(LogicalKeyboardKey.digit1.keyId + i)): () {
+            if (i < work.tabs.length) work.show(work.tabs[i]);
+          },
+      },
+      child: _ShellFocus(
+        child: Row(
+          children: [
+            const _Sidebar(),
+            Expanded(
+              child: Column(
+                children: [
+                  const _TabStrip(),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 0, 8, 8),
+                      child: ListenableBuilder(
+                        listenable: work,
+                        builder: (context, _) => Row(
+                          children: [
+                            Expanded(
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Offstage(
+                                    offstage: work.active != null,
+                                    child: TickerMode(
+                                      enabled: work.active == null,
+                                      child: AnimatedSwitcher(
+                                        duration: Motion.medium,
+                                        switchInCurve: Motion.easeOut,
+                                        transitionBuilder: (child, animation) => FadeTransition(
+                                          opacity: animation,
+                                          child: SlideTransition(
+                                            position: Tween(begin: const Offset(0, .012), end: Offset.zero).animate(animation),
+                                            child: child,
+                                          ),
+                                        ),
+                                        layoutBuilder: (current, previous) => Stack(fit: StackFit.expand, children: [...previous, ?current]),
+                                        child: KeyedSubtree(key: ValueKey(work.section), child: _page(work.section)),
+                                      ),
+                                    ),
+                                  ),
+                                  for (final tab in work.tabs)
+                                    Offstage(
+                                      key: ValueKey(tab.id),
+                                      offstage: tab != work.active,
+                                      child: TickerMode(
+                                        enabled: tab == work.active,
+                                        child: _ShowSoftly(
+                                          shown: tab == work.active,
+                                          child: switch (tab) {
+                                            TermTab() => TermTabView(tab: tab, front: tab == work.active),
+                                            EditorTab() => EditorPane(group: tab.group, front: tab == work.active, ownTab: true),
+                                            ChangesTab() => ChangesView(tab: tab),
+                                            _ => const SizedBox.shrink(),
+                                          },
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                            const _SidePanelSlot(),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  static Widget _page(Section section) => switch (section) {
+    Section.hosts => const HostsPage(),
+    Section.files => const FilesPage(),
+    Section.keychain => const KeychainPage(),
+    Section.forwards => const ForwardsPage(),
+    Section.snippets => const SnippetsPage(),
+    Section.knownHosts => const KnownHostsPage(),
+    Section.automations => const AutomationsPage(),
+    Section.settings => const SettingsPage(),
+  };
+}
+
+/// Fades a tab in when it comes to the front.
+class _ShowSoftly extends StatefulWidget {
+  const _ShowSoftly({required this.shown, required this.child});
+  final bool shown;
+  final Widget child;
+
+  @override
+  State<_ShowSoftly> createState() => _ShowSoftlyState();
+}
+
+class _ShowSoftlyState extends State<_ShowSoftly> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), value: 1);
+
+  @override
+  void didUpdateWidget(_ShowSoftly old) {
+    super.didUpdateWidget(old);
+    if (widget.shown && !old.shown) _c.forward(from: .35);
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(opacity: _c, child: widget.child);
+}
+
+// ---------------------------------------------------------------- sidebar
+
+class _Sidebar extends StatelessWidget {
+  const _Sidebar();
+
+  static const _pages = [Section.hosts, Section.files, Section.keychain, Section.forwards, Section.snippets, Section.knownHosts, Section.automations];
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Padding(
+      padding: const EdgeInsets.all(8),
+      child: SizedBox(
+        width: 208,
+        child: GlassPanel(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: ListenableBuilder(
+            listenable: Listenable.merge([core.work, core.library]),
+            builder: (context, _) {
+              final work = core.work;
+              final lib = core.library;
+              String? count(Section s) {
+                final n = switch (s) {
+                  Section.hosts => lib.hosts.length,
+                  Section.files => 0,
+                  Section.keychain => lib.keys.length + lib.identities.length,
+                  Section.forwards => lib.forwards.where((f) => f.active).length,
+                  Section.snippets => lib.snippets.length,
+                  Section.knownHosts => lib.knownHosts.length,
+                  Section.automations => 0,
+                  Section.settings => 0,
+                };
+                return n == 0 ? null : '$n';
+              }
+
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Room for the window buttons. Dragging here moves the window.
+                  DragToMoveArea(child: SizedBox(height: os.isMac ? 40 : 10)),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 6),
+                    child: Text('Somme', style: t.captionStrong),
+                  ),
+                  SidebarRow(
+                    icon: LucideIcons.search,
+                    label: 'Search',
+                    quiet: true,
+                    onTap: () => core.palette.value = true,
+                    trailing: Text(os.appShortcutLabel('P'), style: t.caption.copyWith(color: t.t3)),
+                  ),
+                  const SizedBox(height: 6),
+                  for (final s in _pages)
+                    SidebarRow(
+                      icon: s.icon,
+                      label: s.label,
+                      selected: work.active == null && work.section == s,
+                      onTap: () => work.go(s),
+                      trailing: count(s) == null ? null : Text(count(s)!, style: t.caption.copyWith(color: t.t3)),
+                    ),
+                  const Spacer(),
+                  const UpdateRow(),
+                  const _SyncRow(),
+                  const _AccountRow(),
+                  SidebarRow(
+                    icon: Section.settings.icon,
+                    label: 'Settings',
+                    quiet: true,
+                    selected: work.active == null && work.section == Section.settings,
+                    onTap: () => work.go(Section.settings),
+                  ),
+                  SidebarRow(
+                    icon: LucideIcons.lock,
+                    label: 'Lock',
+                    quiet: true,
+                    onTap: () async {
+                      final error = await core.vault.lock();
+                      if (error != null) core.notes.show(error, bad: true);
+                    },
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class SidebarRow extends StatelessWidget {
+  const SidebarRow({super.key, required this.icon, required this.label, this.selected = false, this.quiet = false, this.onTap, this.trailing});
+
+  final IconData icon;
+  final String label;
+  final bool selected, quiet;
+  final VoidCallback? onTap;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Pressable(
+      onTap: onTap,
+      radius: 8,
+      selected: selected,
+      builder: (context, s) => AnimatedContainer(
+        duration: Motion.fast,
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(color: selected ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: quiet ? t.t2 : t.accentText),
+            const SizedBox(width: 9),
+            Expanded(
+              // Same weight when selected: only the row fill changes.
+              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
+            ),
+            ?trailing,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Who is signed in. It shows their GitHub profile, or the account settings
+/// when nobody is.
+class _AccountRow extends StatelessWidget {
+  const _AccountRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return ListenableBuilder(
+      listenable: Listenable.merge([core.account, github]),
+      builder: (context, _) {
+        final account = core.account.value;
+        final signedIn = account != null && account.signedIn;
+        final login = (signedIn ? account.login : null) ?? (github.fake ? GitHubHub.fakeLogin : null);
+        return Pressable(
+          onTap: () => login == null ? core.work.go(Section.settings) : showProfile(context, login),
+          radius: 8,
+          label: login == null ? 'Sign in with GitHub' : 'Your GitHub profile',
+          builder: (context, s) => AnimatedContainer(
+            duration: Motion.fast,
+            height: 30,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(8)),
+            child: Row(
+              children: [
+                if (login == null) Icon(LucideIcons.circleUser, size: 16, color: t.t2) else GhAvatar(signedIn ? account.avatarUrl : null, size: 16),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(login == null ? 'Sign in' : '@$login', maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Says how sync is going, when an account is signed in.
+class _SyncRow extends StatelessWidget {
+  const _SyncRow();
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return ListenableBuilder(
+      listenable: Listenable.merge([core.sync, core.account]),
+      builder: (context, _) {
+        final sync = core.sync.value;
+        final account = core.account.value;
+        if (account == null || !account.signedIn || sync == null || !sync.enabled) return const SizedBox.shrink();
+        final bad = sync.lastError != null;
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+          child: Row(
+            children: [
+              if (sync.syncing) const PulseDot(size: 6) else Icon(bad ? LucideIcons.cloudOff : LucideIcons.cloud, size: 12, color: bad ? t.warn : t.t2),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(sync.syncing ? 'Syncing' : (bad ? 'Sync has a problem' : 'Synced'), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+// ---------------------------------------------------------------- tabs
+
+class _TabStrip extends StatelessWidget {
+  const _TabStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: os.isMac ? 46 : 42,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          const DragToMoveArea(child: SizedBox.expand()),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(0, 8, 8, 6),
+            child: ListenableBuilder(
+              listenable: core.work,
+              builder: (context, _) {
+                final work = core.work;
+                return LayoutBuilder(
+                  builder: (context, box) {
+                    // Room is kept for the buttons after the tabs.
+                    final room = box.maxWidth - 110;
+                    final n = work.tabs.length;
+                    final width = n == 0 ? 0.0 : (room / n).clamp(72.0, 190.0);
+                    return Row(
+                      children: [
+                        // The tabs take the room they need. What is left stays
+                        // empty, so the last button sits at the window's edge.
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: SingleChildScrollView(
+                                  scrollDirection: Axis.horizontal,
+                                  child: Row(
+                                    children: [
+                                      for (final tab in work.tabs)
+                                        _Grow(
+                                          key: ValueKey(tab.id),
+                                          child: AnimatedContainer(
+                                            duration: Motion.medium,
+                                            curve: Motion.easeOut,
+                                            width: width,
+                                            padding: const EdgeInsets.only(right: 3),
+                                            child: _TabChip(tab: tab, active: tab == work.active),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              const _NewTabButton(),
+                              if (work.termTab != null) const _PanesButton(),
+                            ],
+                          ),
+                        ),
+                        if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms)],
+                        if (work.pane != null && !work.pane!.replay)
+                          ListenableBuilder(
+                            listenable: core.settings,
+                            builder: (context, _) => WIconButton(
+                              icon: LucideIcons.panelRight,
+                              label: 'Side panel (${os.appShortcutLabel('S', shift: true)})',
+                              size: 30,
+                              iconSize: 14,
+                              active: core.settings.flag('sidePanel'),
+                              onTap: toggleSidePanel,
+                            ),
+                          ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens the commit graph beside the terminals. It shows for a shell on
+/// this computer that is in a git repo. Signed out it stays in view but
+/// can't be used, so it is clear what signing in brings.
+class _GraphButton extends StatelessWidget {
+  const _GraphButton({required this.tab});
+  final TermTab tab;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([tab, core.account]),
+      builder: (context, _) {
+        final shown = tab.graph != null;
+        if (!shown && tab.gitDir == null) return const SizedBox.shrink();
+        final signedIn = core.account.value?.signedIn ?? false;
+        return WIconButton(
+          icon: LucideIcons.gitGraph,
+          label: signedIn || shown ? 'Commit graph' : 'Sign in with GitHub to use this (Settings › Account)',
+          size: 30,
+          iconSize: 14,
+          active: shown,
+          onTap: signedIn || shown ? tab.toggleGraph : null,
+        );
+      },
+    );
+  }
+}
+
+/// Open the pull requests or the issues of the GitHub repository the front
+/// shell is in, each with how many are open. Signed out they stay in view
+/// but can't be used.
+class _GitHubButtons extends StatefulWidget {
+  const _GitHubButtons({required this.tab});
+  final TermTab tab;
+
+  @override
+  State<_GitHubButtons> createState() => _GitHubButtonsState();
+}
+
+class _GitHubButtonsState extends State<_GitHubButtons> {
+  Timer? _watch;
+
+  bool get _signedIn => (core.account.value?.signedIn ?? false) || github.fake;
+
+  @override
+  void initState() {
+    super.initState();
+    // Each look is cheap: GitHub is only asked when the numbers are missing or old.
+    _watch = Timer.periodic(const Duration(seconds: 5), (_) => _ask());
+  }
+
+  @override
+  void dispose() {
+    _watch?.cancel();
+    super.dispose();
+  }
+
+  void _ask() {
+    final repo = widget.tab.repo;
+    if (repo != null && _signedIn) github.refresh(repo);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tab = widget.tab;
+    return ListenableBuilder(
+      listenable: Listenable.merge([tab, core.account, github]),
+      builder: (context, _) {
+        final repo = tab.repo;
+        if (repo == null) return const SizedBox.shrink();
+        if (!_signedIn) {
+          const why = 'Sign in with GitHub to use this (Settings › Account)';
+          return const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _CountButton(icon: LucideIcons.gitPullRequest, label: why),
+              _CountButton(icon: LucideIcons.circleDot, label: why),
+            ],
+          );
+        }
+        _ask();
+        final summary = github.summary(repo);
+        final name = repoName(summary?.repo ?? repo);
+        final shown = tab.github?.kind;
+        String tip(int? count, String one) => count == null ? 'Open ${one}s in $name' : '$count open ${count == 1 ? one : '${one}s'} in $name';
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _CountButton(
+              icon: LucideIcons.gitPullRequest,
+              label: tip(summary?.pulls, 'pull request'),
+              count: summary?.pulls,
+              active: shown == GhKind.pulls,
+              onTap: () => tab.toggleGitHub(GhKind.pulls),
+            ),
+            _CountButton(
+              icon: LucideIcons.circleDot,
+              label: tip(summary?.issues, 'issue'),
+              count: summary?.issues,
+              active: shown == GhKind.issues,
+              onTap: () => tab.toggleGitHub(GhKind.issues),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// An icon with a number beside it, for the tab bar.
+class _CountButton extends StatelessWidget {
+  const _CountButton({required this.icon, required this.label, this.count, this.active = false, this.onTap});
+  final IconData icon;
+  final String label;
+  final int? count;
+  final bool active;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    final number = count;
+    return Tooltip(
+      message: label,
+      waitDuration: const Duration(milliseconds: 600),
+      child: Pressable(
+        onTap: onTap,
+        pressScale: .94,
+        label: label,
+        builder: (context, s) {
+          final on = (s.hovered && onTap != null) || active;
+          return AnimatedContainer(
+            duration: Motion.fast,
+            height: 30,
+            constraints: const BoxConstraints(minWidth: 30),
+            padding: EdgeInsets.symmetric(horizontal: number != null && number > 0 ? 8 : 0),
+            decoration: BoxDecoration(color: on ? t.f2 : Colors.transparent, borderRadius: BorderRadius.circular(7)),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 14, color: on ? t.tx : (onTap == null ? t.t3 : t.t2)),
+                if (number != null && number > 0) ...[
+                  const SizedBox(width: 5),
+                  Text(
+                    number > 999 ? '999+' : '$number',
+                    style: t.caption.copyWith(color: on ? t.tx : t.t2, height: 1.2, fontFeatures: const [FontFeature.tabularFigures()]),
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// A new tab opens out from nothing.
+class _Grow extends StatefulWidget {
+  const _Grow({super.key, required this.child});
+  final Widget child;
+
+  @override
+  State<_Grow> createState() => _GrowState();
+}
+
+class _GrowState extends State<_Grow> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 300))..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final curve = CurvedAnimation(parent: _c, curve: Motion.easeOut);
+    return FadeTransition(
+      opacity: curve,
+      child: SizeTransition(sizeFactor: curve, axis: Axis.horizontal, axisAlignment: -1, child: widget.child),
+    );
+  }
+}
+
+/// Keeps the app's shortcuts alive. When nothing in the window has the
+/// keyboard, as after a click on a button, the shell takes it, so keys
+/// like the one for a new tab still reach it.
+class _ShellFocus extends StatefulWidget {
+  const _ShellFocus({required this.child});
+  final Widget child;
+
+  @override
+  State<_ShellFocus> createState() => _ShellFocusState();
+}
+
+class _ShellFocusState extends State<_ShellFocus> {
+  final _node = FocusNode(debugLabel: 'app shell', skipTraversal: true);
+
+  @override
+  void initState() {
+    super.initState();
+    FocusManager.instance.addListener(_moved);
+  }
+
+  @override
+  void dispose() {
+    FocusManager.instance.removeListener(_moved);
+    _node.dispose();
+    super.dispose();
+  }
+
+  void _moved() {
+    if (!mounted) return;
+    final now = FocusManager.instance.primaryFocus;
+    // The keyboard fell back to the window itself: no field, no terminal.
+    if (now != null && now == _node.enclosingScope) _node.requestFocus();
+  }
+
+  @override
+  Widget build(BuildContext context) => Focus(
+    focusNode: _node,
+    autofocus: true,
+    // A click on a button elsewhere in the window must not take the
+    // keyboard away from the code editor, as it does not from a terminal.
+    // Something that wants the keyboard takes it by itself.
+    child: CodeEditorTapRegion(child: widget.child),
+  );
+}
+
+/// Shows or hides the panel beside the terminals.
+void toggleSidePanel() => core.settings.set({'sidePanel': !core.settings.flag('sidePanel')});
+
+/// The panel beside the terminal in front. It follows the pane with the
+/// keyboard. A played-back log gets none.
+class _SidePanelSlot extends StatelessWidget {
+  const _SidePanelSlot();
+
+  @override
+  Widget build(BuildContext context) {
+    final work = core.work;
+    // The tab in front can change, and so can the pane picked in it.
+    return ListenableBuilder(
+      listenable: work,
+      builder: (context, _) => ListenableBuilder(
+        listenable: Listenable.merge([core.settings, ?work.termTab?.shape]),
+        builder: (context, _) {
+          final pane = work.pane;
+          if (pane == null || pane.replay || !core.settings.flag('sidePanel')) return const SizedBox.shrink();
+          // The room is taken at once, so the terminal is sized one time.
+          // Only the panel itself slides in.
+          return Padding(
+            padding: const EdgeInsets.only(left: 6),
+            child: SidePanel(term: pane).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.easeOut),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Closes a tab. Asks first when its terminals are still connected, if the
+/// setting says to.
+Future<void> askToClose(BuildContext context, WorkTab tab) async {
+  final work = core.work;
+  if (work.hasChanges(tab)) {
+    final yes = await confirm(
+      context,
+      title: 'Close this tab without saving?',
+      text: 'Files open in it have changes that are not saved. They will be lost.',
+      action: 'Close Without Saving',
+    );
+    if (!yes) return;
+    if (!context.mounted) return;
+  }
+  if (core.settings.flag('confirmCloseTab') && work.isRunning(tab)) {
+    final yes = await confirm(
+      context,
+      title: 'Close this tab?',
+      text: 'The sessions in this tab are still connected. They will be disconnected.',
+      action: 'Close',
+    );
+    if (!yes) return;
+  }
+  work.close(tab);
+}
+
+/// Closes what is in front in the tab in front: the terminal with the
+/// keyboard, or the file shown in an editor tab. The tab goes with its last.
+void closeFront(BuildContext context) {
+  final work = core.work;
+  final tab = work.active;
+  if (tab is TermTab && tab.panes.length > 1) {
+    work.closePane(tab.pane);
+  } else if (tab is EditorTab && tab.group.files.length > 1) {
+    closeFiles(tab.group, [tab.group.active!]);
+  } else if (tab != null) {
+    askToClose(context, tab);
+  }
+}
+
+/// Opens the menu of what a new tab can hold.
+class _NewTabButton extends StatelessWidget {
+  const _NewTabButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final work = core.work;
+    return Builder(
+      builder: (context) => WIconButton(
+        icon: LucideIcons.plus,
+        label: 'New tab',
+        size: 30,
+        iconSize: 15,
+        onTap: () => showPopMenuBelow(
+          context,
+          width: 216,
+          items: [
+            MenuEntry('Local Terminal', icon: LucideIcons.squareTerminal, hint: os.appShortcutLabel('T'), onTap: work.openLocal),
+            MenuEntry('Text Editor', icon: LucideIcons.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
+            MenuEntry('Open File…', icon: LucideIcons.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens the menu for cutting the tab in front into panes.
+class _PanesButton extends StatelessWidget {
+  const _PanesButton();
+
+  @override
+  Widget build(BuildContext context) {
+    final work = core.work;
+    return Builder(
+      builder: (context) => WIconButton(
+        icon: LucideIcons.columns2,
+        label: 'Split and broadcast',
+        size: 30,
+        iconSize: 14,
+        onTap: () {
+          final tab = work.termTab;
+          if (tab == null) return;
+          showPopMenuBelow(
+            context,
+            width: 236,
+            items: [
+              MenuEntry('Split Right', icon: LucideIcons.columns2, hint: os.appShortcutLabel('D'), onTap: () => work.split(Axis.horizontal)),
+              MenuEntry('Split Left', icon: LucideIcons.columns2, onTap: () => work.split(Axis.horizontal, before: true)),
+              MenuEntry('Split Down', icon: LucideIcons.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => work.split(Axis.vertical)),
+              MenuEntry('Split Up', icon: LucideIcons.rows2, onTap: () => work.split(Axis.vertical, before: true)),
+              MenuEntry.divider,
+              MenuEntry(
+                'Broadcast Input',
+                icon: LucideIcons.radioTower,
+                hint: os.appShortcutLabel('I', alt: true),
+                checked: tab.broadcast,
+                onTap: tab.toggleBroadcast,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _TabChip extends StatefulWidget {
+  const _TabChip({required this.tab, required this.active});
+  final WorkTab tab;
+  final bool active;
+
+  @override
+  State<_TabChip> createState() => _TabChipState();
+}
+
+class _TabChipState extends State<_TabChip> {
+  WorkTab get tab => widget.tab;
+
+  /// Set while the name is being typed.
+  TextEditingController? _name;
+  final _nameFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocus.addListener(() {
+      if (!_nameFocus.hasFocus && _name != null) _endRename(save: true);
+    });
+    tab.renameAsk.addListener(_rename);
+  }
+
+  @override
+  void didUpdateWidget(_TabChip old) {
+    super.didUpdateWidget(old);
+    if (old.tab != widget.tab) {
+      old.tab.renameAsk.removeListener(_rename);
+      widget.tab.renameAsk.addListener(_rename);
+    }
+  }
+
+  @override
+  void dispose() {
+    tab.renameAsk.removeListener(_rename);
+    _name?.dispose();
+    _nameFocus.dispose();
+    super.dispose();
+  }
+
+  void _rename() {
+    if (!mounted || _name != null) return;
+    final text = tab.title;
+    setState(() {
+      _name = TextEditingController(text: text)..selection = TextSelection(baseOffset: 0, extentOffset: text.length);
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nameFocus.requestFocus();
+    });
+  }
+
+  void _endRename({required bool save}) {
+    final box = _name;
+    if (box == null) return;
+    if (save) tab.rename(box.text);
+    setState(() => _name = null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => box.dispose());
+  }
+
+  void _menu(BuildContext context, Offset at) {
+    final work = core.work;
+    final tab = this.tab;
+    final here = work.tabs.indexOf(tab);
+    // Pinned tabs stay, and so do tabs with changes that are not saved, so
+    // nothing typed is lost.
+    void closeWhere(bool Function(int i) pick) {
+      final all = [...work.tabs];
+      for (var i = 0; i < all.length; i++) {
+        if (pick(i) && !all[i].pinned && !work.hasChanges(all[i])) work.close(all[i]);
+      }
+    }
+
+    final left = here > 0, right = here < work.tabs.length - 1;
+    showPopMenu(
+      context,
+      at: at,
+      width: 232,
+      items: [
+        MenuEntry('Rename…', icon: LucideIcons.pencil, onTap: _rename),
+        if (tab.name != null) MenuEntry('Use Automatic Name', icon: LucideIcons.rotateCcw, onTap: () => tab.rename('')),
+        if (tab is TermTab) ...[
+          MenuEntry(tab.pinned ? 'Unpin Tab' : 'Pin Tab', icon: tab.pinned ? LucideIcons.pinOff : LucideIcons.pin, onTap: () => work.togglePin(tab)),
+          MenuEntry.divider,
+          MenuEntry('Split Right', icon: LucideIcons.columns2, hint: os.appShortcutLabel('D'), onTap: () => (work..show(tab)).split(Axis.horizontal)),
+          MenuEntry('Split Down', icon: LucideIcons.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => (work..show(tab)).split(Axis.vertical)),
+          MenuEntry(
+            'Broadcast Input',
+            icon: LucideIcons.radioTower,
+            hint: os.appShortcutLabel('I', alt: true),
+            checked: tab.broadcast,
+            onTap: tab.toggleBroadcast,
+          ),
+          MenuEntry(
+            'Clear',
+            icon: LucideIcons.eraser,
+            onTap: () => rs.termClear(id: tab.pane.id),
+          ),
+        ],
+        MenuEntry.divider,
+        MenuEntry('Close Tab', icon: LucideIcons.x, hint: os.appShortcutMoreLabel('W'), onTap: () => askToClose(context, tab)),
+        MenuEntry('Close Other Tabs', onTap: left || right ? () => closeWhere((i) => i != here) : null),
+        MenuEntry('Close Tabs to the Left', onTap: left ? () => closeWhere((i) => i < here) : null),
+        MenuEntry('Close Tabs to the Right', onTap: right ? () => closeWhere((i) => i > here) : null),
+        MenuEntry('Close All Tabs', onTap: () => closeWhere((_) => true)),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    final active = widget.active;
+    return Listener(
+      onPointerDown: (e) {
+        if (e.buttons & kMiddleMouseButton != 0) askToClose(context, tab);
+        if (e.buttons & kSecondaryMouseButton != 0) _menu(context, e.position);
+      },
+      child: GestureDetector(
+        onDoubleTap: _rename,
+        child: Pressable(
+          onTap: () => core.work.show(tab),
+          radius: 8,
+          selected: active,
+          builder: (context, s) => AnimatedContainer(
+            duration: Motion.fast,
+            height: 30,
+            padding: const EdgeInsets.only(left: 9, right: 4),
+            decoration: BoxDecoration(color: active ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
+            child: ListenableBuilder(
+              listenable: tab,
+              builder: (context, _) {
+                final tab = this.tab;
+                final pane = tab is TermTab ? tab.pane : null;
+                final Widget mark = pane == null
+                    ? Icon(
+                        tab is ChangesTab ? (tab.commit != null ? LucideIcons.gitCommitHorizontal : LucideIcons.fileDiff) : LucideIcons.fileCode,
+                        size: 13,
+                        color: active ? t.accentText : t.t2,
+                      )
+                    : switch (pane.frame?.status) {
+                        rs.StatusKind.connecting => const PulseDot(size: 7),
+                        rs.StatusKind.failed => Icon(LucideIcons.circleAlert, size: 13, color: t.bad),
+                        rs.StatusKind.closed => Icon(LucideIcons.circleOff, size: 13, color: t.t3),
+                        _ => switch (pane.hostId == null ? null : core.library.host(pane.hostId)) {
+                          final host? => HostGlyph(host, size: 13, plain: active ? t.accentText : t.t2),
+                          null => Icon(pane.local ? LucideIcons.terminal : LucideIcons.server, size: 13, color: active ? t.accentText : t.t2),
+                        },
+                      };
+                final style = t.label.copyWith(color: active || s.hovered ? t.tx : t.t2, fontWeight: FontWeight.w400);
+                final name = _name;
+                return Row(
+                  children: [
+                    SizedBox(width: 14, child: Center(child: mark)),
+                    if (tab is TermTab && tab.broadcast) ...[
+                      const SizedBox(width: 6),
+                      Tooltip(
+                        message: 'What you type goes to every pane',
+                        child: Icon(LucideIcons.radioTower, size: 12, color: t.warn),
+                      ),
+                    ],
+                    const SizedBox(width: 7),
+                    Expanded(
+                      child: name != null
+                          ? Focus(
+                              onKeyEvent: (_, e) {
+                                if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+                                  _endRename(save: false);
+                                  return KeyEventResult.handled;
+                                }
+                                return KeyEventResult.ignored;
+                              },
+                              child: TextField(
+                                controller: name,
+                                focusNode: _nameFocus,
+                                style: style.copyWith(color: t.tx),
+                                cursorColor: t.accent,
+                                cursorWidth: 1.5,
+                                decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: 'Tab name'),
+                                onSubmitted: (_) => _endRename(save: true),
+                              ),
+                            )
+                          : Text(tab.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: style),
+                    ),
+                    if (tab.pinned)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 4, right: 2),
+                        child: Icon(LucideIcons.pin, size: 11, color: t.t3),
+                      ),
+                    // A file with changes that are not saved yet.
+                    if (tab is EditorTab && (tab.group.active?.dirty ?? false) && !(tab.group.active?.scratch ?? true))
+                      Padding(
+                        padding: const EdgeInsets.only(left: 5, right: 3),
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(color: t.t2, shape: BoxShape.circle),
+                        ),
+                      ),
+                    AnimatedOpacity(
+                      opacity: active || s.hovered ? 1 : 0,
+                      duration: Motion.fast,
+                      child: WIconButton(icon: LucideIcons.x, label: 'Close', size: 20, iconSize: 12, onTap: () => askToClose(context, tab)),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The top of a page: its name on the left, its buttons on the right.
+class PageHeader extends StatelessWidget {
+  const PageHeader({super.key, required this.title, this.note, this.actions = const []});
+  final String title;
+  final String? note;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(10, 4, 4, 12),
+      child: Row(
+        children: [
+          Text(title, style: t.largeTitle.copyWith(fontSize: 20 * t.uiScale)),
+          if (note != null) ...[
+            const SizedBox(width: 10),
+            Padding(
+              padding: const EdgeInsets.only(top: 5),
+              child: Text(note!, style: t.small),
+            ),
+          ],
+          const Spacer(),
+          for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
+        ],
+      ),
+    );
+  }
+}
+
+/// What a page shows when it has nothing to list yet.
+class EmptyState extends StatelessWidget {
+  const EmptyState({super.key, required this.icon, required this.title, required this.text, this.actions = const []});
+  final IconData icon;
+  final String title, text;
+  final List<Widget> actions;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 360),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            GlyphTile(icon: icon, size: 52).pop(origin: Alignment.center),
+            const SizedBox(height: 14),
+            Text(title, style: t.title).rise(1),
+            const SizedBox(height: 4),
+            Text(text, textAlign: TextAlign.center, style: t.small.copyWith(height: 1.45)).rise(2),
+            if (actions.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, a) in actions.indexed) ...[if (i > 0) const SizedBox(width: 8), a],
+                ],
+              ).rise(3),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Asks before something that cannot be undone. True when the user agreed.
+Future<bool> confirm(
+  BuildContext context, {
+  required String title,
+  required String text,
+  required String action,
+  String cancel = 'Cancel',
+  bool danger = true,
+}) async {
+  final t = context.tk;
+  final yes = await showSheet<bool>(
+    context,
+    width: 360,
+    builder: (context) => Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(title, style: t.title),
+          const SizedBox(height: 5),
+          Text(text, style: t.small.copyWith(height: 1.45)),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              WButton(label: cancel, height: 28, onTap: () => Navigator.of(context).pop(false)),
+              const SizedBox(width: 8),
+              WButton(label: action, height: 28, danger: danger, primary: !danger, onTap: () => Navigator.of(context).pop(true)),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+  return yes ?? false;
+}
