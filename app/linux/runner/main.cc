@@ -2,6 +2,7 @@
 
 #include <dlfcn.h>
 #include <limits.h>
+#include <signal.h>
 #include <string.h>
 #include <unistd.h>
 
@@ -34,6 +35,11 @@ static int RunMode(const char* arg) {
 }
 
 int main(int argc, char** argv) {
+  // A program that goes away while Somme writes to it (a language server,
+  // git, an agent's connection) must give Somme an error, not end it. Rust
+  // programs do this on their own; this one starts in C++. Programs Somme
+  // starts get the usual signal back.
+  signal(SIGPIPE, SIG_IGN);
   // A path to open is no job: only options are asked about.
   if (argc > 1 && strncmp(argv[1], "--", 2) == 0) {
     const int code = RunMode(argv[1]);

@@ -60,17 +60,49 @@ pub async fn fetch(url: &str) -> anyhow::Result<Vec<u8>> {
     if !svg {
         return Ok(body);
     }
-    let shown = tokio::task::spawn_blocking(move || {
-        let Ok(text) = std::str::from_utf8(&body) else { return body };
-        let settled = settle(text);
-        let text = settled.as_deref().unwrap_or(text);
-        match drawn(text) {
-            Some(drawn) => drawn.into_bytes(),
-            None => settled.map_or(body, String::into_bytes),
-        }
-    })
-    .await?;
-    Ok(shown)
+    let text = match String::from_utf8(body) {
+        Ok(text) => text,
+        Err(err) => return Ok(err.into_bytes()),
+    };
+    let text: Arc<str> = settle(&text).unwrap_or(text).into();
+    Ok(draw_in_time(text).await.into_bytes())
+}
+
+/// At most this many pictures are drawn at once, each on its own thread.
+const DRAWING_AT_ONCE: usize = 2;
+
+/// How long a picture may wait for its turn, and then take to draw.
+const DRAWING_TIME: Duration = Duration::from_secs(5);
+
+/// More parts than this and a picture is not drawn here.
+const MOST_PARTS: usize = 20_000;
+
+/// The SVG as [`drawn`] makes it, when that is done in time. Else the SVG
+/// as it came, for the app to draw as it can. Any page can name pictures,
+/// so the work is bounded: a few at once, for a few seconds each, and a
+/// picture that is still being drawn when its time is up keeps its turn
+/// until it is done, so stuck ones can't pile up.
+async fn draw_in_time(svg: Arc<str>) -> String {
+    static TURNS: std::sync::LazyLock<Arc<tokio::sync::Semaphore>> =
+        std::sync::LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(DRAWING_AT_ONCE)));
+    if svg.matches('<').count() > MOST_PARTS {
+        return svg.to_string();
+    }
+    let work = async {
+        let turn = TURNS.clone().acquire_owned().await.ok()?;
+        let source = Arc::clone(&svg);
+        tokio::task::spawn_blocking(move || {
+            let _turn = turn;
+            drawn(&source)
+        })
+        .await
+        .ok()
+        .flatten()
+    };
+    match tokio::time::timeout(DRAWING_TIME, work).await {
+        Ok(Some(drawn)) => drawn,
+        _ => svg.to_string(),
+    }
 }
 
 /// The SVG drawn here, as a browser draws it, and handed on as a sharp
@@ -81,8 +113,10 @@ pub async fn fetch(url: &str) -> anyhow::Result<Vec<u8>> {
 fn drawn(svg: &str) -> Option<String> {
     use base64::Engine;
     use resvg::{tiny_skia, usvg};
-    /// The most dots on a side, so a huge picture can't eat the memory.
+    /// The most dots on a side, and in all, so a huge picture can't eat
+    /// the memory: 16 million dots are 64 MB.
     const MOST: f32 = 4000.;
+    const MOST_DOTS: f32 = 16_000_000.;
     /// Dots for each point it is shown at, so it stays sharp on any screen.
     const SHARP: f32 = 3.;
     // A picture from the web must not take the app down.
@@ -99,7 +133,7 @@ fn drawn(svg: &str) -> Option<String> {
         };
         let tree = usvg::Tree::from_str(svg, &options).ok()?;
         let (width, height) = (tree.size().width(), tree.size().height());
-        let scale = (MOST / width.max(height)).min(SHARP);
+        let scale = (MOST / width.max(height)).min((MOST_DOTS / (width * height)).sqrt()).min(SHARP);
         // Whole, and at most MOST: they fit a u32.
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let dots = |side: f32| (side * scale).ceil().clamp(1., MOST) as u32;
@@ -310,6 +344,19 @@ mod tests {
         assert!(out.starts_with(r#"<svg xmlns="http://www.w3.org/2000/svg" width="80" height="20" viewBox="0 0 80 20"><image width="80" height="20" href="data:image/png;base64,"#), "{out}");
         assert!(!out.contains("<text"));
         assert_eq!(drawn("<svg><text>not closed"), None);
+    }
+
+    #[tokio::test]
+    async fn drawing_is_bounded() {
+        let small = "<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'><rect width='10' height='10'/></svg>";
+        assert!(draw_in_time(small.into()).await.contains("data:image/png;base64,"));
+        // Too many parts: handed back as it came.
+        let busy = format!("<svg xmlns='http://www.w3.org/2000/svg' width='10' height='10'>{}</svg>", "<rect/>".repeat(MOST_PARTS));
+        assert_eq!(draw_in_time(busy.as_str().into()).await, busy);
+        // Huge: drawn smaller than asked, within the dots allowed.
+        let huge = drawn("<svg xmlns='http://www.w3.org/2000/svg' width='100000' height='100000'/>").unwrap();
+        assert!(huge.contains(r#"width="100000""#));
+        assert!(huge.len() < 1_000_000);
     }
 
     #[test]

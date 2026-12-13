@@ -11,6 +11,11 @@ private func sommeRunMode(_ arg: UnsafePointer<CChar>) -> Int32
 @main
 enum Main {
   static func main() {
+    // A program that goes away while Somme writes to it (a language
+    // server, git, an agent's connection) must give Somme an error, not
+    // end it. Rust programs do this on their own; this one starts in
+    // Swift. Programs Somme starts get the usual signal back.
+    signal(SIGPIPE, SIG_IGN)
     let args = CommandLine.arguments
     if args.count > 1 {
       let code = args[1].withCString { sommeRunMode($0) }
