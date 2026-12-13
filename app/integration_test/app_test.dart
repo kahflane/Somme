@@ -11,6 +11,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:re_editor/re_editor.dart' show CodeEditor, CodeLineSelection, DefaultCodeChunkIndicator;
 import 'package:somme/core/core.dart';
@@ -247,6 +248,9 @@ void main() {
     expect(find.text('0 of $libraries libraries'), findsOneWidget);
     await tester.tap(find.text('General'));
     await waitFor(tester, find.text('Appearance'));
+    // Back to the SSH pages, then to Hosts in their list.
+    await tester.tap(rail('SSH'));
+    await settle(tester, 300);
     await tester.tap(rail('Hosts'));
     // Hosts in a group show inside its folder card; this one has none.
     await waitFor(tester, find.text('raspberry'));
@@ -2981,7 +2985,7 @@ void main() {
     await settle(tester, 400);
     // Locking closes the vault only: the terminals stay as they are.
     final tabsLocked = core.work.tabs.length;
-    await tester.tap(find.byWidgetPredicate((w) => w is SidebarRow && w.label == 'Lock'));
+    await tester.tap(find.byWidgetPredicate((w) => w is WIconButton && w.icon == LucideIcons.lock));
     await waitUntil(tester, () => core.vault.status?.unlocked == false, why: 'the vault to lock');
     expect(core.work.tabs.length, tabsLocked);
     expect(first.frame?.status, rs.StatusKind.connected);

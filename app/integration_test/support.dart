@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:somme/shell/app_shell.dart' show NavRow;
 import 'package:somme/shell/rail_item.dart';
 import 'package:somme/main.dart';
 import 'package:somme/src/rust/frb_generated.dart';
@@ -102,7 +103,8 @@ Future<void> shot(WidgetTester tester, String name) async {
 }
 
 /// A place on the sidebar rail, by its name. A count may follow the name.
-Finder rail(String name) => find.byWidgetPredicate((w) => w is SidebarRow && (w.label == name || w.label.startsWith('$name · ')));
+Finder rail(String name) =>
+    find.byWidgetPredicate((w) => (w is SidebarRow && (w.label == name || w.label.startsWith('$name · '))) || (w is NavRow && w.label == name));
 
 Finder field(String hint) => find.widgetWithText(TextField, hint);
 
