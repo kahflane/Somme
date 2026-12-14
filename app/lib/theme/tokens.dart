@@ -271,18 +271,50 @@ abstract final class Motion {
   // How long each move runs until it is at rest. A spring is most of the way
   // there in the first third, so it looks quicker than these.
 
-  /// Whether the Mac's "Reduce motion" is on: things then fade, and do
-  /// not slide or grow.
-  static bool reduce = false;
+  /// How much the app moves, as picked in Settings.
+  static MotionLevel level = MotionLevel.full;
+
+  /// Whether the Mac's "Reduce motion" is on.
+  static bool systemReduce = false;
+
+  /// Whether things only fade, and do not slide or grow: the Mac's Reduce
+  /// motion is on, or Settings asks for fades only or no motion.
+  static bool get reduce => systemReduce || level.index >= MotionLevel.fades.index;
 
   /// Whether things may slide and grow, here.
   static bool moves(BuildContext context) => !reduce && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
 
-  static const fast = Duration(milliseconds: 200);
-  static const medium = Duration(milliseconds: 340);
-  static const slide = Duration(milliseconds: 460);
-  static const rise = Duration(milliseconds: 560);
-  static const pop = Duration(milliseconds: 500);
+  /// A move's time at the level picked. With no motion it is one
+  /// millisecond, so a change lands on the next frame.
+  static Duration of(int ms) => switch (level) {
+    MotionLevel.full => Duration(milliseconds: ms),
+    MotionLevel.quick || MotionLevel.fades => Duration(microseconds: ms * 500),
+    MotionLevel.off => const Duration(milliseconds: 1),
+  };
+
+  static Duration get fast => of(200);
+  static Duration get medium => of(340);
+  static Duration get slide => of(460);
+  static Duration get rise => of(560);
+  static Duration get pop => of(500);
+}
+
+/// How much the app moves. Settings › Look › Motion.
+enum MotionLevel {
+  /// Springs, slides and fades, as on a Mac.
+  full,
+
+  /// The same moves in half the time.
+  quick,
+
+  /// Quick fades only: nothing slides or grows.
+  fades,
+
+  /// Changes land at once.
+  off;
+
+  /// The level a setting names; an unknown one is full.
+  static MotionLevel named(String name) => values.firstWhere((level) => level.name == name, orElse: () => full);
 }
 
 /// A spring as a curve, so the animated widgets can move with it. It is

@@ -119,6 +119,10 @@ class _SommeAppState extends State<SommeApp> with WidgetsBindingObserver {
       listenable: core.settings,
       builder: (context, _) {
         final s = core.settings;
+        // How much things move follows Settings. Drawn again below, every
+        // animation picks up the new times.
+        Motion.level = MotionLevel.named(s.text('motion', 'full'));
+        Animate.defaultDuration = Motion.of(300);
         return RepaintBoundary(
           key: appBoundaryKey,
           // Any use of the mouse counts as being here, for the idle lock.
@@ -132,8 +136,17 @@ class _SommeAppState extends State<SommeApp> with WidgetsBindingObserver {
               debugShowCheckedModeBanner: false,
               navigatorKey: navKey,
               theme: sommeTheme(s.theme(_system), uiScale: s.uiFontSize / 14, mono: s.fontFamily, fontFamily: s.flag('fontEverywhere') ? s.fontFamily : null),
-              themeAnimationDuration: const Duration(milliseconds: 280),
-              builder: (context, child) => WindowFrame(child: child ?? const SizedBox.shrink()),
+              themeAnimationDuration: Motion.of(280),
+              builder: (context, child) {
+                // Fades only and no motion also reach Flutter's own widgets.
+                // Always the same widgets here: a change of shape would
+                // build the whole app again and lose what is open.
+                final system = MediaQuery.of(context);
+                return MediaQuery(
+                  data: system.copyWith(disableAnimations: system.disableAnimations || Motion.level.index >= MotionLevel.fades.index),
+                  child: WindowFrame(child: child ?? const SizedBox.shrink()),
+                );
+              },
               home: _Root(ready: _ready, error: _error),
             ),
           ),
@@ -174,7 +187,7 @@ class _Root extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 420),
+                    duration: Motion.of(420),
                     switchInCurve: Motion.smooth,
                     switchOutCurve: Motion.exit,
                     transitionBuilder: (child, animation) => FadeTransition(

@@ -2327,7 +2327,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                               child: TweenAnimationBuilder<double>(
                                 key: ValueKey(f.running),
                                 tween: Tween(begin: 0, end: 1),
-                                duration: const Duration(milliseconds: 300),
+                                duration: Motion.of(300),
                                 curve: const Interval(.45, 1, curve: Motion.smooth),
                                 builder: (context, v, child) => Opacity(opacity: v, child: child),
                                 child: Text(
@@ -2458,7 +2458,7 @@ class _FindBar extends StatelessWidget {
         onTap: onTap,
         radius: 6,
         builder: (context, s) => AnimatedContainer(
-          duration: const Duration(milliseconds: 100),
+          duration: Motion.of(100),
           curve: Motion.smooth,
           width: 24,
           height: 24,
@@ -2608,7 +2608,7 @@ class _HistoryList extends StatelessWidget {
                       final past = entries[i];
                       final lines = past.command.split('\n');
                       return AnimatedContainer(
-                        duration: const Duration(milliseconds: 80),
+                        duration: Motion.of(80),
                         curve: Motion.smooth,
                         padding: const EdgeInsets.symmetric(horizontal: 7),
                         decoration: BoxDecoration(
@@ -2706,7 +2706,7 @@ class _ChoiceList extends StatelessWidget {
                     onTap: () => onPick(c),
                     radius: 6,
                     builder: (context, s) => AnimatedContainer(
-                      duration: const Duration(milliseconds: 80),
+                      duration: Motion.of(80),
                       curve: Motion.smooth,
                       padding: const EdgeInsets.symmetric(horizontal: 7),
                       decoration: BoxDecoration(
@@ -2799,7 +2799,7 @@ class _PromptLine extends StatelessWidget {
           onTap: () => onPick(kind),
           radius: 6,
           builder: (context, s) => AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
+            duration: Motion.of(110),
             curve: Motion.smooth,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(color: on ? pane.fill2 : (s.hovered ? pane.fill : const Color(0x00000000)), borderRadius: BorderRadius.circular(6)),
@@ -2828,7 +2828,7 @@ class _PromptLine extends StatelessWidget {
                       onTap: onTree,
                       radius: 6,
                       builder: (context, s) => AnimatedContainer(
-                        duration: const Duration(milliseconds: 110),
+                        duration: Motion.of(110),
                         curve: Motion.smooth,
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
@@ -2853,7 +2853,7 @@ class _PromptLine extends StatelessWidget {
                         onTap: onChanges,
                         radius: 6,
                         builder: (context, s) => AnimatedContainer(
-                          duration: const Duration(milliseconds: 110),
+                          duration: Motion.of(110),
                           curve: Motion.smooth,
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(color: s.hovered ? pane.fill : const Color(0x00000000), borderRadius: BorderRadius.circular(6)),
@@ -2909,7 +2909,7 @@ class _PaneBar extends StatelessWidget {
         onTap: onTap,
         radius: 5,
         builder: (context, s) => AnimatedContainer(
-          duration: const Duration(milliseconds: 110),
+          duration: Motion.of(110),
           curve: Motion.smooth,
           width: 20,
           height: 20,
@@ -3167,7 +3167,7 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
   @override
   void initState() {
     super.initState();
-    _in = AnimationController(vsync: this, duration: const Duration(milliseconds: 320), value: widget.fresh ? 0 : 1);
+    _in = AnimationController(vsync: this, duration: Motion.of(320), value: widget.fresh ? 0 : 1);
     if (widget.fresh) _in.forward();
   }
 

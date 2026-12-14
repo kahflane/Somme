@@ -238,6 +238,28 @@ class _SettingsPageState extends State<SettingsPage> {
           keys: ['uiFontSize'],
           control: NumberField(value: s.uiFontSize, min: 12, max: 24, onChanged: (v) => set('uiFontSize', v)),
         ),
+        row(
+          'Motion',
+          note: Motion.systemReduce && s.text('motion', 'full') != 'off'
+              ? 'Reduce motion is on in System Settings, so things only fade.'
+              : 'How screens, panels and menus move when they change.',
+          words: 'animation reduce motion speed fast slow transition fade off',
+          keys: ['motion'],
+          control: SizedBox(
+            width: 150,
+            child: WSelect<String>(
+              value: s.text('motion', 'full'),
+              height: 28,
+              choices: const [
+                Choice('full', 'Full'),
+                Choice('quick', 'Quick'),
+                Choice('fades', 'Fades only'),
+                Choice('off', 'Off'),
+              ],
+              onChanged: (v) => set('motion', v),
+            ),
+          ),
+        ),
       ]),
       _Group('Terminal', [
         row(

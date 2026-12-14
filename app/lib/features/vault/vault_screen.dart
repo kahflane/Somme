@@ -58,7 +58,7 @@ class VaultGate extends StatelessWidget {
           );
         }
         return AnimatedSwitcher(
-          duration: const Duration(milliseconds: 320),
+          duration: Motion.of(320),
           switchInCurve: Motion.smooth,
           switchOutCurve: Motion.exit,
           transitionBuilder: (child, animation) => FadeTransition(

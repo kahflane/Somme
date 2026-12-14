@@ -147,7 +147,7 @@ class Segmented extends StatelessWidget {
           return Stack(
             children: [
               AnimatedPositioned(
-                duration: const Duration(milliseconds: 320),
+                duration: Motion.of(320),
                 curve: Motion.snappy,
                 left: w * index,
                 top: 0,
@@ -211,14 +211,14 @@ class WSwitch extends StatelessWidget {
       radius: 11,
       label: label,
       builder: (context, s) => AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
+        duration: Motion.of(200),
         curve: Motion.smooth,
         width: 36,
         height: 22,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(color: value ? t.accent : t.f4, borderRadius: BorderRadius.circular(11)),
         child: AnimatedAlign(
-          duration: const Duration(milliseconds: 260),
+          duration: Motion.of(260),
           curve: Motion.snappy,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
@@ -363,7 +363,7 @@ class _WFieldState extends State<WField> {
     );
     if (widget.bare) return SizedBox(height: widget.height, child: row);
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 200),
+      duration: Motion.of(200),
       curve: Motion.smooth,
       height: many ? null : widget.height,
       padding: many ? widget.padding.copyWith(top: 8, bottom: 8) : widget.padding,

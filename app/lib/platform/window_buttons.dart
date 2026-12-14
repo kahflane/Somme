@@ -299,7 +299,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
     if (close && (_hover || _down)) glyph = Colors.white.withValues(alpha: _down ? .75 : 1);
 
     return AnimatedContainer(
-      duration: const Duration(milliseconds: 90),
+      duration: Motion.of(90),
       curve: Motion.smooth,
       width: 46,
       height: 32,
@@ -318,7 +318,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
       height: 38,
       child: Center(
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 120),
+          duration: Motion.of(120),
           curve: Motion.smooth,
           width: 24,
           height: 24,

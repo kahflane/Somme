@@ -149,9 +149,9 @@ class _PickRoute<T> extends PopupRoute<Pick<T>> {
   @override
   String? get barrierLabel => 'List';
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 180);
+  Duration get transitionDuration => Motion.of(180);
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 110);
+  Duration get reverseTransitionDuration => Motion.of(110);
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {

@@ -92,7 +92,7 @@ class MicChip extends StatelessWidget {
             radius: 6,
             label: 'Voice typing',
             builder: (context, s) => AnimatedContainer(
-              duration: const Duration(milliseconds: 110),
+              duration: Motion.of(110),
               curve: Motion.smooth,
               height: 20,
               padding: const EdgeInsets.symmetric(horizontal: 6),
@@ -300,7 +300,7 @@ class _PaneButton extends StatelessWidget {
       radius: 7,
       label: label,
       builder: (context, s) => AnimatedContainer(
-        duration: const Duration(milliseconds: 110),
+        duration: Motion.of(110),
         curve: Motion.smooth,
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 10),

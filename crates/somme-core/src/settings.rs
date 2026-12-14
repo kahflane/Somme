@@ -36,6 +36,21 @@ pub enum BellSetting {
     Off,
 }
 
+/// How much the app moves when screens and panels change.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum MotionSetting {
+    /// Springs, slides and fades, as on a Mac.
+    #[default]
+    Full,
+    /// The same moves in half the time.
+    Quick,
+    /// Quick fades only: nothing slides or grows.
+    Fades,
+    /// Changes land at once.
+    Off,
+}
+
 /// The id of the provider made from settings saved before there could be
 /// more than one. Its key keeps its old place.
 pub const FIRST_PROVIDER: &str = "llm";
@@ -229,6 +244,12 @@ pub struct Settings {
     pub font_size: f32,
     /// Base text size for the rest of the app. Menus, lists and forms scale with it.
     pub ui_font_size: f32,
+    /// How much the app moves.
+    pub motion: MotionSetting,
+    /// Names the user gave groups in the tab list, by the group's key
+    /// (`dir <path>`, `host <id>`, ...). A group not here shows its folder,
+    /// server or computer.
+    pub group_names: std::collections::BTreeMap<String, String>,
     pub line_height: f32,
     pub terminal_theme: String,
     pub cursor_shape: CursorShapeSetting,
@@ -306,6 +327,8 @@ impl Default for Settings {
             font_everywhere: false,
             font_size: 12.,
             ui_font_size: 14.,
+            motion: MotionSetting::Full,
+            group_names: std::collections::BTreeMap::new(),
             line_height: 1.25,
             terminal_theme: "Somme Dark".to_owned(),
             cursor_shape: CursorShapeSetting::Block,

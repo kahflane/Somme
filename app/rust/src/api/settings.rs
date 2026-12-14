@@ -30,8 +30,10 @@ pub fn settings_patch(patch: String) -> Result<String, ApiError> {
         serde_json::from_str(&patch).map_err(|err| ApiError::new("validation", format!("Bad settings: {err}")))?;
     let mut value = serde_json::to_value(app.settings.get()).map_err(|err| ApiError::new("failed", err.to_string()))?;
     merge(&mut value, patch);
-    let settings: Settings =
+    let mut settings: Settings =
         serde_json::from_value(value).map_err(|err| ApiError::new("validation", format!("Bad settings: {err}")))?;
+    // A patch can only add to a map: an empty name takes a group's name away.
+    settings.group_names.retain(|_, name| !name.trim().is_empty());
     app.settings.replace(settings.clone());
     // The agents' server and the background service follow the settings.
     super::agents::settings_changed();

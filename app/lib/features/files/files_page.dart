@@ -680,7 +680,7 @@ class _FileRowState extends State<_FileRow> {
         onPointerDown: widget.onDown,
         onPointerUp: (_) => widget.onUp(),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 90),
+          duration: Motion.of(90),
           curve: Motion.smooth,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(

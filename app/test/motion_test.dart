@@ -15,4 +15,22 @@ void main() {
     expect(most, greaterThan(1));
     expect(most, lessThan(1.1));
   });
+
+  test('the motion level sets how long moves take, and whether things slide', () {
+    addTearDown(() => Motion.level = MotionLevel.full);
+    expect(MotionLevel.named('quick'), MotionLevel.quick);
+    expect(MotionLevel.named('no such'), MotionLevel.full);
+    Motion.level = MotionLevel.full;
+    expect(Motion.fast, const Duration(milliseconds: 200));
+    expect(Motion.reduce, Motion.systemReduce);
+    Motion.level = MotionLevel.quick;
+    expect(Motion.fast, const Duration(milliseconds: 100));
+    expect(Motion.reduce, Motion.systemReduce);
+    Motion.level = MotionLevel.fades;
+    expect(Motion.fast, const Duration(milliseconds: 100));
+    expect(Motion.reduce, isTrue);
+    Motion.level = MotionLevel.off;
+    expect(Motion.slide, const Duration(milliseconds: 1));
+    expect(Motion.reduce, isTrue);
+  });
 }

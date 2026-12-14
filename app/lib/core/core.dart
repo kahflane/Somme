@@ -1145,6 +1145,24 @@ class Workspace extends ChangeNotifier {
       ..addAll(rest);
   }
 
+  /// Puts some tabs in order among themselves: they keep the places they
+  /// had in the row, and fill them in the new order.
+  void sortTabs(List<WorkTab> some, int Function(WorkTab a, WorkTab b) by) {
+    final places = [for (final tab in some) tabs.indexOf(tab)]
+      ..removeWhere((at) => at < 0)
+      ..sort();
+    final sorted = [for (final at in places) tabs[at]]..sort(by);
+    var changed = false;
+    for (final (i, at) in places.indexed) {
+      changed |= tabs[at] != sorted[i];
+      tabs[at] = sorted[i];
+    }
+    if (!changed) return;
+    if (sorted.any((tab) => tab is EditorTab)) saveOpenFiles();
+    if (sorted.any((tab) => tab.pinned)) savePinned();
+    notifyListeners();
+  }
+
   void togglePin(WorkTab tab) {
     tab.setPinned(!tab.pinned);
     _sortPinned();

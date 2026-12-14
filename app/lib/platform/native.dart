@@ -21,7 +21,7 @@ class Native {
     _started = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'stopScreen') onStopScreen?.call();
-      if (call.method == 'reduceMotion') Motion.reduce = call.arguments == true;
+      if (call.method == 'reduceMotion') Motion.systemReduce = call.arguments == true;
     });
   }
 
@@ -39,7 +39,7 @@ class Native {
     if (!Platform.isMacOS) return;
     _start();
     try {
-      Motion.reduce = await _channel.invokeMethod<bool>('reduceMotion') ?? false;
+      Motion.systemReduce = await _channel.invokeMethod<bool>('reduceMotion') ?? false;
     } on Object {
       // An older system side: motion as usual.
     }

@@ -53,9 +53,9 @@ class _MenuRoute extends PopupRoute<void> {
   @override
   String? get barrierLabel => 'Menu';
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 180);
+  Duration get transitionDuration => Motion.of(180);
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 110);
+  Duration get reverseTransitionDuration => Motion.of(110);
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
@@ -200,9 +200,9 @@ class _SheetRoute<T> extends PopupRoute<T> {
   @override
   String? get barrierLabel => 'Sheet';
   @override
-  Duration get transitionDuration => const Duration(milliseconds: 320);
+  Duration get transitionDuration => Motion.of(320);
   @override
-  Duration get reverseTransitionDuration => const Duration(milliseconds: 160);
+  Duration get reverseTransitionDuration => Motion.of(160);
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {

@@ -367,7 +367,7 @@ class _CommentFieldState extends State<CommentField> {
           skipTraversal: true,
           onKeyEvent: _key,
           child: AnimatedContainer(
-            duration: const Duration(milliseconds: 200),
+            duration: Motion.of(200),
             curve: Motion.smooth,
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             decoration: BoxDecoration(

@@ -245,7 +245,7 @@ class _ShowSoftly extends StatefulWidget {
 }
 
 class _ShowSoftlyState extends State<_ShowSoftly> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 160), value: 1);
+  late final AnimationController _c = AnimationController(vsync: this, duration: Motion.of(160), value: 1);
 
   @override
   void didUpdateWidget(_ShowSoftly old) {
@@ -473,6 +473,9 @@ class _TabListState extends State<_TabList> {
   /// The groups folded away, by their key.
   final _folded = <String>{};
 
+  /// The group whose name is being typed, by its key.
+  String? _renaming;
+
   /// Every tab's group, the last time the list was drawn.
   String _groups = '';
 
@@ -519,8 +522,24 @@ class _TabListState extends State<_TabList> {
     }
   }
 
-  /// What a tab is grouped under: its folder, its server or its computer.
+  /// What a tab is grouped under: its folder, its server or its computer,
+  /// by the name the user gave the group if they gave one.
   static ({String key, String name, String full, IconData icon}) _groupOf(WorkTab tab) {
+    final own = _ownGroupOf(tab);
+    final given = (core.settings['groupNames'] as Map?)?[own.key];
+    return given is String && given.trim().isNotEmpty ? (key: own.key, name: given.trim(), full: own.full, icon: own.icon) : own;
+  }
+
+  /// Whether the user gave a group a name of its own.
+  static bool _named(String key) => (core.settings['groupNames'] as Map?)?.containsKey(key) ?? false;
+
+  /// Gives a group a name, or with an empty one its own name back.
+  static void _nameGroup(String key, String name) => core.settings.set({
+    'groupNames': {key: name.trim()},
+  });
+
+  /// The group a tab falls in by itself: its folder, its server or its computer.
+  static ({String key, String name, String full, IconData icon}) _ownGroupOf(WorkTab tab) {
     if (tab.pinned) return (key: ' pinned', name: 'Pinned', full: 'Pinned tabs', icon: LucideIcons300.pin);
     if (tab is TermTab) {
       final pane = tab.pane;
@@ -567,6 +586,47 @@ class _TabListState extends State<_TabList> {
     return parts.isEmpty ? '/' : parts.last;
   }
 
+  /// A group's menu: name it, put its tabs in order, close them.
+  void _groupMenu(BuildContext context, ({String key, String name, String full, IconData icon, List<WorkTab> tabs}) group, Offset at) {
+    final work = core.work;
+    // Pinned tabs stay, and so do tabs with changes that are not saved, so
+    // nothing typed is lost.
+    final closing = [for (final tab in group.tabs) if (!tab.pinned && !work.hasChanges(tab)) tab];
+    int byName(WorkTab a, WorkTab b) => _TabChipState._rowTitle(a).toLowerCase().compareTo(_TabChipState._rowTitle(b).toLowerCase());
+    showPopMenu(
+      context,
+      at: at,
+      width: 232,
+      items: [
+        MenuEntry('Rename Group…', icon: LucideIcons300.pencil, onTap: () => setState(() => _renaming = group.key)),
+        if (_named(group.key)) MenuEntry('Use Automatic Name', icon: LucideIcons300.rotateCcw, onTap: () => _nameGroup(group.key, '')),
+        MenuEntry.divider,
+        MenuEntry('Sort by Name', icon: LucideIcons300.arrowDownAZ, onTap: group.tabs.length > 1 ? () => work.sortTabs(group.tabs, byName) : null),
+        MenuEntry('Sort by Date Opened', icon: LucideIcons300.clock, onTap: group.tabs.length > 1 ? () => work.sortTabs(group.tabs, (a, b) => a.id.compareTo(b.id)) : null),
+        MenuEntry.divider,
+        MenuEntry('Close All in “${group.name}”', icon: LucideIcons300.x, onTap: closing.isEmpty ? null : () => _closeAll(context, group.name, closing)),
+      ],
+    );
+  }
+
+  /// Closes a group's tabs, asking once when some are still connected.
+  Future<void> _closeAll(BuildContext context, String name, List<WorkTab> tabs) async {
+    final work = core.work;
+    final running = tabs.where(work.isRunning).length;
+    if (core.settings.flag('confirmCloseTab') && running > 0) {
+      final yes = await confirm(
+        context,
+        title: 'Close ${tabs.length == 1 ? 'the tab' : 'all ${tabs.length} tabs'} in “$name”?',
+        text: running == 1 ? 'One of them is still connected. It will be disconnected.' : '$running of them are still connected. They will be disconnected.',
+        action: 'Close All',
+      );
+      if (!yes) return;
+    }
+    for (final tab in tabs) {
+      if (work.tabs.contains(tab)) work.close(tab);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -595,7 +655,8 @@ class _TabListState extends State<_TabList> {
                             Expanded(
                               child: ListenableBuilder(
                                 // A tab that moves to another folder changes group.
-                                listenable: Listenable.merge([core.library, ...work.tabs]),
+                                // A group's name may change in Settings too.
+                                listenable: Listenable.merge([core.library, core.settings, ...work.tabs]),
                                 builder: (context, _) {
                                   final groups = <String, ({String key, String name, String full, IconData icon, List<WorkTab> tabs})>{};
                                   for (final tab in work.tabs) {
@@ -612,16 +673,27 @@ class _TabListState extends State<_TabList> {
                                           icon: group.icon,
                                           count: group.tabs.length,
                                           open: !_folded.contains(group.key),
-                                          // The group of the tab in front can't fold away from it.
+                                          // Folded with the tab in front inside: the group
+                                          // shows it, as a Mac outline does.
+                                          front: _folded.contains(group.key) && group.tabs.contains(work.active) ? work.active : null,
+                                          renaming: _renaming == group.key,
                                           onTap: () => setState(() {
                                             if (!_folded.remove(group.key)) _folded.add(group.key);
                                           }),
+                                          onMenu: (at) => _groupMenu(context, group, at),
+                                          onRenamed: (name) {
+                                            if (name != null && name.trim() != group.name) {
+                                              // Its own name typed back takes the given one away.
+                                              _nameGroup(group.key, name.trim() == _ownGroupOf(group.tabs.first).name ? '' : name);
+                                            }
+                                            setState(() => _renaming = null);
+                                          },
                                         ),
                                         AnimatedSize(
                                           duration: Motion.medium,
                                           curve: Motion.smooth,
                                           alignment: Alignment.topCenter,
-                                          child: _folded.contains(group.key) && !group.tabs.contains(work.active)
+                                          child: _folded.contains(group.key)
                                               ? const SizedBox(width: double.infinity)
                                               : Padding(
                                                   // Inside its group, as a Mac outline shows it.
@@ -659,8 +731,21 @@ class _TabListState extends State<_TabList> {
 
 /// A group's header in the tab list, as a Mac outline draws one: an arrow
 /// that folds it, its folder in the accent color, its name and how many.
-class _GroupHead extends StatelessWidget {
-  const _GroupHead({required this.name, required this.full, required this.icon, required this.count, required this.open, required this.onTap});
+/// Folded with the tab in front inside, it is filled as that tab's row is,
+/// the way a Mac outline moves the selection up to a folded folder.
+class _GroupHead extends StatefulWidget {
+  const _GroupHead({
+    required this.name,
+    required this.full,
+    required this.icon,
+    required this.count,
+    required this.open,
+    required this.front,
+    required this.renaming,
+    required this.onTap,
+    required this.onMenu,
+    required this.onRenamed,
+  });
   final String name;
 
   /// The whole folder, shown on hover.
@@ -668,47 +753,131 @@ class _GroupHead extends StatelessWidget {
   final IconData icon;
   final int count;
   final bool open;
+
+  /// The tab in front, when it is folded away inside this group.
+  final WorkTab? front;
+
+  /// The name is being typed.
+  final bool renaming;
   final VoidCallback onTap;
+
+  /// A right click, where the pointer is.
+  final ValueChanged<Offset> onMenu;
+
+  /// The name typed, or null when the typing was cancelled.
+  final ValueChanged<String?> onRenamed;
+
+  @override
+  State<_GroupHead> createState() => _GroupHeadState();
+}
+
+class _GroupHeadState extends State<_GroupHead> {
+  TextEditingController? _name;
+  final _nameFocus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _nameFocus.addListener(() {
+      if (!_nameFocus.hasFocus && _name != null) _end(save: true);
+    });
+    if (widget.renaming) _start();
+  }
+
+  @override
+  void didUpdateWidget(_GroupHead old) {
+    super.didUpdateWidget(old);
+    if (widget.renaming && !old.renaming) _start();
+  }
+
+  @override
+  void dispose() {
+    _name?.dispose();
+    _nameFocus.dispose();
+    super.dispose();
+  }
+
+  void _start() {
+    if (_name != null) return;
+    _name = TextEditingController(text: widget.name)..selection = TextSelection(baseOffset: 0, extentOffset: widget.name.length);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _nameFocus.requestFocus();
+    });
+  }
+
+  void _end({required bool save}) {
+    final box = _name;
+    if (box == null) return;
+    setState(() => _name = null);
+    widget.onRenamed(save ? box.text : null);
+    WidgetsBinding.instance.addPostFrameCallback((_) => box.dispose());
+  }
 
   @override
   Widget build(BuildContext context) {
     final t = context.tk;
+    final front = widget.front;
+    final name = _name;
+    final style = t.small.copyWith(fontWeight: FontWeight.w500, height: 1.2);
     return Padding(
       padding: const EdgeInsets.only(top: 6),
       child: Tooltip(
-        message: full,
+        message: front == null ? widget.full : '${widget.full}\n“${_TabChipState._rowTitle(front)}” is in front, folded in here',
         waitDuration: const Duration(milliseconds: 600),
-        child: Pressable(
-          onTap: onTap,
-          radius: 7,
-          label: open ? 'Fold $name' : 'Open $name',
-          builder: (context, s) => AnimatedContainer(
-            duration: Motion.fast,
-            curve: Motion.smooth,
-            height: 24,
-            padding: const EdgeInsets.only(left: 2, right: 8),
-            decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(6)),
-            child: Row(
-              children: [
-                AnimatedRotation(
-                  turns: open ? .25 : 0,
-                  duration: Motion.fast,
-                  curve: Motion.smooth,
-                  child: Icon(LucideIcons300.chevronRight, size: 11, color: t.t3),
-                ),
-                const SizedBox(width: 4),
-                Icon(icon, size: 13, color: t.t3),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.small.copyWith(fontWeight: FontWeight.w500, height: 1.2),
+        child: Listener(
+          onPointerDown: (e) {
+            if (e.buttons & kSecondaryMouseButton != 0) widget.onMenu(e.position);
+          },
+          child: Pressable(
+            onTap: name == null ? widget.onTap : null,
+            radius: 7,
+            selected: front != null,
+            label: widget.open ? 'Fold ${widget.name}' : 'Open ${widget.name}',
+            builder: (context, s) => AnimatedContainer(
+              duration: Motion.fast,
+              curve: Motion.smooth,
+              height: 24,
+              padding: const EdgeInsets.only(left: 2, right: 8),
+              decoration: BoxDecoration(
+                color: front != null ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)),
+                borderRadius: BorderRadius.circular(6),
+              ),
+              child: Row(
+                children: [
+                  AnimatedRotation(
+                    turns: widget.open ? .25 : 0,
+                    duration: Motion.fast,
+                    curve: Motion.smooth,
+                    child: Icon(LucideIcons300.chevronRight, size: 11, color: t.t3),
                   ),
-                ),
-                Text('$count', style: t.caption.copyWith(color: t.t3)),
-              ],
+                  const SizedBox(width: 4),
+                  Icon(widget.icon, size: 13, color: front != null ? t.tx : t.t3),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: name != null
+                        ? Focus(
+                            onKeyEvent: (_, e) {
+                              if (e is KeyDownEvent && e.logicalKey == LogicalKeyboardKey.escape) {
+                                _end(save: false);
+                                return KeyEventResult.handled;
+                              }
+                              return KeyEventResult.ignored;
+                            },
+                            child: TextField(
+                              controller: name,
+                              focusNode: _nameFocus,
+                              style: style.copyWith(color: t.tx),
+                              cursorColor: t.accent,
+                              cursorWidth: 1.5,
+                              decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none, hintText: 'Group name'),
+                              onSubmitted: (_) => _end(save: true),
+                            ),
+                          )
+                        : Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
+                  ),
+                  Text('${widget.count}', style: t.caption.copyWith(color: front != null ? t.t2 : t.t3)),
+                ],
+              ),
             ),
           ),
         ),

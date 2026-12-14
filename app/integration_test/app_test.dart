@@ -224,6 +224,29 @@ void main() {
     await settle(tester, 200);
     expect(core.settings.text('bell', ''), 'sound');
     core.settings.set({'bell': 'visual'});
+    // How much the app moves is a choice too: Quick halves the times, Off
+    // lands every change at once, Fades only stops slides.
+    expect(core.settings.text('motion', ''), 'full');
+    expect(Motion.medium, const Duration(milliseconds: 340));
+    await tester.ensureVisible(find.text('Motion'));
+    await settle(tester, 300);
+    await tester.tap(find.text('Full'));
+    await waitFor(tester, find.text('Fades only'));
+    await shot(tester, '13a-settings-motion');
+    await tester.tap(find.text('Quick').last);
+    await settle(tester, 300);
+    expect(core.settings.text('motion', ''), 'quick');
+    expect(Motion.medium, const Duration(milliseconds: 170));
+    expect(Motion.reduce, isFalse);
+    core.settings.set({'motion': 'fades'});
+    await settle(tester, 100);
+    expect(Motion.reduce, isTrue);
+    core.settings.set({'motion': 'off'});
+    await settle(tester, 100);
+    expect(Motion.medium, const Duration(milliseconds: 1));
+    core.settings.set({'motion': 'full'});
+    await settle(tester, 300);
+    expect(Motion.medium, const Duration(milliseconds: 340));
     expect(find.text('Use this font for the whole app'), findsOneWidget);
     expect(find.text('Ask before closing a tab that is still running'), findsOneWidget);
     expect(find.text('Remember the commands you type'), findsOneWidget);
@@ -1577,6 +1600,93 @@ void main() {
     // In the list, and in the toolbar after the group's name.
     expect(find.text('my shell'), findsNWidgets(2));
     second.rename('');
+
+    step('groups in the tab list');
+    // Each group's header, by the name it shows.
+    final heads = find.byWidgetPredicate((w) => w.runtimeType.toString() == '_GroupHead');
+    Finder head(String name) => find.ancestor(of: find.text(name), matching: heads).first;
+    dynamic headOf(String name) => tester.widget(head(name));
+    String folderName(String? cwd) {
+      final home = Platform.environment['HOME'];
+      if (cwd == null || cwd == home) return '~';
+      final parts = cwd.split('/').where((p) => p.isNotEmpty).toList();
+      return parts.isEmpty ? '/' : parts.last;
+    }
+
+    final shared = folderName(second.pane.frame?.cwd);
+    expect(find.descendant(of: heads, matching: find.text(shared)), findsOneWidget, reason: 'both shells are in one group');
+    // A third shell goes to another folder, and so to a group of its own.
+    await chord(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyT);
+    await waitUntil(tester, () => core.work.tabs.length == tabsBefore + 2, why: 'Cmd+T for a third tab');
+    final third = core.work.termTab!;
+    await waitUntil(tester, () => third.pane.frame?.atPrompt ?? false, seconds: 30, why: 'the third shell');
+    tester.testTextInput.enterText('cd /');
+    await tester.pump(const Duration(milliseconds: 150));
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await waitUntil(tester, () => third.pane.frame?.cwd == '/', why: 'the third shell to move to /');
+    await waitFor(tester, find.descendant(of: heads, matching: find.text('/')), why: 'a group for /');
+    // The group of the tab in front folds too, and then says it holds it.
+    expect(core.work.active, third);
+    await tester.tap(head('/'));
+    await settle(tester, 500);
+    expect(headOf('/').open, isFalse);
+    expect(headOf('/').front, third);
+    expect(core.work.active, third, reason: 'folding keeps the tab in front');
+    await shot(tester, '20g-group-folded');
+    await tester.tap(head('/'));
+    await settle(tester, 500);
+    expect(headOf('/').open, isTrue);
+    expect(headOf('/').front, isNull);
+    // A group's menu names it.
+    await tester.tap(head('/'), buttons: kSecondaryMouseButton);
+    await waitFor(tester, find.text('Rename Group…'));
+    expect(find.text('Sort by Name'), findsOneWidget);
+    expect(find.text('Sort by Date Opened'), findsOneWidget);
+    expect(find.text('Close All in “/”'), findsOneWidget);
+    await shot(tester, '20h-group-menu');
+    await tester.tap(find.text('Rename Group…'));
+    await settle(tester, 300);
+    tester.testTextInput.enterText('Root');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await settle(tester, 400);
+    expect(find.descendant(of: heads, matching: find.text('Root')), findsOneWidget);
+    expect((core.settings['groupNames'] as Map).containsValue('Root'), isTrue);
+    // And gives it its own name back.
+    await tester.tap(head('Root'), buttons: kSecondaryMouseButton);
+    await waitFor(tester, find.text('Use Automatic Name'));
+    await tester.tap(find.text('Use Automatic Name'));
+    await settle(tester, 400);
+    expect(find.descendant(of: heads, matching: find.text('/')), findsOneWidget);
+    expect((core.settings['groupNames'] as Map).containsValue('Root'), isFalse);
+    // Sorting puts a group's tabs in order, in the places they had.
+    final firstTab = core.work.tabOf(term)!;
+    firstTab.rename('zeta');
+    second.rename('alpha');
+    await settle(tester, 200);
+    await tester.tap(head(shared), buttons: kSecondaryMouseButton);
+    await waitFor(tester, find.text('Sort by Name'));
+    await tester.tap(find.text('Sort by Name'));
+    await settle(tester, 400);
+    expect(core.work.tabs.indexOf(second), lessThan(core.work.tabs.indexOf(firstTab)));
+    await tester.tap(head(shared), buttons: kSecondaryMouseButton);
+    await waitFor(tester, find.text('Sort by Date Opened'));
+    await tester.tap(find.text('Sort by Date Opened'));
+    await settle(tester, 400);
+    expect(core.work.tabs.indexOf(firstTab), lessThan(core.work.tabs.indexOf(second)));
+    firstTab.rename('');
+    second.rename('');
+    // Close All asks once, as the shell still runs, and closes the group.
+    await tester.tap(head('/'), buttons: kSecondaryMouseButton);
+    await waitFor(tester, find.text('Close All in “/”'));
+    await tester.tap(find.text('Close All in “/”'));
+    await waitFor(tester, find.text('Close the tab in “/”?'));
+    await tester.tap(find.widgetWithText(WButton, 'Close All'));
+    await waitUntil(tester, () => !core.work.tabs.contains(third), why: 'Close All to close the group');
+    expect(find.descendant(of: heads, matching: find.text('/')), findsNothing);
+    core.work.show(second);
+    await settle(tester, 300);
+
     // The last pane takes the tab with it, so it asks first: its shell still runs.
     await chord(LogicalKeyboardKey.metaLeft, LogicalKeyboardKey.keyW);
     await waitFor(tester, find.text('Close this tab?'));
