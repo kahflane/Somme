@@ -166,7 +166,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   rs.LinkDto? _link;
 
   /// The word looked up last: block, row and the column it starts at.
-  (int, int, int)? _linkProbe;
+  (int?, int, int)? _linkProbe;
   int _linkRound = 0;
 
   /// The link the mouse went down on. Letting go on it opens it.
@@ -691,9 +691,10 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     // Other Command keys belong to the app and its menus.
     if (keys.isMetaPressed) return KeyEventResult.ignored;
     // So does Ctrl+Tab, which steps through tabs, and on Windows and Linux
-    // Ctrl+Shift with a letter or a number.
+    // Ctrl+Shift with a letter or a number, and with Alt too: the app's
+    // second shortcuts, like splitting down.
     if (keys.isControlPressed && key == LogicalKeyboardKey.tab) return KeyEventResult.ignored;
-    if (!os.isMac && keys.isControlPressed && keys.isShiftPressed && !keys.isAltPressed && _isAppKey(key)) return KeyEventResult.ignored;
+    if (!os.isMac && keys.isControlPressed && keys.isShiftPressed && _isAppKey(key)) return KeyEventResult.ignored;
     // An input method is putting text together: the keys are its own.
     if (_composing.isNotEmpty) return KeyEventResult.ignored;
     final name = _keyName(key);
@@ -1305,6 +1306,18 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     final (row, col, right) = _cell(e.localPosition, rows, m);
     final keys = HardwareKeyboard.instance;
     if (f.mouseClicks && _isLive(block, f) && !keys.isShiftPressed) {
+      // ⌘-click opens a web address, even when the program has the mouse.
+      if (_linkKey && e.buttons & kPrimaryMouseButton != 0) {
+        final link = _onLink(block, row, col) ? _link : null;
+        if (link != null) {
+          if (link.url) _openLink(link);
+        } else {
+          rs.termLinkAt(id: id, block: block, row: row, col: col).then((link) {
+            if (mounted && link != null && link.url) openWebLink(link.path);
+          }, onError: (Object _) {});
+        }
+        return;
+      }
       // The running program asked for the mouse: it gets the click.
       _menuPointer = e.pointer;
       _reporting = true;
@@ -1700,6 +1713,10 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
 
   // ------------------------------------------------------------ links
 
+  /// ⌘ on a Mac, Ctrl elsewhere. Held, a click opens a web address even
+  /// when the running program has the mouse.
+  bool get _linkKey => os.isMac ? HardwareKeyboard.instance.isMetaPressed : HardwareKeyboard.instance.isControlPressed;
+
   bool _onLink(int? block, int row, int col) {
     final link = _link;
     return link != null && link.block == block && link.row == row && col >= link.startCol && col < link.endCol;
@@ -1715,9 +1732,10 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
   /// away from the screen's thread: a path can sit on a slow drive or a server.
   void _hoverLink(int? block, int rows, Offset at) {
     final f = term.frame, m = _cache?.metrics;
-    if (f == null || m == null || block == null || _dragging || _reporting) return _clearLink();
-    // A running program that asked for the mouse gets it to itself.
-    if (f.mouseClicks && _isLive(block, f)) return _clearLink();
+    if (f == null || m == null || _dragging || _reporting) return _clearLink();
+    // A running program that asked for the mouse gets it to itself, but
+    // for web addresses while ⌘ is held.
+    if (f.mouseClicks && _isLive(block, f) && !_linkKey) return _clearLink();
     if (at.dx < 0 || at.dy < 0 || at.dy >= rows * m.cellH) return _clearLink();
     final (row, col, _) = _cell(at, rows, m);
     if (_onLink(block, row, col)) return;
@@ -2090,7 +2108,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     onPointerUp: (e) => _up(rows, e),
     onPointerCancel: (_) => _dragging = _reporting = false,
     child: MouseRegion(
-      cursor: block != null && _link?.block == block ? SystemMouseCursors.click : SystemMouseCursors.text,
+      cursor: _link != null && _link!.block == block ? SystemMouseCursors.click : SystemMouseCursors.text,
       onHover: (e) => _hover(block, rows, e),
       onExit: (_) => _clearLink(),
       child: child,
@@ -2126,7 +2144,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
         hit: _hitAt >= 0 ? _hits[_hitAt] : null,
         hitColor: pane.warn.withValues(alpha: .30),
         hitNowColor: pane.warn.withValues(alpha: .72),
-        link: block != null && _link?.block == block ? _link : null,
+        link: _link != null && _link!.block == block ? _link : null,
         linkColor: pane.fg.withValues(alpha: .85),
       ),
     );

@@ -9100,7 +9100,7 @@ fn wire__crate__api__terminal__term_link_at_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_id = <u64>::sse_decode(&mut deserializer);
-            let api_block = <u64>::sse_decode(&mut deserializer);
+            let api_block = <Option<u64>>::sse_decode(&mut deserializer);
             let api_row = <u32>::sse_decode(&mut deserializer);
             let api_col = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -9172,7 +9172,7 @@ fn wire__crate__api__terminal__term_link_word_impl(
             let mut deserializer =
                 flutter_rust_bridge::for_generated::SseDeserializer::new(message);
             let api_id = <u64>::sse_decode(&mut deserializer);
-            let api_block = <u64>::sse_decode(&mut deserializer);
+            let api_block = <Option<u64>>::sse_decode(&mut deserializer);
             let api_row = <u32>::sse_decode(&mut deserializer);
             let api_col = <u32>::sse_decode(&mut deserializer);
             deserializer.end();
@@ -13254,7 +13254,7 @@ impl SseDecode for crate::api::git::LineKind {
 impl SseDecode for crate::api::terminal::LinkDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        let mut var_block = <u64>::sse_decode(deserializer);
+        let mut var_block = <Option<u64>>::sse_decode(deserializer);
         let mut var_row = <u32>::sse_decode(deserializer);
         let mut var_startCol = <u32>::sse_decode(deserializer);
         let mut var_endCol = <u32>::sse_decode(deserializer);
@@ -21536,7 +21536,7 @@ impl SseEncode for crate::api::git::LineKind {
 impl SseEncode for crate::api::terminal::LinkDto {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <u64>::sse_encode(self.block, serializer);
+        <Option<u64>>::sse_encode(self.block, serializer);
         <u32>::sse_encode(self.row, serializer);
         <u32>::sse_encode(self.start_col, serializer);
         <u32>::sse_encode(self.end_col, serializer);

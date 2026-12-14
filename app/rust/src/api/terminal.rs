@@ -827,7 +827,8 @@ pub fn shell_escape(text: String) -> Option<String> {
 
 /// A file or folder name in a block's output.
 pub struct LinkDto {
-    pub block: u64,
+    /// None: on the screen a program fills.
+    pub block: Option<u64>,
     /// The row, counted from the block's first shown row.
     pub row: u32,
     /// The columns it covers: from `start_col` up to, not with, `end_col`.
@@ -842,19 +843,20 @@ pub struct LinkDto {
 
 /// The column where the word under the mouse starts, when it may name a
 /// file or is a web address. Moving inside one word needs no new look.
+/// With no block, on the screen a program fills, only web addresses.
 #[frb(sync)]
-pub fn term_link_word(id: u64, block: u64, row: u32, col: u32) -> Option<u32> {
+pub fn term_link_word(id: u64, block: Option<u64>, row: u32, col: u32) -> Option<u32> {
     session(id)?.look(|state| {
         if let Some((columns, _)) = links::url_at(state, block, row, col) {
             return Some(columns.start as u32);
         }
-        links::lookup(state, block, row, col).map(|found| found.word_start as u32)
+        links::lookup(state, block?, row, col).map(|found| found.word_start as u32)
     })
 }
 
 /// The file or folder named under the mouse, if the name is on the disk
 /// where the shell runs.
-pub async fn term_link_at(id: u64, block: u64, row: u32, col: u32) -> Option<LinkDto> {
+pub async fn term_link_at(id: u64, block: Option<u64>, row: u32, col: u32) -> Option<LinkDto> {
     // A web address needs no look at the disk.
     if let Some((columns, url)) = session(id)?.look(|state| links::url_at(state, block, row, col)) {
         return Some(LinkDto {
@@ -867,13 +869,15 @@ pub async fn term_link_at(id: u64, block: u64, row: u32, col: u32) -> Option<Lin
             url: true,
         });
     }
+    // Names of files only in a block, where the shell's folder is known.
+    let block = block?;
     let (found, disk) = session(id)?.look(|state| (links::lookup(state, block, row, col), state.disk()));
     let found = found?;
     run(async move {
         let disk = disk.await?;
         let link = disk.run(move |disk| links::check(&found, disk)).await?;
         Some(LinkDto {
-            block,
+            block: Some(block),
             row,
             start_col: link.columns.start as u32,
             end_col: link.columns.end as u32,

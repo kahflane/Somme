@@ -148,12 +148,13 @@ String? shellEscape({required String text}) => RustLib.instance.api.crateApiTerm
 
 /// The column where the word under the mouse starts, when it may name a
 /// file or is a web address. Moving inside one word needs no new look.
-int? termLinkWord({required int id, required int block, required int row, required int col}) =>
+/// With no block, on the screen a program fills, only web addresses.
+int? termLinkWord({required int id, int? block, required int row, required int col}) =>
     RustLib.instance.api.crateApiTerminalTermLinkWord(id: id, block: block, row: row, col: col);
 
 /// The file or folder named under the mouse, if the name is on the disk
 /// where the shell runs.
-Future<LinkDto?> termLinkAt({required int id, required int block, required int row, required int col}) =>
+Future<LinkDto?> termLinkAt({required int id, int? block, required int row, required int col}) =>
     RustLib.instance.api.crateApiTerminalTermLinkAt(id: id, block: block, row: row, col: col);
 
 /// The command that goes into a linked folder from where the shell is now.
@@ -551,7 +552,8 @@ class GitView {
 
 /// A file or folder name in a block's output.
 class LinkDto {
-  final int block;
+  /// None: on the screen a program fills.
+  final int? block;
 
   /// The row, counted from the block's first shown row.
   final int row;
@@ -567,15 +569,7 @@ class LinkDto {
   /// `path` is a web address, which opens in the browser.
   final bool url;
 
-  const LinkDto({
-    required this.block,
-    required this.row,
-    required this.startCol,
-    required this.endCol,
-    required this.path,
-    required this.dir,
-    required this.url,
-  });
+  const LinkDto({this.block, required this.row, required this.startCol, required this.endCol, required this.path, required this.dir, required this.url});
 
   @override
   int get hashCode => block.hashCode ^ row.hashCode ^ startCol.hashCode ^ endCol.hashCode ^ path.hashCode ^ dir.hashCode ^ url.hashCode;

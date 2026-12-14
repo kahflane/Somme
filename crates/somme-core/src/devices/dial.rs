@@ -7,10 +7,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use iroh::EndpointId;
 use iroh::endpoint::{Connection, SendStream};
-use somme_application::ports::{DeviceGateway, GatewayError, OutputSink, TermSize, Terminal};
+use somme_application::ports::{DeviceGateway, GatewayError, OutputSink, RemoteFs, TermSize, Terminal};
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
+use super::files::DeviceFiles;
 use super::wire::{self, Answer, Hello, Kind, Size};
 use super::{DIAL_TIME, Devices};
 
@@ -27,6 +28,8 @@ struct DeviceTerminal {
     up: mpsc::UnboundedSender<Up>,
     link: Connection,
     hooks: bool,
+    /// None when the other computer is on a Somme that doesn't share them.
+    files: Option<Arc<DeviceFiles>>,
 }
 
 #[async_trait]
@@ -53,6 +56,10 @@ impl Terminal for DeviceTerminal {
 
     fn has_hooks(&self) -> bool {
         self.hooks
+    }
+
+    async fn files(&self) -> Option<Arc<dyn RemoteFs>> {
+        self.files.clone().map(|files| files as Arc<dyn RemoteFs>)
     }
 }
 
@@ -101,8 +108,8 @@ impl DeviceGateway for Devices {
             Err(_) => return Err(fail(format!("{} didn't answer in time.", known.name))),
             _ => return Err(fail(format!("the link to {} was lost", known.name))),
         };
-        let hooks = match answer {
-            Answer::Yes { hooks } => hooks,
+        let (hooks, files) = match answer {
+            Answer::Yes { hooks, files } => (hooks, files.then(|| DeviceFiles::new(link.clone()))),
             Answer::No { why } => {
                 link.close(0u32.into(), b"no");
                 return Err(fail(why));
@@ -127,7 +134,7 @@ impl DeviceGateway for Devices {
             };
             sink.closed(why);
         });
-        Ok(Arc::new(DeviceTerminal { up, link, hooks }))
+        Ok(Arc::new(DeviceTerminal { up, link, hooks, files }))
     }
 }
 

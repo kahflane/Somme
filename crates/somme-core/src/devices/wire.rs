@@ -4,7 +4,8 @@
 //!
 //! The computer asking sends [`Hello`] first, and the other one answers with
 //! [`Answer`]. After a yes, keys and sizes go one way and the screen's bytes
-//! come back the other, until either side ends it.
+//! come back the other, until either side ends it. Requests for the files
+//! there come on streams of their own, on the same link: see `files`.
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
@@ -14,7 +15,7 @@ use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 pub const ALPN: &[u8] = b"somme/terminal/1";
 
 /// The most bytes in one frame. Screen output comes in pieces far smaller.
-const MOST: usize = 1024 * 1024;
+pub const MOST: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
@@ -29,6 +30,12 @@ pub enum Kind {
     Resize = 5,
     /// The shell ended, with why as text (maybe empty).
     Exit = 6,
+    /// A request for the files there, as `files::Ask`.
+    Ask = 7,
+    /// What came of it, as `files::Reply`.
+    Reply = 8,
+    /// Some of a file's bytes.
+    Chunk = 9,
 }
 
 impl Kind {
@@ -40,6 +47,9 @@ impl Kind {
             4 => Self::Output,
             5 => Self::Resize,
             6 => Self::Exit,
+            7 => Self::Ask,
+            8 => Self::Reply,
+            9 => Self::Chunk,
             _ => return None,
         })
     }
@@ -60,7 +70,13 @@ pub struct Hello {
 #[serde(tag = "answer", rename_all = "camelCase")]
 pub enum Answer {
     /// The shell runs. `hooks`: it loads Somme's hooks, so marks will come.
-    Yes { hooks: bool },
+    /// `files`: the files there may be asked for on this link too. Older
+    /// versions do not say, so it is false then.
+    Yes {
+        hooks: bool,
+        #[serde(default)]
+        files: bool,
+    },
     /// Why not, in words for the person who asked.
     No { why: String },
 }
@@ -141,7 +157,7 @@ mod tests {
 
     #[tokio::test]
     async fn bad_frames_are_refused() {
-        let mut from: &[u8] = &[9, 0, 0, 0, 0];
+        let mut from: &[u8] = &[99, 0, 0, 0, 0];
         assert!(read(&mut from).await.is_err());
         let mut from: &[u8] = &[3, 0xff, 0xff, 0xff, 0xff];
         assert!(read(&mut from).await.is_err());

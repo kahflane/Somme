@@ -9,7 +9,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'automations.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `failed`, `id_base`, `invalid`, `parse`, `run_json`, `runner`, `send`, `tool_label`, `vault_keep`, `vault_values`
+// These functions are ignored because they are not marked as `pub`: `failed`, `id_base`, `invalid`, `parse`, `run_json`, `run_schedules`, `runner`, `send`, `tool_label`, `vault_keep`, `vault_values`
 // These types are ignored because they are neither used by any `pub` functions nor (for structs and enums) marked `#[frb(unignore)]`: `Live`
 // These functions are ignored (category: IgnoreBecauseExplicitAttribute): `start`, `stop`
 

@@ -308,6 +308,16 @@ pub struct ChatRequest {
     pub cache: bool,
 }
 
+/// Models that refused a temperature, by [`Llm`]'s `known_as`.
+static NO_TEMPERATURE: std::sync::Mutex<std::collections::BTreeSet<String>> = std::sync::Mutex::new(std::collections::BTreeSet::new());
+
+/// How a request is sent: what of it the server is asked to take.
+#[derive(Clone, Copy, Debug)]
+struct Try {
+    json: bool,
+    temperature: bool,
+}
+
 /// How hard a thinking model thinks before it answers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effort {
@@ -399,33 +409,72 @@ impl Llm {
 
     /// Asks for JSON, and asks again without when the server refuses it.
     /// Some refuse with an error that can't be read, so any refusal counts.
-    fn json_refused(request: &ChatRequest, err: &AiError) -> bool {
-        request.json && matches!(err, AiError::Status { status: 400 | 422, .. } | AiError::Answer { .. })
+    fn json_refused(err: &AiError) -> bool {
+        matches!(err, AiError::Status { status: 400 | 422, .. } | AiError::Answer { .. })
+    }
+
+    /// What this model is known by, for what it turned down before.
+    fn known_as(&self) -> String {
+        format!("{:?} {} {}", self.adapter, self.endpoint, self.model)
+    }
+
+    /// The first way to ask. A thinking model takes no temperature: Claude
+    /// refuses one with thinking on, and so do OpenAI's reasoning models.
+    /// Nor does a model that refused one before.
+    fn first_try(&self, request: &ChatRequest) -> Try {
+        let refused = NO_TEMPERATURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(&self.known_as());
+        Try {
+            json: request.json,
+            temperature: request.temperature.is_some() && request.effort.is_none() && !refused,
+        }
+    }
+
+    /// The way to ask again after `err`, if there is one. A model may think
+    /// on its own and so refuse a temperature: it is left out from then on.
+    fn next_try(&self, tried: Try, err: &AiError) -> Option<Try> {
+        let temperature = matches!(err, AiError::Status { status: 400 | 422, body, .. } if body.to_ascii_lowercase().contains("temperature"));
+        if tried.temperature && temperature {
+            NO_TEMPERATURE.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(self.known_as());
+            return Some(Try { temperature: false, ..tried });
+        }
+        (tried.json && Self::json_refused(err)).then_some(Try { json: false, ..tried })
     }
 
     pub async fn chat(&self, request: &ChatRequest) -> Result<ChatReply, AiError> {
-        match self.send(request, request.json).await {
-            Err(err) if Self::json_refused(request, &err) => self.send(request, false).await,
-            other => other,
+        let mut tried = self.first_try(request);
+        loop {
+            match self.send(request, tried).await {
+                Err(err) => match self.next_try(tried, &err) {
+                    Some(next) => tried = next,
+                    None => return Err(err),
+                },
+                reply => return reply,
+            }
         }
     }
 
     /// Like `chat`, giving `live` each piece of the answer as it comes.
     pub async fn chat_live(&self, request: &ChatRequest, mut live: impl FnMut(Live<'_>) + Send) -> Result<ChatReply, AiError> {
-        match self.stream(request, request.json, &mut live).await {
-            Err(err) if Self::json_refused(request, &err) => self.stream(request, false, &mut live).await,
-            other => other,
+        let mut tried = self.first_try(request);
+        loop {
+            match self.stream(request, tried, &mut live).await {
+                Err(err) => match self.next_try(tried, &err) {
+                    Some(next) => tried = next,
+                    None => return Err(err),
+                },
+                reply => return reply,
+            }
         }
     }
 
-    async fn stream(&self, request: &ChatRequest, json_mode: bool, live: &mut (impl FnMut(Live<'_>) + Send)) -> Result<ChatReply, AiError> {
-        let (chat, options) = Self::prepare(request, json_mode);
+    async fn stream(&self, request: &ChatRequest, tried: Try, live: &mut (impl FnMut(Live<'_>) + Send)) -> Result<ChatReply, AiError> {
+        let (chat, options) = Self::prepare(request, tried);
         // The whole turn comes back at the end, signatures and all.
         let options = options.with_capture_content(true).with_capture_tool_calls(true).with_capture_reasoning_content(true).with_capture_usage(true);
         let mut events = match self.client()?.exec_chat_stream(self.target(), chat, Some(&options)).await {
             Ok(answer) => answer.stream,
             // A server that can't stream answers all at once.
-            Err(genai::Error::AdapterNotSupported { .. }) => return self.send(request, json_mode).await,
+            Err(genai::Error::AdapterNotSupported { .. }) => return self.send(request, tried).await,
             Err(err) => return Err(ai_error(err)),
         };
         while let Some(event) = events.next().await {
@@ -447,7 +496,7 @@ impl Llm {
         Err(AiError::answer(SERVICE, "the answer stopped before it ended"))
     }
 
-    fn prepare(request: &ChatRequest, json_mode: bool) -> (genai_chat::ChatRequest, ChatOptions) {
+    fn prepare(request: &ChatRequest, tried: Try) -> (genai_chat::ChatRequest, ChatOptions) {
         let mut chat = genai_chat::ChatRequest::from_messages(to_genai(&request.messages));
         if !request.tools.is_empty() {
             chat = chat.with_tools(request.tools.iter().map(|tool| {
@@ -455,13 +504,13 @@ impl Llm {
             }));
         }
         let mut options = ChatOptions::default();
-        if let Some(temperature) = request.temperature {
+        if let Some(temperature) = request.temperature.filter(|_| tried.temperature) {
             options = options.with_temperature(f64::from(temperature));
         }
         if let Some(max_tokens) = request.max_tokens {
             options = options.with_max_tokens(max_tokens);
         }
-        if json_mode {
+        if tried.json {
             options = options.with_response_format(ChatResponseFormat::JsonMode);
         }
         if let Some(effort) = request.effort {
@@ -477,8 +526,8 @@ impl Llm {
         (chat, options)
     }
 
-    async fn send(&self, request: &ChatRequest, json_mode: bool) -> Result<ChatReply, AiError> {
-        let (chat, options) = Self::prepare(request, json_mode);
+    async fn send(&self, request: &ChatRequest, tried: Try) -> Result<ChatReply, AiError> {
+        let (chat, options) = Self::prepare(request, tried);
         let answer = self.client()?.exec_chat(self.target(), chat, Some(&options)).await.map_err(ai_error)?;
         Ok(reply(answer.content, answer.reasoning_content, answer.stop_reason, answer.usage))
     }
@@ -841,5 +890,32 @@ mod tests {
         let seen = server.await.unwrap();
         assert!(seen[0].contains("response_format"));
         assert!(!seen[1].contains("response_format"));
+    }
+
+    #[tokio::test]
+    async fn a_thinking_model_gets_no_temperature() {
+        let (address, server) = serve(vec![(200, r#"{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}"#.into())]).await;
+        let claude = LlmConfig { base_url: address.clone(), api_key: Some("a-test".into()), model: "claude-opus-5-5".into() };
+        let llm = Llm::with_adapter(&claude, AdapterKind::Anthropic, &address);
+        let request = ChatRequest { messages: vec![Message::user("plan it")], temperature: Some(0.2), effort: Some(Effort::Medium), ..ChatRequest::default() };
+        assert_eq!(llm.chat(&request).await.unwrap().text, "ok");
+        let sent = body(&server.await.unwrap()[0]);
+        assert!(sent.get("temperature").is_none(), "{sent}");
+    }
+
+    #[tokio::test]
+    async fn a_refused_temperature_is_left_out_from_then_on() {
+        let refused = r#"{"type":"error","error":{"type":"invalid_request_error","message":"`temperature` may only be set to 1 when thinking is enabled or in adaptive mode."}}"#;
+        let ok = r#"{"content":[{"type":"text","text":"ok"}],"stop_reason":"end_turn"}"#;
+        let (address, server) = serve(vec![(400, refused.into()), (200, ok.into()), (200, ok.into())]).await;
+        let claude = LlmConfig { base_url: address.clone(), api_key: Some("a-test".into()), model: "claude-thinks-anyway".into() };
+        let llm = Llm::with_adapter(&claude, AdapterKind::Anthropic, &address);
+        let request = ChatRequest { messages: vec![Message::user("decide")], temperature: Some(0.0), ..ChatRequest::default() };
+        assert_eq!(llm.chat(&request).await.unwrap().text, "ok");
+        assert_eq!(llm.chat(&request).await.unwrap().text, "ok");
+        let seen = server.await.unwrap();
+        assert!(body(&seen[0]).get("temperature").is_some());
+        assert!(body(&seen[1]).get("temperature").is_none());
+        assert!(body(&seen[2]).get("temperature").is_none(), "asked once, remembered after");
     }
 }

@@ -347,6 +347,16 @@ void main() {
       '{"id":"f","kind":"frame","preset":"phone","text":"Login","x":800,"y":0}',
       '{"id":"w","kind":"widget","widget":"button","text":"Sign in","x":840,"y":600}',
     ].join('\n'));
+    // Keys typed in the box stay there: a letter is not a tool, and space
+    // is not the hand.
+    await settle(tester, 200);
+    final toolBefore = b.tool;
+    for (final k in [LogicalKeyboardKey.keyA, LogicalKeyboardKey.keyR, LogicalKeyboardKey.keyT, LogicalKeyboardKey.space]) {
+      await tester.sendKeyEvent(k);
+    }
+    await settle(tester, 200);
+    expect(b.tool, toolBefore);
+    expect(FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>(), isNotNull, reason: 'the box keeps the keyboard');
     tester.testTextInput.enterText('A release plan with a table, a chart and a login screen');
     await key(LogicalKeyboardKey.enter);
     await waitFor(tester, find.textContaining('things added'), seconds: 30);

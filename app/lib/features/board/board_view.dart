@@ -852,7 +852,15 @@ class BoardViewState extends State<BoardView> {
 
   // ------------------------------------------------------------ keys
 
+  /// A box on the board being typed in, like Draw with AI, keeps its keys:
+  /// there a letter is a letter, not a tool, and space is not the hand.
+  static bool get _typingInBox => FocusManager.instance.primaryFocus?.context?.findAncestorStateOfType<EditableTextState>() != null;
+
   KeyEventResult _key(FocusNode node, KeyEvent e) {
+    if (_typingInBox) {
+      if (_space) setState(() => _space = false);
+      return KeyEventResult.ignored;
+    }
     if (e.logicalKey == LogicalKeyboardKey.space) {
       if (e is KeyDownEvent && !_space && board.editing == null) setState(() => _space = true);
       if (e is KeyUpEvent && _space) setState(() => _space = false);

@@ -1230,6 +1230,36 @@ void main() {
     await mouse.up();
     await settle(tester, 300);
     expect(openedLinks, ['https://example.com/docs']);
+    // A program that asked for the mouse, as Claude Code does, gets plain
+    // clicks. ⌘-click still opens a web address it printed.
+    File('${dir.path}/held.sh').writeAsStringSync("printf '\\033[?1000h'; echo see https://example.com/held; read x; printf '\\033[?1000l'\n");
+    rs.termRun(id: term.id, text: 'sh ${dir.path}/held.sh');
+    await waitUntil(
+      tester,
+      () => (term.frame?.mouseClicks ?? false) && term.blocks.last.command.contains('held.sh') && term.blocks.last.rows > 0,
+      why: 'a program that takes the mouse',
+    );
+    await settle(tester, 400);
+    final heldBlock = term.blocks.last.id;
+    await mouse.moveTo(cellAt(heldBlock, 0, 10));
+    await settle(tester, 300);
+    expect(linkOn(heldBlock), isNull);
+    await mouse.down(cellAt(heldBlock, 0, 10));
+    await mouse.up();
+    await settle(tester, 300);
+    expect(openedLinks, ['https://example.com/docs']);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await mouse.moveTo(cellAt(heldBlock, 0, 11));
+    await waitUntil(tester, () => linkOn(heldBlock)?.url ?? false, why: 'the address to be a link while ⌘ is held');
+    await shot(tester, '16g0-held-link');
+    await mouse.down(cellAt(heldBlock, 0, 11));
+    await mouse.up();
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await settle(tester, 300);
+    expect(openedLinks, ['https://example.com/docs', 'https://example.com/held']);
+    rs.termSend(id: term.id, bytes: [13]);
+    await waitUntil(tester, () => (term.frame?.atPrompt ?? false) && !(term.frame?.mouseClicks ?? true), why: 'the program to end');
+    await settle(tester, 600);
     // "my docs" is the first row: a name with a space is one link.
     await mouse.moveTo(cellAt(lsBlock, 0, 4));
     await waitUntil(tester, () => linkNow() != null, why: 'the folder name to turn into a link');

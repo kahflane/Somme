@@ -248,3 +248,62 @@ fn the_key_is_this_users_only() {
     assert_ne!(load_or_make_key(dir.path()).unwrap().public(), key.public());
     assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_files_there_come_over_the_terminals_link() {
+    let account = open_account("correct horse").await;
+    let (here, _a) = computer(&account, Person::says(&[]));
+    let (there, _b) = computer(&account, Person::says(&[PromptAnswer::Accept]));
+    there.set_allowed(true).await.unwrap();
+    there.refresh().await.unwrap();
+    here.refresh().await.unwrap();
+    here.learn(there.address().await.unwrap());
+    let terminal = here.shell(&there.id(), SIZE, None, Arc::new(Screen::default())).await.unwrap();
+    let files = terminal.files().await.expect("the other computer shares its files");
+
+    let place = tempfile::tempdir().unwrap();
+    let dir = place.path().to_string_lossy().into_owned();
+    assert!(!files.home().await.unwrap().is_empty());
+    files.mkdir(&format!("{dir}/notes")).await.unwrap();
+    files.write(&format!("{dir}/notes/a.txt"), b"hello there").await.unwrap();
+    assert_eq!(files.read(&format!("{dir}/notes/a.txt"), 1024).await.unwrap(), b"hello there");
+    assert!(files.read(&format!("{dir}/notes/a.txt"), 4).await.is_err(), "over the limit");
+
+    // Bigger than one frame, both ways.
+    let big: Vec<u8> = (0..3_000_000u32).map(|i| (i % 251) as u8).collect();
+    let local = tempfile::tempdir().unwrap();
+    std::fs::write(local.path().join("big"), &big).unwrap();
+    files.upload(&local.path().join("big"), &format!("{dir}/big")).await.unwrap();
+    files.download(&format!("{dir}/big"), &local.path().join("back")).await.unwrap();
+    assert_eq!(std::fs::read(local.path().join("back")).unwrap(), big);
+
+    files.rename(&format!("{dir}/notes/a.txt"), &format!("{dir}/notes/b.txt")).await.unwrap();
+    let mut names: Vec<_> = files.list(&format!("{dir}/notes")).await.unwrap().into_iter().map(|e| e.name).collect();
+    names.sort();
+    assert_eq!(names, ["b.txt"]);
+    let stat = files.stat(&format!("{dir}/notes")).await.unwrap();
+    assert!(stat.is_dir);
+    assert_eq!(stat.permissions.as_deref().map(str::len), Some(9));
+    let hits = files.search(&dir, "b.tx", false, true, 10).await.unwrap();
+    assert!(hits.iter().any(|hit| hit.path.ends_with("notes/b.txt")), "{hits:?}");
+    // Without a leading slash, a path starts in the home folder, as over SFTP.
+    let home = files.home().await.unwrap();
+    let from_home = files.list(".").await.unwrap();
+    assert!(from_home.iter().all(|entry| entry.path.starts_with(&home)), "{from_home:?}");
+    let missing = files.read(&format!("{dir}/nothing"), 10).await.err().unwrap();
+    assert!(missing.to_string().contains("No such file"), "{missing}");
+
+    files.remove(&format!("{dir}/notes"), true).await.unwrap();
+    assert!(!place.path().join("notes").exists());
+
+    // The files go with the terminal.
+    terminal.close().await;
+    until("the terminal there to end", || there.visits().is_empty()).await;
+    assert!(files.list(&dir).await.is_err());
+}
+
+#[test]
+fn an_older_somme_says_nothing_about_files() {
+    let answer: wire::Answer = serde_json::from_str(r#"{"answer":"yes","hooks":true}"#).unwrap();
+    assert_eq!(answer, wire::Answer::Yes { hooks: true, files: false });
+}

@@ -18,6 +18,7 @@
 //! 3. The person here said yes to that computer, this once or for good.
 
 mod dial;
+mod files;
 mod serve;
 pub mod wire;
 

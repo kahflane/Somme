@@ -10,6 +10,7 @@ use somme_application::ports::{PromptAnswer, PromptKind, ShellOptions, TermSize}
 use tokio::sync::mpsc;
 use tokio::time::timeout;
 
+use super::files;
 use super::wire::{self, Answer, Hello, Kind, Size};
 use super::{Devices, MOST_VISITS, Waiting};
 
@@ -70,8 +71,15 @@ async fn serve(devices: Arc<Devices>, incoming: Incoming) -> Result<()> {
             return Ok(());
         }
     };
-    wire::write_json(&mut send, Kind::Answer, &Answer::Yes { hooks: terminal.has_hooks() }).await?;
+    let answer = Answer::Yes {
+        hooks: terminal.has_hooks(),
+        files: true,
+    };
+    wire::write_json(&mut send, Kind::Answer, &answer).await?;
     let (visit, end) = devices.visit_started(&device);
+    // Let in, so its requests for files here are answered too, for as long
+    // as the link lasts.
+    let files = tokio::spawn(files::serve(link.clone()));
 
     // The screen's bytes go back on their own task, so a slow link holds
     // the shell back, not the keys.
@@ -105,6 +113,7 @@ async fn serve(devices: Arc<Devices>, incoming: Incoming) -> Result<()> {
     let _ = timeout(Duration::from_secs(5), writer).await;
     devices.visit_ended(visit);
     link.close(0u32.into(), b"done");
+    files.abort();
     Ok(())
 }
 

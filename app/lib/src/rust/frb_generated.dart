@@ -617,11 +617,11 @@ abstract class RustLibApi extends BaseApi {
 
   bool crateApiTerminalTermKey({required int id, required String key, required bool ctrl, required bool alt, required bool shift, required bool meta});
 
-  Future<LinkDto?> crateApiTerminalTermLinkAt({required int id, required int block, required int row, required int col});
+  Future<LinkDto?> crateApiTerminalTermLinkAt({required int id, int? block, required int row, required int col});
 
   String crateApiTerminalTermLinkCd({required int id, required String path});
 
-  int? crateApiTerminalTermLinkWord({required int id, required int block, required int row, required int col});
+  int? crateApiTerminalTermLinkWord({required int id, int? block, required int row, required int col});
 
   bool crateApiTerminalTermMouse({
     required int id,
@@ -5865,13 +5865,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiTerminalTermKeyConstMeta => const TaskConstMeta(debugName: "term_key", argNames: ["id", "key", "ctrl", "alt", "shift", "meta"]);
 
   @override
-  Future<LinkDto?> crateApiTerminalTermLinkAt({required int id, required int block, required int row, required int col}) {
+  Future<LinkDto?> crateApiTerminalTermLinkAt({required int id, int? block, required int row, required int col}) {
     return handler.executeNormal(
       NormalTask(
         callFfi: (port_) {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_CastedPrimitive_u_64(id, serializer);
-          sse_encode_CastedPrimitive_u_64(block, serializer);
+          sse_encode_opt_CastedPrimitive_u_64(block, serializer);
           sse_encode_u_32(row, serializer);
           sse_encode_u_32(col, serializer);
           pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 262, port: port_);
@@ -5907,13 +5907,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   TaskConstMeta get kCrateApiTerminalTermLinkCdConstMeta => const TaskConstMeta(debugName: "term_link_cd", argNames: ["id", "path"]);
 
   @override
-  int? crateApiTerminalTermLinkWord({required int id, required int block, required int row, required int col}) {
+  int? crateApiTerminalTermLinkWord({required int id, int? block, required int row, required int col}) {
     return handler.executeSync(
       SyncTask(
         callFfi: () {
           final serializer = SseSerializer(generalizedFrbRustBinding);
           sse_encode_CastedPrimitive_u_64(id, serializer);
-          sse_encode_CastedPrimitive_u_64(block, serializer);
+          sse_encode_opt_CastedPrimitive_u_64(block, serializer);
           sse_encode_u_32(row, serializer);
           sse_encode_u_32(col, serializer);
           return pdeCallFfi(generalizedFrbRustBinding, serializer, funcId: 264)!;
@@ -8597,7 +8597,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     final arr = raw as List<dynamic>;
     if (arr.length != 7) throw Exception('unexpected arr length: expect 7 but see ${arr.length}');
     return LinkDto(
-      block: dco_decode_CastedPrimitive_u_64(arr[0]),
+      block: dco_decode_opt_CastedPrimitive_u_64(arr[0]),
       row: dco_decode_u_32(arr[1]),
       startCol: dco_decode_u_32(arr[2]),
       endCol: dco_decode_u_32(arr[3]),
@@ -11760,7 +11760,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   LinkDto sse_decode_link_dto(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    var var_block = sse_decode_CastedPrimitive_u_64(deserializer);
+    var var_block = sse_decode_opt_CastedPrimitive_u_64(deserializer);
     var var_row = sse_decode_u_32(deserializer);
     var var_startCol = sse_decode_u_32(deserializer);
     var var_endCol = sse_decode_u_32(deserializer);
@@ -15222,7 +15222,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   @protected
   void sse_encode_link_dto(LinkDto self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_CastedPrimitive_u_64(self.block, serializer);
+    sse_encode_opt_CastedPrimitive_u_64(self.block, serializer);
     sse_encode_u_32(self.row, serializer);
     sse_encode_u_32(self.startCol, serializer);
     sse_encode_u_32(self.endCol, serializer);

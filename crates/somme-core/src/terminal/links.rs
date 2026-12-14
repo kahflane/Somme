@@ -6,13 +6,14 @@ use std::path::{Path, PathBuf};
 
 use alacritty_terminal::grid::Dimensions as _;
 use alacritty_terminal::index::{Column, Line};
+use alacritty_terminal::term::Term;
 use alacritty_terminal::term::cell::Flags;
 
 use crate::terminal::blocks::Block;
 use crate::terminal::complete;
 use crate::terminal::disk::Disk;
 use crate::terminal::pick;
-use crate::terminal::session::State;
+use crate::terminal::session::{Listener, State};
 
 /// Words on each side of the hovered one that may join it, for names with spaces.
 const JOIN_WORDS: usize = 2;
@@ -64,15 +65,50 @@ pub fn lookup(state: &State, block: u64, line: u32, column: u32) -> Option<Looku
     Some(Lookup { word_start, candidates, bases })
 }
 
-/// A web address in a block's output at `column`: its columns and the
-/// address. Only http and https: a click opens it in the browser.
-pub fn url_at(state: &State, block: u64, line: u32, column: u32) -> Option<(Range<usize>, String)> {
-    let blocks = state.blocks.as_ref()?;
-    let entry = blocks.list.iter().find(|entry| entry.id == block)?;
-    if line as usize >= entry.rows() {
+/// A web address at `column`: its columns and the address. In a block's
+/// output, or with no block, on the screen a program fills. Only http and
+/// https: a click opens it in the browser. A link a program made, with
+/// OSC 8, comes before the text.
+pub fn url_at(state: &State, block: Option<u64>, line: u32, column: u32) -> Option<(Range<usize>, String)> {
+    let (term, line) = match block {
+        Some(block) => {
+            let entry = state.blocks.as_ref()?.list.iter().find(|entry| entry.id == block)?;
+            if line as usize >= entry.rows() {
+                return None;
+            }
+            (&entry.term, entry.first_line() + line as i32)
+        }
+        None => {
+            let term = state.term();
+            (term, Line(line as i32 - term.grid().history_size() as i32))
+        }
+    };
+    made_link(term, line, column as usize).or_else(|| url_in(&grid_row(term, line)?, column as usize))
+}
+
+/// The web address of a link a program made, with OSC 8, at `column`, and
+/// the columns that share it.
+fn made_link(term: &Term<Listener>, line: Line, column: usize) -> Option<(Range<usize>, String)> {
+    let grid = term.grid();
+    if line < grid.topmost_line() || line > grid.bottommost_line() || column >= grid.columns() {
         return None;
     }
-    url_in(&row(entry, entry.first_line() + line as i32)?, column as usize)
+    let cells = &grid[line];
+    let link = cells[Column(column)].hyperlink()?;
+    let uri = link.uri();
+    if !(uri.starts_with("https://") || uri.starts_with("http://")) {
+        return None;
+    }
+    let same = |at: usize| cells[Column(at)].hyperlink().as_ref() == Some(&link);
+    let mut start = column;
+    while start > 0 && same(start - 1) {
+        start -= 1;
+    }
+    let mut end = column + 1;
+    while end < grid.columns() && same(end) {
+        end += 1;
+    }
+    Some((start..end, uri.to_owned()))
 }
 
 /// Every web address on a row, by the columns it covers.
@@ -166,7 +202,11 @@ pub fn cd_command(path: &Path, cwd: Option<&Path>) -> String {
 
 /// The characters on one output row.
 fn row(block: &Block, line: Line) -> Option<Row> {
-    let grid = block.term.grid();
+    grid_row(&block.term, line)
+}
+
+fn grid_row(term: &Term<Listener>, line: Line) -> Option<Row> {
+    let grid = term.grid();
     if line < grid.topmost_line() || line > grid.bottommost_line() {
         return None;
     }
@@ -300,7 +340,31 @@ fn find(candidates: &[Candidate], bases: &[PathBuf], disk: &Disk) -> Option<(Ran
 
 #[cfg(test)]
 mod tests {
+    use alacritty_terminal::term::Config;
+    use alacritty_terminal::vte::ansi::Processor;
+
     use super::*;
+    use crate::terminal::session::GridSize;
+
+    fn term_with(text: &str) -> Term<Listener> {
+        let size = GridSize { columns: 40, lines: 4, ..GridSize::default() };
+        let mut term = Term::new(Config::default(), &size, Listener::default());
+        let mut parser: Processor = Processor::new();
+        parser.advance(&mut term, text.as_bytes());
+        term
+    }
+
+    #[test]
+    fn a_link_a_program_made_opens_its_address() {
+        // "see the run" links to the address, as Claude Code writes links.
+        let term = term_with("go: \x1b]8;;https://example.com/run/7\x1b\\see the run\x1b]8;;\x1b\\ ok");
+        assert_eq!(made_link(&term, Line(0), 6), Some((4..15, "https://example.com/run/7".into())));
+        assert_eq!(made_link(&term, Line(0), 16), None);
+        assert_eq!(made_link(&term, Line(0), 1), None);
+        // Only web addresses.
+        let term = term_with("\x1b]8;;file:///etc/hosts\x1b\\hosts\x1b]8;;\x1b\\");
+        assert_eq!(made_link(&term, Line(0), 1), None);
+    }
 
     fn row(text: &str) -> Row {
         text.chars().enumerate().map(|(i, ch)| (i, ch, 1)).collect()

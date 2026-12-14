@@ -35,13 +35,6 @@ class ComputersPage extends StatelessWidget {
           children: [
             // Its name in the toolbar, as on every page.
             const PageHeader(title: 'Your computers'),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(8, 0, 6, 14),
-              child: Text(
-                'Open a terminal on any computer signed in to your Somme account, from here. They connect directly, or through public relays, encrypted end to end.',
-                style: t.small,
-              ),
-            ),
             Expanded(
               child: !signedIn
                   ? EmptyState(
@@ -53,47 +46,67 @@ class ComputersPage extends StatelessWidget {
                   : ListView(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 20),
                       children: [
-                        _Head('This computer'),
-                        RowCard(
-                          children: [
-                            SettingRow(
-                              title: 'Let my other computers open terminals here',
-                              note:
-                                  '${value?.thisName ?? 'This computer'} asks you the first time each one does. A terminal opened here can run any command, as you.',
-                              control: WSwitch(
-                                value: core.devices.allowed,
-                                label: 'Let my other computers open terminals here',
-                                onChanged: (v) => unawaited(core.devices.allow(v)),
-                              ),
-                            ),
-                          ],
-                        ).rise(),
-                        const SizedBox(height: 18),
-                        _Head('Other computers'),
-                        if (core.devices.others.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
-                            child: Text(
-                              'None yet. Open Somme on another computer, sign in to the same account with the same master password, and it shows here.',
-                              style: t.small,
-                            ),
-                          )
-                        else
-                          RowCard(children: [for (final d in core.devices.others) _Computer(d)]).rise(1),
-                        if ((value?.approved ?? const []).isNotEmpty) ...[
-                          const SizedBox(height: 18),
-                          _Head('Come in without asking'),
-                          RowCard(
-                            children: [
-                              for (final d in value!.approved)
-                                SettingRow(
-                                  title: d.name,
-                                  note: 'Opens terminals here without asking you first.',
-                                  control: SetButton('Forget', onTap: () => core.devices.forget(d.id)),
+                        // At the start, under the toolbar's name, as wide as
+                        // reads well, as in Settings.
+                        Align(
+                          alignment: Alignment.topLeft,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 680),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Padding(
+                                  padding: const EdgeInsets.fromLTRB(8, 0, 6, 14),
+                                  child: Text(
+                                    'Open a terminal on any computer signed in to your Somme account, from here. They connect directly, or through public relays, encrypted end to end.',
+                                    style: t.small,
+                                  ),
                                 ),
-                            ],
-                          ).rise(2),
-                        ],
+                                _Head('This computer'),
+                                RowCard(
+                                  children: [
+                                    SettingRow(
+                                      title: 'Let my other computers open terminals here',
+                                      note:
+                                          '${value?.thisName ?? 'This computer'} asks you the first time each one does. A terminal opened here can run any command, as you.',
+                                      control: WSwitch(
+                                        value: core.devices.allowed,
+                                        label: 'Let my other computers open terminals here',
+                                        onChanged: (v) => unawaited(core.devices.allow(v)),
+                                      ),
+                                    ),
+                                  ],
+                                ).rise(),
+                                const SizedBox(height: 18),
+                                _Head('Other computers'),
+                                if (core.devices.others.isEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(8, 2, 8, 0),
+                                    child: Text(
+                                      'None yet. Open Somme on another computer, sign in to the same account with the same master password, and it shows here.',
+                                      style: t.small,
+                                    ),
+                                  )
+                                else
+                                  RowCard(children: [for (final d in core.devices.others) _Computer(d)]).rise(1),
+                                if ((value?.approved ?? const []).isNotEmpty) ...[
+                                  const SizedBox(height: 18),
+                                  _Head('Come in without asking'),
+                                  RowCard(
+                                    children: [
+                                      for (final d in value!.approved)
+                                        SettingRow(
+                                          title: d.name,
+                                          note: 'Opens terminals here without asking you first.',
+                                          control: SetButton('Forget', onTap: () => core.devices.forget(d.id)),
+                                        ),
+                                    ],
+                                  ).rise(2),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
                       ],
                     ),
             ),
@@ -151,7 +164,7 @@ class _Computer extends StatelessWidget {
                 ],
               ),
             ),
-            WButton(label: 'Open terminal', icon: LucideIcons300.squareTerminal, primary: true, height: 28, onTap: open),
+            WButton(label: 'Open terminal', icon: LucideIcons300.squareTerminal, height: 28, onTap: open),
           ],
         ),
       ),
