@@ -15,8 +15,7 @@ part 'github.freezed.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `from`, `from`, `from`, `from`, `from`, `from`
 
 /// Points the app at a stand-in for GitHub on this computer. Tests only.
-Future<void> githubUseFake({required String base}) =>
-    RustLib.instance.api.crateApiGithubGithubUseFake(base: base);
+Future<void> githubUseFake({required String base}) => RustLib.instance.api.crateApiGithubGithubUseFake(base: base);
 
 /// Whether GitHub gave Somme access to the user's repositories. The first
 /// ask reads the keychain.
@@ -24,181 +23,78 @@ Future<bool> githubReady() => RustLib.instance.api.crateApiGithubGithubReady();
 
 /// Asks GitHub, in the browser, to let Somme see the user's repositories.
 /// `cancel_sign_in` stops the wait.
-Future<void> githubConnect() =>
-    RustLib.instance.api.crateApiGithubGithubConnect();
+Future<void> githubConnect() => RustLib.instance.api.crateApiGithubGithubConnect();
 
 /// Somme's page on github.com, where the user can let it see more
 /// organizations.
-Future<String> githubAccessPage() =>
-    RustLib.instance.api.crateApiGithubGithubAccessPage();
+Future<String> githubAccessPage() => RustLib.instance.api.crateApiGithubGithubAccessPage();
 
 /// The GitHub repository the folder `dir` is in, where terminal `term` runs:
 /// the one its git remote `origin` points at.
-Future<GhRepo?> githubRepo({required int term, required String dir}) =>
-    RustLib.instance.api.crateApiGithubGithubRepo(term: term, dir: dir);
+Future<GhRepo?> githubRepo({required int term, required String dir}) => RustLib.instance.api.crateApiGithubGithubRepo(term: term, dir: dir);
 
 /// `https://github.com/owner/name`.
-String githubRepoUrl({required GhRepo repo}) =>
-    RustLib.instance.api.crateApiGithubGithubRepoUrl(repo: repo);
+String githubRepoUrl({required GhRepo repo}) => RustLib.instance.api.crateApiGithubGithubRepoUrl(repo: repo);
 
-Future<GhSummary> githubSummary({required GhRepo repo}) =>
-    RustLib.instance.api.crateApiGithubGithubSummary(repo: repo);
+Future<GhSummary> githubSummary({required GhRepo repo}) => RustLib.instance.api.crateApiGithubGithubSummary(repo: repo);
 
 /// A page of pull requests or issues, newest first. `query` is GitHub
 /// search text, like `label:bug`. `after` is the last page's `next`.
-Future<GhPage> githubList({
-  required GhRepo repo,
-  required GhKind kind,
-  required bool open,
-  required String query,
-  String? after,
-}) => RustLib.instance.api.crateApiGithubGithubList(
-  repo: repo,
-  kind: kind,
-  open: open,
-  query: query,
-  after: after,
-);
+Future<GhPage> githubList({required GhRepo repo, required GhKind kind, required bool open, required String query, String? after}) =>
+    RustLib.instance.api.crateApiGithubGithubList(repo: repo, kind: kind, open: open, query: query, after: after);
 
 /// The page of one pull request or issue. `with_labels` also reads the
 /// repository's labels, for the label picker.
-Future<GhOpened> githubOpen({
-  required GhRepo repo,
-  required GhKind kind,
-  required int number,
-  required bool withLabels,
-}) => RustLib.instance.api.crateApiGithubGithubOpen(
-  repo: repo,
-  kind: kind,
-  number: number,
-  withLabels: withLabels,
-);
+Future<GhOpened> githubOpen({required GhRepo repo, required GhKind kind, required int number, required bool withLabels}) =>
+    RustLib.instance.api.crateApiGithubGithubOpen(repo: repo, kind: kind, number: number, withLabels: withLabels);
 
-Future<List<GhCommit>> githubCommits({
-  required GhRepo repo,
-  required int number,
-}) => RustLib.instance.api.crateApiGithubGithubCommits(
-  repo: repo,
-  number: number,
-);
+Future<List<GhCommit>> githubCommits({required GhRepo repo, required int number}) =>
+    RustLib.instance.api.crateApiGithubGithubCommits(repo: repo, number: number);
 
 /// What a pull request changes, file by file.
-Future<List<FileDiff>> githubDiff({
-  required GhRepo repo,
-  required int number,
-}) => RustLib.instance.api.crateApiGithubGithubDiff(repo: repo, number: number);
+Future<List<FileDiff>> githubDiff({required GhRepo repo, required int number}) => RustLib.instance.api.crateApiGithubGithubDiff(repo: repo, number: number);
 
 /// People to offer after an `@`, by what was typed so far.
-Future<List<GhPerson>> githubMentionable({
-  required GhRepo repo,
-  required String query,
-}) => RustLib.instance.api.crateApiGithubGithubMentionable(
-  repo: repo,
-  query: query,
-);
+Future<List<GhPerson>> githubMentionable({required GhRepo repo, required String query}) =>
+    RustLib.instance.api.crateApiGithubGithubMentionable(repo: repo, query: query);
 
 /// Someone's GitHub profile. It is public, so it shows without GitHub's
 /// access too.
-Future<GhProfile> githubProfile({required String login}) =>
-    RustLib.instance.api.crateApiGithubGithubProfile(login: login);
+Future<GhProfile> githubProfile({required String login}) => RustLib.instance.api.crateApiGithubGithubProfile(login: login);
 
 /// A profile picture, small. Only GitHub's picture host is asked, and
 /// without the token.
-Future<Uint8List?> githubAvatar({required String url}) =>
-    RustLib.instance.api.crateApiGithubGithubAvatar(url: url);
+Future<Uint8List?> githubAvatar({required String url}) => RustLib.instance.api.crateApiGithubGithubAvatar(url: url);
 
-Future<void> githubComment({
-  required GhRepo repo,
-  required int number,
-  required String body,
-}) => RustLib.instance.api.crateApiGithubGithubComment(
-  repo: repo,
-  number: number,
-  body: body,
-);
+Future<void> githubComment({required GhRepo repo, required int number, required String body}) =>
+    RustLib.instance.api.crateApiGithubGithubComment(repo: repo, number: number, body: body);
 
 /// Closes or reopens, after sending `comment` when there is one.
-Future<void> githubSetOpen({
-  required GhRepo repo,
-  required int number,
-  required bool open,
-  required bool notPlanned,
-  required String comment,
-}) => RustLib.instance.api.crateApiGithubGithubSetOpen(
-  repo: repo,
-  number: number,
-  open: open,
-  notPlanned: notPlanned,
-  comment: comment,
-);
+Future<void> githubSetOpen({required GhRepo repo, required int number, required bool open, required bool notPlanned, required String comment}) =>
+    RustLib.instance.api.crateApiGithubGithubSetOpen(repo: repo, number: number, open: open, notPlanned: notPlanned, comment: comment);
 
-Future<void> githubRename({
-  required GhRepo repo,
-  required int number,
-  required String title,
-}) => RustLib.instance.api.crateApiGithubGithubRename(
-  repo: repo,
-  number: number,
-  title: title,
-);
+Future<void> githubRename({required GhRepo repo, required int number, required String title}) =>
+    RustLib.instance.api.crateApiGithubGithubRename(repo: repo, number: number, title: title);
 
 /// Merges a pull request whose newest commit is still `sha`.
-Future<void> githubMerge({
-  required GhRepo repo,
-  required int number,
-  required GhMerge method,
-  required String sha,
-}) => RustLib.instance.api.crateApiGithubGithubMerge(
-  repo: repo,
-  number: number,
-  method: method,
-  sha: sha,
-);
+Future<void> githubMerge({required GhRepo repo, required int number, required GhMerge method, required String sha}) =>
+    RustLib.instance.api.crateApiGithubGithubMerge(repo: repo, number: number, method: method, sha: sha);
 
 /// Takes a pull request out of draft.
-Future<void> githubReadyForReview({required String nodeId}) =>
-    RustLib.instance.api.crateApiGithubGithubReadyForReview(nodeId: nodeId);
+Future<void> githubReadyForReview({required String nodeId}) => RustLib.instance.api.crateApiGithubGithubReadyForReview(nodeId: nodeId);
 
-Future<void> githubDeleteBranch({
-  required GhRepo repo,
-  required String branch,
-}) => RustLib.instance.api.crateApiGithubGithubDeleteBranch(
-  repo: repo,
-  branch: branch,
-);
+Future<void> githubDeleteBranch({required GhRepo repo, required String branch}) =>
+    RustLib.instance.api.crateApiGithubGithubDeleteBranch(repo: repo, branch: branch);
 
-Future<void> githubReview({
-  required GhRepo repo,
-  required int number,
-  required GhReview event,
-  required String body,
-}) => RustLib.instance.api.crateApiGithubGithubReview(
-  repo: repo,
-  number: number,
-  event: event,
-  body: body,
-);
+Future<void> githubReview({required GhRepo repo, required int number, required GhReview event, required String body}) =>
+    RustLib.instance.api.crateApiGithubGithubReview(repo: repo, number: number, event: event, body: body);
 
-Future<void> githubSetLabels({
-  required GhRepo repo,
-  required int number,
-  required List<String> names,
-}) => RustLib.instance.api.crateApiGithubGithubSetLabels(
-  repo: repo,
-  number: number,
-  names: names,
-);
+Future<void> githubSetLabels({required GhRepo repo, required int number, required List<String> names}) =>
+    RustLib.instance.api.crateApiGithubGithubSetLabels(repo: repo, number: number, names: names);
 
 /// Opens a new issue and gives its number.
-Future<int> githubCreateIssue({
-  required GhRepo repo,
-  required String title,
-  required String body,
-}) => RustLib.instance.api.crateApiGithubGithubCreateIssue(
-  repo: repo,
-  title: title,
-  body: body,
-);
+Future<int> githubCreateIssue({required GhRepo repo, required String title, required String body}) =>
+    RustLib.instance.api.crateApiGithubGithubCreateIssue(repo: repo, title: title, body: body);
 
 class GhBranch {
   final String name;
@@ -210,26 +106,15 @@ class GhBranch {
   /// The repository it is in, as `owner/name`. None when that is gone.
   final String? repo;
 
-  const GhBranch({
-    required this.name,
-    required this.label,
-    required this.sha,
-    this.repo,
-  });
+  const GhBranch({required this.name, required this.label, required this.sha, this.repo});
 
   @override
-  int get hashCode =>
-      name.hashCode ^ label.hashCode ^ sha.hashCode ^ repo.hashCode;
+  int get hashCode => name.hashCode ^ label.hashCode ^ sha.hashCode ^ repo.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GhBranch &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          label == other.label &&
-          sha == other.sha &&
-          repo == other.repo;
+      other is GhBranch && runtimeType == other.runtimeType && name == other.name && label == other.label && sha == other.sha && repo == other.repo;
 }
 
 class GhCheck {
@@ -240,26 +125,15 @@ class GhCheck {
   final String? detail;
   final String? url;
 
-  const GhCheck({
-    required this.name,
-    required this.result,
-    this.detail,
-    this.url,
-  });
+  const GhCheck({required this.name, required this.result, this.detail, this.url});
 
   @override
-  int get hashCode =>
-      name.hashCode ^ result.hashCode ^ detail.hashCode ^ url.hashCode;
+  int get hashCode => name.hashCode ^ result.hashCode ^ detail.hashCode ^ url.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GhCheck &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          result == other.result &&
-          detail == other.detail &&
-          url == other.url;
+      other is GhCheck && runtimeType == other.runtimeType && name == other.name && result == other.result && detail == other.detail && url == other.url;
 }
 
 class GhCommit {
@@ -269,21 +143,10 @@ class GhCommit {
   final String? avatar;
   final String at;
 
-  const GhCommit({
-    required this.sha,
-    required this.message,
-    required this.author,
-    this.avatar,
-    required this.at,
-  });
+  const GhCommit({required this.sha, required this.message, required this.author, this.avatar, required this.at});
 
   @override
-  int get hashCode =>
-      sha.hashCode ^
-      message.hashCode ^
-      author.hashCode ^
-      avatar.hashCode ^
-      at.hashCode;
+  int get hashCode => sha.hashCode ^ message.hashCode ^ author.hashCode ^ avatar.hashCode ^ at.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -427,12 +290,7 @@ class GhDetail {
 sealed class GhEvent with _$GhEvent {
   const GhEvent._();
 
-  const factory GhEvent.comment({
-    required int id,
-    required GhUser author,
-    required String body,
-    required String at,
-  }) = GhEvent_Comment;
+  const factory GhEvent.comment({required int id, required GhUser author, required String body, required String at}) = GhEvent_Comment;
   const factory GhEvent.review({
     required int id,
     required GhUser author,
@@ -445,12 +303,7 @@ sealed class GhEvent with _$GhEvent {
     /// Comments on lines of the diff, with their file.
     required List<GhLineComment> comments,
   }) = GhEvent_Review;
-  const factory GhEvent.commit({
-    required String sha,
-    required String message,
-    required String author,
-    required String at,
-  }) = GhEvent_Commit;
+  const factory GhEvent.commit({required String sha, required String message, required String author, required String at}) = GhEvent_Commit;
 
   /// Anything else, told in a line like "added the bug label".
   const factory GhEvent.note({
@@ -554,11 +407,7 @@ class GhLabel {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GhLabel &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          color == other.color;
+      identical(this, other) || other is GhLabel && runtimeType == other.runtimeType && name == other.name && color == other.color;
 }
 
 class GhLineComment {
@@ -567,26 +416,15 @@ class GhLineComment {
   final String body;
   final GhUser user;
 
-  const GhLineComment({
-    required this.path,
-    this.line,
-    required this.body,
-    required this.user,
-  });
+  const GhLineComment({required this.path, this.line, required this.body, required this.user});
 
   @override
-  int get hashCode =>
-      path.hashCode ^ line.hashCode ^ body.hashCode ^ user.hashCode;
+  int get hashCode => path.hashCode ^ line.hashCode ^ body.hashCode ^ user.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GhLineComment &&
-          runtimeType == other.runtimeType &&
-          path == other.path &&
-          line == other.line &&
-          body == other.body &&
-          user == other.user;
+      other is GhLineComment && runtimeType == other.runtimeType && path == other.path && line == other.line && body == other.body && user == other.user;
 }
 
 enum GhMerge { merge, squash, rebase }
@@ -601,21 +439,10 @@ class GhOpened {
   /// The repository's labels, when asked for and the user may set them.
   final List<GhLabel> repoLabels;
 
-  const GhOpened({
-    required this.detail,
-    required this.info,
-    required this.events,
-    required this.checks,
-    required this.repoLabels,
-  });
+  const GhOpened({required this.detail, required this.info, required this.events, required this.checks, required this.repoLabels});
 
   @override
-  int get hashCode =>
-      detail.hashCode ^
-      info.hashCode ^
-      events.hashCode ^
-      checks.hashCode ^
-      repoLabels.hashCode;
+  int get hashCode => detail.hashCode ^ info.hashCode ^ events.hashCode ^ checks.hashCode ^ repoLabels.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -637,26 +464,15 @@ class GhPage {
   /// Where the next page starts, when there is one.
   final String? next;
 
-  const GhPage({
-    required this.items,
-    required this.open,
-    required this.closed,
-    this.next,
-  });
+  const GhPage({required this.items, required this.open, required this.closed, this.next});
 
   @override
-  int get hashCode =>
-      items.hashCode ^ open.hashCode ^ closed.hashCode ^ next.hashCode;
+  int get hashCode => items.hashCode ^ open.hashCode ^ closed.hashCode ^ next.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GhPage &&
-          runtimeType == other.runtimeType &&
-          items == other.items &&
-          open == other.open &&
-          closed == other.closed &&
-          next == other.next;
+      other is GhPage && runtimeType == other.runtimeType && items == other.items && open == other.open && closed == other.closed && next == other.next;
 }
 
 /// Someone who can be @mentioned.
@@ -673,11 +489,7 @@ class GhPerson {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GhPerson &&
-          runtimeType == other.runtimeType &&
-          login == other.login &&
-          name == other.name &&
-          avatarUrl == other.avatarUrl;
+      other is GhPerson && runtimeType == other.runtimeType && login == other.login && name == other.name && avatarUrl == other.avatarUrl;
 }
 
 /// What a GitHub profile page shows.
@@ -758,12 +570,7 @@ class GhRepo {
   int get hashCode => owner.hashCode ^ name.hashCode;
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GhRepo &&
-          runtimeType == other.runtimeType &&
-          owner == other.owner &&
-          name == other.name;
+  bool operator ==(Object other) => identical(this, other) || other is GhRepo && runtimeType == other.runtimeType && owner == other.owner && name == other.name;
 }
 
 /// What the signed-in user may do in the repository, and how it merges.
@@ -774,21 +581,10 @@ class GhRepoInfo {
   final bool rebase;
   final bool deleteBranchOnMerge;
 
-  const GhRepoInfo({
-    required this.canPush,
-    required this.mergeCommit,
-    required this.squash,
-    required this.rebase,
-    required this.deleteBranchOnMerge,
-  });
+  const GhRepoInfo({required this.canPush, required this.mergeCommit, required this.squash, required this.rebase, required this.deleteBranchOnMerge});
 
   @override
-  int get hashCode =>
-      canPush.hashCode ^
-      mergeCommit.hashCode ^
-      squash.hashCode ^
-      rebase.hashCode ^
-      deleteBranchOnMerge.hashCode;
+  int get hashCode => canPush.hashCode ^ mergeCommit.hashCode ^ squash.hashCode ^ rebase.hashCode ^ deleteBranchOnMerge.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -812,23 +608,14 @@ class GhSummary {
   final int pulls;
   final int issues;
 
-  const GhSummary({
-    required this.repo,
-    required this.pulls,
-    required this.issues,
-  });
+  const GhSummary({required this.repo, required this.pulls, required this.issues});
 
   @override
   int get hashCode => repo.hashCode ^ pulls.hashCode ^ issues.hashCode;
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GhSummary &&
-          runtimeType == other.runtimeType &&
-          repo == other.repo &&
-          pulls == other.pulls &&
-          issues == other.issues;
+      identical(this, other) || other is GhSummary && runtimeType == other.runtimeType && repo == other.repo && pulls == other.pulls && issues == other.issues;
 }
 
 class GhUser {
@@ -842,9 +629,5 @@ class GhUser {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GhUser &&
-          runtimeType == other.runtimeType &&
-          login == other.login &&
-          avatarUrl == other.avatarUrl;
+      identical(this, other) || other is GhUser && runtimeType == other.runtimeType && login == other.login && avatarUrl == other.avatarUrl;
 }

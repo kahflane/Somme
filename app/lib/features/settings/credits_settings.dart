@@ -131,6 +131,7 @@ class _CreditRow extends StatelessWidget {
       onTap: () => launchUrl(Uri.parse(credit.link)),
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         height: tall ? 36 : 30,
         padding: EdgeInsets.symmetric(horizontal: tall ? 12 : 9),
         decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(tall ? 0 : 7)),

@@ -10,10 +10,7 @@ part 'board.freezed.dart';
 
 /// Asks the model picked for writing to draw on a board. `system` says how
 /// to answer; `prompt` is the request, with what it is about.
-Stream<BoardAiEvent> boardAi({
-  required String system,
-  required String prompt,
-}) => RustLib.instance.api.crateApiBoardBoardAi(system: system, prompt: prompt);
+Stream<BoardAiEvent> boardAi({required String system, required String prompt}) => RustLib.instance.api.crateApiBoardBoardAi(system: system, prompt: prompt);
 
 /// Stops the board request being answered.
 Future<void> boardAiStop() => RustLib.instance.api.crateApiBoardBoardAiStop();

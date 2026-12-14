@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
 import '../../widgets/menu.dart';
@@ -34,7 +34,7 @@ class BarButton extends StatelessWidget {
         onTap: onTap,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           width: size,
           height: size,
           decoration: BoxDecoration(
@@ -68,23 +68,23 @@ class ToolPalette extends StatelessWidget {
   final String Function(String key) keys;
 
   static const shapes = [
-    ('round', 'Rounded', LucideIcons.squareRoundCorner),
-    ('rect', 'Rectangle', LucideIcons.square),
-    ('ellipse', 'Ellipse', LucideIcons.circle),
-    ('diamond', 'Diamond', LucideIcons.diamond),
-    ('triangle', 'Triangle', LucideIcons.triangle),
-    ('hexagon', 'Hexagon', LucideIcons.hexagon),
-    ('parallelogram', 'Slanted', LucideIcons.rectangleHorizontal),
-    ('cylinder', 'Database', LucideIcons.database),
-    ('star', 'Star', LucideIcons.star),
+    ('round', 'Rounded', LucideIcons300.squareRoundCorner),
+    ('rect', 'Rectangle', LucideIcons300.square),
+    ('ellipse', 'Ellipse', LucideIcons300.circle),
+    ('diamond', 'Diamond', LucideIcons300.diamond),
+    ('triangle', 'Triangle', LucideIcons300.triangle),
+    ('hexagon', 'Hexagon', LucideIcons300.hexagon),
+    ('parallelogram', 'Slanted', LucideIcons300.rectangleHorizontal),
+    ('cylinder', 'Database', LucideIcons300.database),
+    ('star', 'Star', LucideIcons300.star),
   ];
 
   static const presets = [
-    ('slide', 'Slide 16:9', LucideIcons.presentation),
-    ('phone', 'Phone', LucideIcons.smartphone),
-    ('tablet', 'Tablet', LucideIcons.tablet),
-    ('browser', 'Browser', LucideIcons.appWindow),
-    ('desktop', 'Desktop', LucideIcons.monitor),
+    ('slide', 'Slide 16:9', LucideIcons300.presentation),
+    ('phone', 'Phone', LucideIcons300.smartphone),
+    ('tablet', 'Tablet', LucideIcons300.tablet),
+    ('browser', 'Browser', LucideIcons300.appWindow),
+    ('desktop', 'Desktop', LucideIcons300.monitor),
   ];
 
   @override
@@ -99,11 +99,11 @@ class ToolPalette extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          b(BoardTool.select, LucideIcons.mousePointer2, 'Select', 'V'),
-          b(BoardTool.hand, LucideIcons.hand, 'Move the board', 'H'),
+          b(BoardTool.select, LucideIcons300.mousePointer2, 'Select', 'V'),
+          b(BoardTool.hand, LucideIcons300.hand, 'Move the board', 'H'),
           const _Gap(),
-          b(BoardTool.sticky, LucideIcons.stickyNote, 'Sticky note', 'N'),
-          b(BoardTool.text, LucideIcons.type, 'Text', 'T'),
+          b(BoardTool.sticky, LucideIcons300.stickyNote, 'Sticky note', 'N'),
+          b(BoardTool.text, LucideIcons300.type, 'Text', 'T'),
           Builder(
             builder: (context) => _WithMenu(
               tool: b(BoardTool.shape, shapes.firstWhere((s) => s.$1 == board.nextShape, orElse: () => shapes.first).$3, 'Shape', 'R'),
@@ -127,9 +127,9 @@ class ToolPalette extends StatelessWidget {
               ),
             ),
           ),
-          b(BoardTool.arrow, LucideIcons.moveUpRight, 'Arrow', 'A'),
+          b(BoardTool.arrow, LucideIcons300.moveUpRight, 'Arrow', 'A'),
           BarButton(
-            icon: board.penKind == 'marker' ? LucideIcons.highlighter : (board.penKind == 'eraser' ? LucideIcons.eraser : LucideIcons.penLine),
+            icon: board.penKind == 'marker' ? LucideIcons300.highlighter : (board.penKind == 'eraser' ? LucideIcons300.eraser : LucideIcons300.penLine),
             label: 'Draw  (P)',
             on: tool == BoardTool.pen,
             onTap: () {
@@ -137,15 +137,15 @@ class ToolPalette extends StatelessWidget {
               board.tool = BoardTool.pen;
             },
           ),
-          BarButton(icon: LucideIcons.imagePlus, label: 'Picture  (I)', onTap: onImage),
+          BarButton(icon: LucideIcons300.imagePlus, label: 'Picture  (I)', onTap: onImage),
           const _Gap(),
-          b(BoardTool.mind, LucideIcons.network, 'Mind map', 'M'),
-          b(BoardTool.table, LucideIcons.table, 'Table', 'G'),
-          b(BoardTool.chart, LucideIcons.chartColumn, 'Chart', 'C'),
+          b(BoardTool.mind, LucideIcons300.network, 'Mind map', 'M'),
+          b(BoardTool.table, LucideIcons300.table, 'Table', 'G'),
+          b(BoardTool.chart, LucideIcons300.chartColumn, 'Chart', 'C'),
           const _Gap(),
           Builder(
             builder: (context) => _WithMenu(
-              tool: b(BoardTool.frame, LucideIcons.frame, 'Frame, a slide', 'F'),
+              tool: b(BoardTool.frame, LucideIcons300.frame, 'Frame, a slide', 'F'),
               label: 'Pick a frame size',
               onMenu: () => showPopMenuBelow(
                 context,
@@ -168,7 +168,7 @@ class ToolPalette extends StatelessWidget {
           ),
           Builder(
             builder: (context) => _WithMenu(
-              tool: b(BoardTool.widget, LucideIcons.layoutTemplate, 'Wireframe', 'W'),
+              tool: b(BoardTool.widget, LucideIcons300.layoutTemplate, 'Wireframe', 'W'),
               label: 'Pick a part',
               onMenu: () => showPopMenuBelow(
                 context,
@@ -190,7 +190,7 @@ class ToolPalette extends StatelessWidget {
             ),
           ),
           const _Gap(),
-          BarButton(icon: LucideIcons.sparkles, label: 'Draw with AI  (${keys('J')})', onTap: onAi, color: context.tk.accentText),
+          BarButton(icon: LucideIcons300.sparkles, label: 'Draw with AI  (${keys('J')})', onTap: onAi, color: context.tk.accentText),
         ],
       ),
     );
@@ -223,7 +223,7 @@ class _WithMenu extends StatelessWidget {
                 cursor: SystemMouseCursors.click,
                 child: Padding(
                   padding: const EdgeInsets.all(2),
-                  child: Icon(LucideIcons.chevronDown, size: 9, color: t.t2),
+                  child: Icon(LucideIcons300.chevronDown, size: 9, color: t.t2),
                 ),
               ),
             ),
@@ -263,7 +263,7 @@ class ZoomControl extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          BarButton(icon: LucideIcons.minus, label: 'Smaller', size: 28, iconSize: 14, onTap: () => onZoom(zoom / 1.25)),
+          BarButton(icon: LucideIcons300.minus, label: 'Smaller', size: 28, iconSize: 14, onTap: () => onZoom(zoom / 1.25)),
           Tooltip(
             message: 'Actual size',
             waitDuration: const Duration(milliseconds: 500),
@@ -280,9 +280,9 @@ class ZoomControl extends StatelessWidget {
               ),
             ),
           ),
-          BarButton(icon: LucideIcons.plus, label: 'Bigger', size: 28, iconSize: 14, onTap: () => onZoom(zoom * 1.25)),
-          BarButton(icon: LucideIcons.scan, label: 'Fit everything  (⇧1)', size: 28, iconSize: 14, onTap: onFit),
-          BarButton(icon: LucideIcons.map, label: '${mapOn ? 'Hide' : 'Show'} the map  (⇧M)', size: 28, iconSize: 14, on: mapOn, onTap: onMap),
+          BarButton(icon: LucideIcons300.plus, label: 'Bigger', size: 28, iconSize: 14, onTap: () => onZoom(zoom * 1.25)),
+          BarButton(icon: LucideIcons300.scan, label: 'Fit everything  (⇧1)', size: 28, iconSize: 14, onTap: onFit),
+          BarButton(icon: LucideIcons300.map, label: '${mapOn ? 'Hide' : 'Show'} the map  (⇧M)', size: 28, iconSize: 14, on: mapOn, onTap: onMap),
         ],
       ),
     );
@@ -313,9 +313,9 @@ class PenBar extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           for (final (kind, icon, label) in const [
-            ('pen', LucideIcons.penLine, 'Pen  (P)'),
-            ('marker', LucideIcons.highlighter, 'Highlighter'),
-            ('eraser', LucideIcons.eraser, 'Eraser  (E)'),
+            ('pen', LucideIcons300.penLine, 'Pen  (P)'),
+            ('marker', LucideIcons300.highlighter, 'Highlighter'),
+            ('eraser', LucideIcons300.eraser, 'Eraser  (E)'),
           ])
             BarButton(icon: icon, label: label, size: 30, iconSize: 15, on: board.penKind == kind, onTap: () => set(() => board.penKind = kind)),
           const _Gap(),
@@ -337,6 +337,7 @@ class PenBar extends StatelessWidget {
                   child: Center(
                     child: AnimatedContainer(
                       duration: Motion.fast,
+                      curve: Motion.smooth,
                       width: board.penColor == c ? 20 : (s.hovered ? 18 : 16),
                       height: board.penColor == c ? 20 : (s.hovered ? 18 : 16),
                       decoration: BoxDecoration(
@@ -359,6 +360,7 @@ class PenBar extends StatelessWidget {
               onTap: () => set(() => board.penWidth = w),
               builder: (context, s) => AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 width: 30,
                 height: 30,
                 decoration: BoxDecoration(

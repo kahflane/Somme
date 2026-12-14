@@ -109,11 +109,19 @@ class NativeBits: NSObject {
         result(nil)
       case "pasteImage":
         result(self?.pastedImage())
+      case "reduceMotion":
+        result(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
       default:
         result(FlutterMethodNotImplemented)
       }
     }
     self.channel = channel
+    // The app follows "Reduce motion" when it is turned on or off.
+    NSWorkspace.shared.notificationCenter.addObserver(
+      forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main
+    ) { [weak self] _ in
+      self?.channel?.invokeMethod("reduceMotion", arguments: NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+    }
   }
 
   /// The picture on the clipboard, for a board: an image file copied in

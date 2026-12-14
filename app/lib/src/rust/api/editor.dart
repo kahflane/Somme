@@ -14,143 +14,90 @@ part 'editor.freezed.dart';
 /// The disk a terminal's shell runs on, as a number to open its files with:
 /// 0 for this computer. The number stays good after the terminal closes, so
 /// a file from it can still be saved, until [`editor_disk_close`].
-Future<int> editorDisk({required int term}) =>
-    RustLib.instance.api.crateApiEditorEditorDisk(term: term);
+Future<int> editorDisk({required int term}) => RustLib.instance.api.crateApiEditorEditorDisk(term: term);
 
 /// Lets go of a server once no editor shows a file from it.
-void editorDiskClose({required int disk}) =>
-    RustLib.instance.api.crateApiEditorEditorDiskClose(disk: disk);
+void editorDiskClose({required int disk}) => RustLib.instance.api.crateApiEditorEditorDiskClose(disk: disk);
 
 /// Reads a file as text. With `sudo` it is read as root on the server, with
 /// the user's sudo `password` when sudo asked for one.
-Future<FileDoc> editorRead({
-  required int disk,
-  required String path,
-  required bool sudo,
-  String? password,
-}) => RustLib.instance.api.crateApiEditorEditorRead(
-  disk: disk,
-  path: path,
-  sudo: sudo,
-  password: password,
-);
+Future<FileDoc> editorRead({required int disk, required String path, required bool sudo, String? password}) =>
+    RustLib.instance.api.crateApiEditorEditorRead(disk: disk, path: path, sudo: sudo, password: password);
 
 /// Saves a file's text. With `sudo` it is written as root on the server.
-Future<void> editorWrite({
-  required int disk,
-  required String path,
-  required String text,
-  required bool sudo,
-  String? password,
-}) => RustLib.instance.api.crateApiEditorEditorWrite(
-  disk: disk,
-  path: path,
-  text: text,
-  sudo: sudo,
-  password: password,
-);
+Future<void> editorWrite({required int disk, required String path, required String text, required bool sudo, String? password}) =>
+    RustLib.instance.api.crateApiEditorEditorWrite(disk: disk, path: path, text: text, sudo: sudo, password: password);
 
 /// Whether a file opens in the system's app instead of the editor: images,
 /// PDFs, archives and the like.
-bool editorOpensOutside({required String path}) =>
-    RustLib.instance.api.crateApiEditorEditorOpensOutside(path: path);
+bool editorOpensOutside({required String path}) => RustLib.instance.api.crateApiEditorEditorOpensOutside(path: path);
 
 /// A copy of a file on this computer, for the system's app to open. A file
 /// on a server is downloaded first. Returns where the copy is.
-Future<String> editorLocalCopy({required int disk, required String path}) =>
-    RustLib.instance.api.crateApiEditorEditorLocalCopy(disk: disk, path: path);
+Future<String> editorLocalCopy({required int disk, required String path}) => RustLib.instance.api.crateApiEditorEditorLocalCopy(disk: disk, path: path);
 
 /// Whether the lines of a file end in more than one way (`\r\n` and `\n`,
 /// say). Such a file is saved through [`editor_keep_endings`].
-bool editorMixedEndings({required String text}) =>
-    RustLib.instance.api.crateApiEditorEditorMixedEndings(text: text);
+bool editorMixedEndings({required String text}) => RustLib.instance.api.crateApiEditorEditorMixedEndings(text: text);
 
 /// The edited text with the line endings the file had when it was read:
 /// lines nobody touched keep their own. `original` is the text as read.
-Future<String> editorKeepEndings({
-  required String original,
-  required String edited,
-}) => RustLib.instance.api.crateApiEditorEditorKeepEndings(
-  original: original,
-  edited: edited,
-);
+Future<String> editorKeepEndings({required String original, required String edited}) =>
+    RustLib.instance.api.crateApiEditorEditorKeepEndings(original: original, edited: edited);
 
 /// Makes a new empty file that is not saved anywhere yet. It is kept in the
 /// app's own folder, so its text is still there after a restart.
-Future<String> editorScratchNew() =>
-    RustLib.instance.api.crateApiEditorEditorScratchNew();
+Future<String> editorScratchNew() => RustLib.instance.api.crateApiEditorEditorScratchNew();
 
 /// Whether a file is one of the app's own, not saved anywhere yet.
-bool editorIsScratch({required String path}) =>
-    RustLib.instance.api.crateApiEditorEditorIsScratch(path: path);
+bool editorIsScratch({required String path}) => RustLib.instance.api.crateApiEditorEditorIsScratch(path: path);
 
 /// Throws a not-saved-anywhere file away, when its tab is closed.
-Future<void> editorScratchDrop({required String path}) =>
-    RustLib.instance.api.crateApiEditorEditorScratchDrop(path: path);
+Future<void> editorScratchDrop({required String path}) => RustLib.instance.api.crateApiEditorEditorScratchDrop(path: path);
 
 /// The files on this computer to open again in their own tabs.
-Future<List<OpenEntry>> editorOpenList() =>
-    RustLib.instance.api.crateApiEditorEditorOpenList();
+Future<List<OpenEntry>> editorOpenList() => RustLib.instance.api.crateApiEditorEditorOpenList();
 
-Future<void> editorOpenListSave({required List<OpenEntry> entries}) =>
-    RustLib.instance.api.crateApiEditorEditorOpenListSave(entries: entries);
+Future<void> editorOpenListSave({required List<OpenEntry> entries}) => RustLib.instance.api.crateApiEditorEditorOpenListSave(entries: entries);
 
 /// The text after the tool, or why the tool can't change it. A whole big
 /// file takes a while, so this does not hold up the screen.
-Future<String> editorTool({required TextTool tool, required String text}) =>
-    RustLib.instance.api.crateApiEditorEditorTool(tool: tool, text: text);
+Future<String> editorTool({required TextTool tool, required String text}) => RustLib.instance.api.crateApiEditorEditorTool(tool: tool, text: text);
 
 /// Blames the file at `path` on this computer as it reads now, saved or
 /// not. None when the file is not in a repo, not committed, or too long.
-Future<Blame?> editorBlame({required String path, required String text}) =>
-    RustLib.instance.api.crateApiEditorEditorBlame(path: path, text: text);
+Future<Blame?> editorBlame({required String path, required String text}) => RustLib.instance.api.crateApiEditorEditorBlame(path: path, text: text);
 
 /// Runs a jq filter over JSON or JSON Lines text. `run` names it for
 /// [`editor_jq_stop`]. A filter that is not valid comes back as an error
 /// of kind `jq`, and a stopped one as `stopped`.
-Future<JqOutcome> editorJq({
-  required int run,
-  required String filter,
-  required String input,
-  required bool slurp,
-}) => RustLib.instance.api.crateApiEditorEditorJq(
-  run: run,
-  filter: filter,
-  input: input,
-  slurp: slurp,
-);
+Future<JqOutcome> editorJq({required int run, required String filter, required String input, required bool slurp}) =>
+    RustLib.instance.api.crateApiEditorEditorJq(run: run, filter: filter, input: input, slurp: slurp);
 
 /// Tells a running filter to stop.
-void editorJqStop({required int run}) =>
-    RustLib.instance.api.crateApiEditorEditorJqStop(run: run);
+void editorJqStop({required int run}) => RustLib.instance.api.crateApiEditorEditorJqStop(run: run);
 
 /// Splits a Markdown file into the blocks its preview shows and edits.
-Future<MdDoc> editorMdParse({required String text}) =>
-    RustLib.instance.api.crateApiEditorEditorMdParse(text: text);
+Future<MdDoc> editorMdParse({required String text}) => RustLib.instance.api.crateApiEditorEditorMdParse(text: text);
 
 /// Says where the image at `url` is, for a Markdown file in `folder`.
-MdPlace editorMdPlace({required String url, String? folder}) =>
-    RustLib.instance.api.crateApiEditorEditorMdPlace(url: url, folder: folder);
+MdPlace editorMdPlace({required String url, String? folder}) => RustLib.instance.api.crateApiEditorEditorMdPlace(url: url, folder: folder);
 
 /// A picture from the web, for a Markdown file or a GitHub page. Only
 /// secure addresses on the open internet are asked, and a redirect is
 /// followed only to another such address. None when it can't be shown. A
 /// test asks nothing.
-Future<Uint8List?> editorWebPicture({required String url}) =>
-    RustLib.instance.api.crateApiEditorEditorWebPicture(url: url);
+Future<Uint8List?> editorWebPicture({required String url}) => RustLib.instance.api.crateApiEditorEditorWebPicture(url: url);
 
 /// Reads an image file a Markdown file shows, from the disk that file is
 /// on. None when it can't be read or is not an image.
-Future<MdImage?> editorMdImage({required int disk, required String path}) =>
-    RustLib.instance.api.crateApiEditorEditorMdImage(disk: disk, path: path);
+Future<MdImage?> editorMdImage({required int disk, required String path}) => RustLib.instance.api.crateApiEditorEditorMdImage(disk: disk, path: path);
 
 /// The image inside a `data:` link.
-Future<MdImage?> editorMdInline({required String url}) =>
-    RustLib.instance.api.crateApiEditorEditorMdInline(url: url);
+Future<MdImage?> editorMdInline({required String url}) => RustLib.instance.api.crateApiEditorEditorMdInline(url: url);
 
 /// Draws a Mermaid diagram. A diagram that can't be drawn says why.
-Future<MdDiagram> editorMermaid({required String code, required bool dark}) =>
-    RustLib.instance.api.crateApiEditorEditorMermaid(code: code, dark: dark);
+Future<MdDiagram> editorMermaid({required String code, required bool dark}) => RustLib.instance.api.crateApiEditorEditorMermaid(code: code, dark: dark);
 
 /// Who last changed each line of a file, as git tells it.
 class Blame {
@@ -167,11 +114,7 @@ class Blame {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Blame &&
-          runtimeType == other.runtimeType &&
-          changes == other.changes &&
-          lines == other.lines;
+      identical(this, other) || other is Blame && runtimeType == other.runtimeType && changes == other.changes && lines == other.lines;
 }
 
 /// One commit that some lines of a file come from.
@@ -184,26 +127,15 @@ class BlameChange {
   final int time;
   final String summary;
 
-  const BlameChange({
-    this.sha,
-    required this.author,
-    required this.time,
-    required this.summary,
-  });
+  const BlameChange({this.sha, required this.author, required this.time, required this.summary});
 
   @override
-  int get hashCode =>
-      sha.hashCode ^ author.hashCode ^ time.hashCode ^ summary.hashCode;
+  int get hashCode => sha.hashCode ^ author.hashCode ^ time.hashCode ^ summary.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is BlameChange &&
-          runtimeType == other.runtimeType &&
-          sha == other.sha &&
-          author == other.author &&
-          time == other.time &&
-          summary == other.summary;
+      other is BlameChange && runtimeType == other.runtimeType && sha == other.sha && author == other.author && time == other.time && summary == other.summary;
 }
 
 /// A file's text, ready for the editor.
@@ -221,12 +153,7 @@ class FileDoc {
   int get hashCode => text.hashCode ^ big.hashCode;
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is FileDoc &&
-          runtimeType == other.runtimeType &&
-          text == other.text &&
-          big == other.big;
+  bool operator ==(Object other) => identical(this, other) || other is FileDoc && runtimeType == other.runtimeType && text == other.text && big == other.big;
 }
 
 /// What a jq filter gave.
@@ -242,21 +169,10 @@ class JqOutcome {
   final String? error;
   final int errors;
 
-  const JqOutcome({
-    required this.text,
-    required this.count,
-    required this.cut,
-    this.error,
-    required this.errors,
-  });
+  const JqOutcome({required this.text, required this.count, required this.cut, this.error, required this.errors});
 
   @override
-  int get hashCode =>
-      text.hashCode ^
-      count.hashCode ^
-      cut.hashCode ^
-      error.hashCode ^
-      errors.hashCode;
+  int get hashCode => text.hashCode ^ count.hashCode ^ cut.hashCode ^ error.hashCode ^ errors.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -281,26 +197,15 @@ class MdBlock {
   /// What to show, which may differ from the source, as for front matter.
   final String text;
 
-  const MdBlock({
-    required this.start,
-    required this.end,
-    required this.kind,
-    required this.text,
-  });
+  const MdBlock({required this.start, required this.end, required this.kind, required this.text});
 
   @override
-  int get hashCode =>
-      start.hashCode ^ end.hashCode ^ kind.hashCode ^ text.hashCode;
+  int get hashCode => start.hashCode ^ end.hashCode ^ kind.hashCode ^ text.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is MdBlock &&
-          runtimeType == other.runtimeType &&
-          start == other.start &&
-          end == other.end &&
-          kind == other.kind &&
-          text == other.text;
+      other is MdBlock && runtimeType == other.runtimeType && start == other.start && end == other.end && kind == other.kind && text == other.text;
 }
 
 /// A Mermaid diagram as a picture.
@@ -311,23 +216,14 @@ class MdDiagram {
   final double width;
   final double height;
 
-  const MdDiagram({
-    required this.png,
-    required this.width,
-    required this.height,
-  });
+  const MdDiagram({required this.png, required this.width, required this.height});
 
   @override
   int get hashCode => png.hashCode ^ width.hashCode ^ height.hashCode;
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MdDiagram &&
-          runtimeType == other.runtimeType &&
-          png == other.png &&
-          width == other.width &&
-          height == other.height;
+      identical(this, other) || other is MdDiagram && runtimeType == other.runtimeType && png == other.png && width == other.width && height == other.height;
 }
 
 class MdDoc {
@@ -344,11 +240,7 @@ class MdDoc {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MdDoc &&
-          runtimeType == other.runtimeType &&
-          blocks == other.blocks &&
-          definitions == other.definitions;
+      identical(this, other) || other is MdDoc && runtimeType == other.runtimeType && blocks == other.blocks && definitions == other.definitions;
 }
 
 /// An image's bytes, and whether it is drawn with lines (SVG) or with dots.
@@ -363,11 +255,7 @@ class MdImage {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MdImage &&
-          runtimeType == other.runtimeType &&
-          bytes == other.bytes &&
-          drawn == other.drawn;
+      identical(this, other) || other is MdImage && runtimeType == other.runtimeType && bytes == other.bytes && drawn == other.drawn;
 }
 
 /// How one top-level piece of a Markdown file shows in the preview.
@@ -411,19 +299,8 @@ class OpenEntry {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is OpenEntry &&
-          runtimeType == other.runtimeType &&
-          path == other.path &&
-          scratch == other.scratch;
+      identical(this, other) || other is OpenEntry && runtimeType == other.runtimeType && path == other.path && scratch == other.scratch;
 }
 
 /// A change the editor can make to the picked text, or to the whole file.
-enum TextTool {
-  formatJson,
-  minifyJson,
-  base64Encode,
-  base64Decode,
-  urlEncode,
-  urlDecode,
-}
+enum TextTool { formatJson, minifyJson, base64Encode, base64Decode, urlEncode, urlDecode }

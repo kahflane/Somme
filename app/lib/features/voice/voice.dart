@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -93,6 +93,7 @@ class MicChip extends StatelessWidget {
             label: 'Voice typing',
             builder: (context, s) => AnimatedContainer(
               duration: const Duration(milliseconds: 110),
+              curve: Motion.smooth,
               height: 20,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
@@ -109,7 +110,7 @@ class MicChip extends StatelessWidget {
                           const SizedBox(width: 6),
                           Text('Writing…', style: style),
                         ] else ...[
-                          Icon(LucideIcons.mic, size: 12, color: offer ? pane.accent : pane.faint),
+                          Icon(LucideIcons300.mic, size: 12, color: offer ? pane.accent : pane.faint),
                           if (share != null) ...[const SizedBox(width: 5), Text(share, style: style)],
                         ],
                       ],
@@ -225,7 +226,7 @@ class VoiceOffer extends StatelessWidget {
             const SizedBox(height: 10),
             Row(
               children: [
-                _PaneButton('Start talking', icon: LucideIcons.mic, pane: pane, primary: true, onTap: onStart),
+                _PaneButton('Start talking', icon: LucideIcons300.mic, pane: pane, primary: true, onTap: onStart),
                 const SizedBox(width: 8),
                 _PaneButton('Close', pane: pane, quiet: true, onTap: onClose),
               ],
@@ -243,7 +244,7 @@ class VoiceOffer extends StatelessWidget {
               spacing: 8,
               runSpacing: 6,
               children: [
-                _PaneButton('Download (${voice.size('best')})', icon: LucideIcons.download, pane: pane, primary: true, onTap: () => voice.download('best')),
+                _PaneButton('Download (${voice.size('best')})', icon: LucideIcons300.download, pane: pane, primary: true, onTap: () => voice.download('best')),
                 _PaneButton('Small model (${voice.size('small')})', pane: pane, onTap: () => voice.download('small')),
                 _PaneButton('Not now', pane: pane, quiet: true, onTap: onClose),
               ],
@@ -266,7 +267,7 @@ class VoiceOffer extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(LucideIcons.mic, size: 12, color: pane.dim),
+                  Icon(LucideIcons300.mic, size: 12, color: pane.dim),
                   const SizedBox(width: 6),
                   Text('Voice typing', style: small.copyWith(fontWeight: FontWeight.w600)),
                 ],
@@ -300,6 +301,7 @@ class _PaneButton extends StatelessWidget {
       label: label,
       builder: (context, s) => AnimatedContainer(
         duration: const Duration(milliseconds: 110),
+        curve: Motion.smooth,
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 10),
         decoration: BoxDecoration(
@@ -369,7 +371,7 @@ class VoiceSettings extends StatelessWidget {
           status = 'Downloaded (${voice.size(model)})';
           button = SetButton(
             'Delete',
-            icon: LucideIcons.trash2,
+            icon: LucideIcons300.trash2,
             onTap: () {
               vo.voiceDelete(name: model);
               voice.refresh();
@@ -377,7 +379,7 @@ class VoiceSettings extends StatelessWidget {
           );
         } else {
           status = 'Not downloaded (${voice.size(model)})';
-          button = SetButton('Download', icon: LucideIcons.download, primary: true, onTap: () => voice.download(model));
+          button = SetButton('Download', icon: LucideIcons300.download, primary: true, onTap: () => voice.download(model));
         }
         return SettingGroup(
           'Voice typing',

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
 import '../../widgets/pressable.dart';
@@ -40,10 +40,13 @@ class _PopoverRoute<T> extends PopupRoute<T> {
           bottom: below ? null : screen.height - anchor.top + 8,
           width: width,
           child: FadeTransition(
-            opacity: CurvedAnimation(parent: animation, curve: Motion.easeOut),
+            opacity: CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit),
             child: ScaleTransition(
               alignment: below ? Alignment.topCenter : Alignment.bottomCenter,
-              scale: Tween(begin: .96, end: 1.0).animate(CurvedAnimation(parent: animation, curve: Motion.easeOut)),
+              scale: Tween(
+                begin: Motion.reduce ? 1.0 : .96,
+                end: 1.0,
+              ).animate(CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit)),
               child: Material(type: MaterialType.transparency, child: builder(context)),
             ),
           ),
@@ -233,6 +236,7 @@ class _Segments extends StatelessWidget {
                 onTap: () => onChanged(i),
                 builder: (context, s) => AnimatedContainer(
                   duration: Motion.fast,
+                  curve: Motion.smooth,
                   decoration: BoxDecoration(
                     color: i == index ? t.segOn : Colors.transparent,
                     borderRadius: BorderRadius.circular(6),
@@ -266,7 +270,7 @@ class _SwatchRow extends StatelessWidget {
       label: label,
       pressScale: .9,
       onTap: onTap,
-      builder: (context, s) => AnimatedScale(duration: Motion.fast, scale: s.hovered ? 1.12 : 1, child: child),
+      builder: (context, s) => AnimatedScale(duration: Motion.fast, curve: Motion.smooth, scale: s.hovered ? 1.12 : 1, child: child),
     );
     final items = [
       if (none != null)
@@ -440,6 +444,7 @@ class ColorWell extends StatelessWidget {
         pressScale: .92,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           width: 30,
           height: 30,
           decoration: BoxDecoration(color: s.hovered ? t.f1 : Colors.transparent, borderRadius: BorderRadius.circular(7)),
@@ -467,7 +472,7 @@ class ColorWell extends StatelessWidget {
 
 /// Icons for what a colour goes to.
 IconData paintIcon(Paint3 p) => switch (p) {
-  Paint3.fill => LucideIcons.paintBucket,
-  Paint3.line => LucideIcons.penLine,
-  Paint3.text => LucideIcons.type,
+  Paint3.fill => LucideIcons300.paintBucket,
+  Paint3.line => LucideIcons300.penLine,
+  Paint3.text => LucideIcons300.type,
 };

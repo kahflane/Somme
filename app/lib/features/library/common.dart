@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/data.dart' as data;
@@ -76,6 +76,7 @@ class ItemRow extends StatelessWidget {
       radius: 0,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         constraints: const BoxConstraints(minHeight: 50),
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
         color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0),
@@ -109,6 +110,7 @@ class ItemRow extends StatelessWidget {
             AnimatedOpacity(
               opacity: s.hovered ? 1 : 0,
               duration: Motion.fast,
+              curve: Motion.smooth,
               child: Row(mainAxisSize: MainAxisSize.min, children: actions),
             ),
             if (trailing != null) ...[const SizedBox(width: 8), trailing!, const SizedBox(width: 4)],
@@ -171,7 +173,7 @@ class SheetBody extends StatelessWidget {
           ),
           AnimatedSize(
             duration: Motion.medium,
-            curve: Motion.easeOut,
+            curve: Motion.smooth,
             child: error == null
                 ? const SizedBox(width: double.infinity)
                 : Padding(
@@ -302,11 +304,11 @@ class PageSearch extends StatelessWidget {
           height: 28,
           radius: 8,
           padding: const EdgeInsets.only(left: 9, right: 2),
-          leading: Icon(LucideIcons.search, size: 14, color: t.t2),
+          leading: Icon(LucideIcons300.search, size: 14, color: t.t2),
           onSubmitted: onSubmitted,
           trailing: [
             if (controller.text.isNotEmpty)
-              WIconButton(icon: LucideIcons.x, label: 'Clear', size: 22, iconSize: 12, onTap: controller.clear)
+              WIconButton(icon: LucideIcons300.x, label: 'Clear', size: 22, iconSize: 12, onTap: controller.clear)
             else
               const SizedBox(width: 4),
           ],

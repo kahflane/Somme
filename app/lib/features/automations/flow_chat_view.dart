@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../theme/tokens.dart';
@@ -68,7 +68,7 @@ class _ChatViewState extends State<ChatView> {
   void _toEnd() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_scroll.hasClients) return;
-      _scroll.animateTo(_scroll.position.maxScrollExtent, duration: Motion.medium, curve: Motion.easeOut);
+      _scroll.animateTo(_scroll.position.maxScrollExtent, duration: Motion.medium, curve: Motion.smooth);
     });
   }
 
@@ -136,7 +136,7 @@ class _ChatViewState extends State<ChatView> {
                           onKeyEvent: _key,
                           child: AnimatedSize(
                             duration: Motion.fast,
-                            curve: Motion.easeOut,
+                            curve: Motion.smooth,
                             alignment: Alignment.bottomCenter,
                             child: WField(
                               controller: chat.input,
@@ -152,8 +152,8 @@ class _ChatViewState extends State<ChatView> {
                       const SizedBox(width: 6),
                       Swap(
                         child: chat.working
-                            ? _SendButton(key: const ValueKey('stop'), icon: LucideIcons.square, tip: 'Stop', filled: false, onTap: chat.stop)
-                            : _SendButton(key: const ValueKey('send'), icon: LucideIcons.arrowUp, tip: 'Send', filled: true, onTap: _send),
+                            ? _SendButton(key: const ValueKey('stop'), icon: LucideIcons300.square, tip: 'Stop', filled: false, onTap: chat.stop)
+                            : _SendButton(key: const ValueKey('send'), icon: LucideIcons300.arrowUp, tip: 'Send', filled: true, onTap: _send),
                       ),
                     ],
                   ),
@@ -191,9 +191,10 @@ class _SendButton extends StatelessWidget {
         builder: (context, s) => AnimatedScale(
           scale: s.pressed ? .92 : 1,
           duration: Motion.fast,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           child: AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             width: 33,
             height: 33,
             decoration: BoxDecoration(
@@ -220,7 +221,7 @@ class _Intro extends StatelessWidget {
       children: [
         Row(
           children: [
-            Icon(LucideIcons.wandSparkles, size: 16, color: t.t2),
+            Icon(LucideIcons300.wandSparkles, size: 16, color: t.t2),
             const SizedBox(width: 8),
             Expanded(child: Text('Get it done by chatting', style: t.bodyStrong)),
           ],
@@ -356,6 +357,7 @@ class _Quiet extends StatelessWidget {
         onTap: onTap,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: 22,
           padding: EdgeInsets.symmetric(horizontal: label == null ? 5 : 7),
           decoration: BoxDecoration(
@@ -398,7 +400,7 @@ class _TurnView extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Icon(LucideIcons.file, size: 12, color: t.t3),
+                Icon(LucideIcons300.file, size: 12, color: t.t3),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
@@ -440,7 +442,7 @@ class _TurnView extends StatelessWidget {
                 children: [
                   Padding(
                     padding: const EdgeInsets.only(top: 2),
-                    child: Icon(LucideIcons.circleAlert, size: 14, color: t.t2),
+                    child: Icon(LucideIcons300.circleAlert, size: 14, color: t.t2),
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -451,7 +453,7 @@ class _TurnView extends StatelessWidget {
             ),
           ),
         if (turn.putBack == PutBack.done && turn.putBackSaid.isNotEmpty)
-          Padding(padding: const EdgeInsets.only(top: 9), child: _Line(LucideIcons.archiveRestore, turn.putBackSaid)),
+          Padding(padding: const EdgeInsets.only(top: 9), child: _Line(LucideIcons300.archiveRestore, turn.putBackSaid)),
         if (turn.undone)
           Padding(
             padding: const EdgeInsets.only(top: 8),
@@ -467,7 +469,7 @@ class _TurnView extends StatelessWidget {
               children: [
                 if (copied.isNotEmpty)
                   _Quiet(
-                    icon: LucideIcons.copy,
+                    icon: LucideIcons300.copy,
                     tip: 'Copy',
                     onTap: () {
                       Clipboard.setData(ClipboardData(text: copied));
@@ -476,7 +478,7 @@ class _TurnView extends StatelessWidget {
                   ),
                 if (turn.kept.isNotEmpty && turn.putBack == PutBack.no)
                   _Quiet(
-                    icon: LucideIcons.archiveRestore,
+                    icon: LucideIcons300.archiveRestore,
                     label: 'Put back',
                     tip: 'Put back what this deleted or changed, from the Somme bin',
                     onTap: () => chat.putBack(index),
@@ -493,9 +495,14 @@ class _TurnView extends StatelessWidget {
                       ],
                     ),
                   ),
-                if (canRetry) _Quiet(icon: LucideIcons.refreshCw, label: 'Retry', tip: 'Ask again', onTap: () => chat.retry(index)),
+                if (canRetry) _Quiet(icon: LucideIcons300.refreshCw, label: 'Retry', tip: 'Ask again', onTap: () => chat.retry(index)),
                 if (canUndo)
-                  _Quiet(icon: LucideIcons.rotateCcw, label: 'Undo steps', tip: 'Put the steps back as they were before this', onTap: () => chat.undo(index)),
+                  _Quiet(
+                    icon: LucideIcons300.rotateCcw,
+                    label: 'Undo steps',
+                    tip: 'Put the steps back as they were before this',
+                    onTap: () => chat.undo(index),
+                  ),
               ],
             ),
           ),
@@ -529,6 +536,7 @@ class _ItemView extends StatelessWidget {
               onTap: () => chat.toggle(run),
               builder: (context, s) => AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
                 decoration: BoxDecoration(
                   color: t.f2.withValues(alpha: s.hovered ? t.f2.a : 0),
@@ -539,7 +547,7 @@ class _ItemView extends StatelessWidget {
                     if (result == null)
                       const Busy(size: 11)
                     else
-                      Icon(run.failed ? LucideIcons.circleX : LucideIcons.terminal, size: 12, color: run.failed ? t.bad : t.t3),
+                      Icon(run.failed ? LucideIcons300.circleX : LucideIcons300.terminal, size: 12, color: run.failed ? t.bad : t.t3),
                     const SizedBox(width: 7),
                     Expanded(
                       child: Text(
@@ -553,8 +561,8 @@ class _ItemView extends StatelessWidget {
                     AnimatedRotation(
                       turns: run.open ? .25 : 0,
                       duration: Motion.fast,
-                      curve: Motion.easeOut,
-                      child: Icon(LucideIcons.chevronRight, size: 12, color: t.t3),
+                      curve: Motion.smooth,
+                      child: Icon(LucideIcons300.chevronRight, size: 12, color: t.t3),
                     ),
                   ],
                 ),
@@ -562,7 +570,7 @@ class _ItemView extends StatelessWidget {
             ),
             AnimatedSize(
               duration: Motion.fast,
-              curve: Motion.easeOut,
+              curve: Motion.smooth,
               alignment: Alignment.topCenter,
               child: run.open && result != null
                   ? Padding(padding: const EdgeInsets.only(top: 4), child: _Code(lastLines(result, _outputLines), maxHeight: 220))
@@ -578,7 +586,7 @@ class _ItemView extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(LucideIcons.shieldQuestionMark, size: 14, color: t.t2),
+                Icon(LucideIcons300.shieldQuestionMark, size: 14, color: t.t2),
                 const SizedBox(width: 7),
                 Expanded(child: Text(ask.title, style: t.label)),
               ],
@@ -599,10 +607,10 @@ class _ItemView extends StatelessWidget {
               )
             else
               switch (ask.chose) {
-                'once' => const _Line(LucideIcons.check, 'You allowed it.'),
-                'rest' => const _Line(LucideIcons.checkCheck, 'You allowed it and the rest of this task.'),
-                'no' => const _Line(LucideIcons.x, 'You denied it.'),
-                _ => const _Line(LucideIcons.minus, 'Not answered.'),
+                'once' => const _Line(LucideIcons300.check, 'You allowed it.'),
+                'rest' => const _Line(LucideIcons300.checkCheck, 'You allowed it and the rest of this task.'),
+                'no' => const _Line(LucideIcons300.x, 'You denied it.'),
+                _ => const _Line(LucideIcons300.minus, 'Not answered.'),
               },
           ],
         );
@@ -614,7 +622,7 @@ class _ItemView extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 2),
-                  child: Icon(LucideIcons.shieldAlert, size: 14, color: t.warn),
+                  child: Icon(LucideIcons300.shieldAlert, size: 14, color: t.warn),
                 ),
                 const SizedBox(width: 7),
                 Expanded(
@@ -635,9 +643,9 @@ class _ItemView extends StatelessWidget {
               )
             else
               switch (ask.chose) {
-                true => const _Line(LucideIcons.check, 'You allowed it.'),
-                false => const _Line(LucideIcons.x, 'You denied it.'),
-                null => const _Line(LucideIcons.minus, 'Not answered.'),
+                true => const _Line(LucideIcons300.check, 'You allowed it.'),
+                false => const _Line(LucideIcons300.x, 'You denied it.'),
+                null => const _Line(LucideIcons300.minus, 'Not answered.'),
               },
           ],
         );
@@ -651,7 +659,7 @@ class _ItemView extends StatelessWidget {
               children: [
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
-                  child: Icon(LucideIcons.messageCircleQuestionMark, size: 14, color: t.t2),
+                  child: Icon(LucideIcons300.messageCircleQuestionMark, size: 14, color: t.t2),
                 ),
                 const SizedBox(width: 7),
                 Expanded(child: Text(ask.text, style: t.body)),
@@ -678,7 +686,7 @@ class _ItemView extends StatelessWidget {
           ],
         );
       case ChangeItem(:final text):
-        return _Line(LucideIcons.check, text, struck: turn.undone, color: turn.undone ? null : t.ok);
+        return _Line(LucideIcons300.check, text, struck: turn.undone, color: turn.undone ? null : t.ok);
       case LineItem(:final icon, :final text):
         return _Line(icon, text);
       case PlanItem(:final todos):
@@ -688,7 +696,7 @@ class _ItemView extends StatelessWidget {
           children: [
             Row(
               children: [
-                Icon(LucideIcons.listTodo, size: 12, color: t.t3),
+                Icon(LucideIcons300.listTodo, size: 12, color: t.t3),
                 const SizedBox(width: 6),
                 Text('To-do · $done of ${todos.length} done', style: t.caption),
               ],
@@ -701,10 +709,10 @@ class _ItemView extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Icon(
                       switch (todo.state) {
-                        'doing' => LucideIcons.circleDot,
-                        'done' => LucideIcons.circleCheck,
-                        'dropped' => LucideIcons.circleMinus,
-                        _ => LucideIcons.circle,
+                        'doing' => LucideIcons300.circleDot,
+                        'done' => LucideIcons300.circleCheck,
+                        'dropped' => LucideIcons300.circleMinus,
+                        _ => LucideIcons300.circle,
                       },
                       size: 13,
                       color: todo.state == 'doing' ? t.accentText : (todo.state == 'open' ? t.t2 : t.t3),

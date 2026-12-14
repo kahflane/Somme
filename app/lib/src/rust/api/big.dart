@@ -10,185 +10,85 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 // These functions are ignored because they are not marked as `pub`: `big_keep`, `change`, `kept`, `search_done`, `search`, `signed`, `small`, `state`
 
-BigState? bigState({required int id}) =>
-    RustLib.instance.api.crateApiBigBigState(id: id);
+BigState? bigState({required int id}) => RustLib.instance.api.crateApiBigBigState(id: id);
 
 /// The lines from `first` on, `count` of them at most. `skip` columns are
 /// off screen to the left and `take` fit across; `query` is what the find
 /// bar looks for.
-List<BigRow> bigRows({
-  required int id,
-  required int first,
-  required int count,
-  required int skip,
-  required int take,
-  String? query,
-}) => RustLib.instance.api.crateApiBigBigRows(
-  id: id,
-  first: first,
-  count: count,
-  skip: skip,
-  take: take,
-  query: query,
-);
+List<BigRow> bigRows({required int id, required int first, required int count, required int skip, required int take, String? query}) =>
+    RustLib.instance.api.crateApiBigBigRows(id: id, first: first, count: count, skip: skip, take: take, query: query);
 
 /// Moves the cursor as a key does. With `select` the selection grows.
 /// `page` is how many rows a page key moves by.
-BigState? bigMove({
-  required int id,
-  required BigMove to,
-  required bool select,
-  required int page,
-}) => RustLib.instance.api.crateApiBigBigMove(
-  id: id,
-  to: to,
-  select: select,
-  page: page,
-);
+BigState? bigMove({required int id, required BigMove to, required bool select, required int page}) =>
+    RustLib.instance.api.crateApiBigBigMove(id: id, to: to, select: select, page: page);
 
-BigState? bigDelete({required int id, required BigDelete how}) =>
-    RustLib.instance.api.crateApiBigBigDelete(id: id, how: how);
+BigState? bigDelete({required int id, required BigDelete how}) => RustLib.instance.api.crateApiBigBigDelete(id: id, how: how);
 
 /// Puts text where the cursor or the selection is. `typed` text joins what
 /// was typed just before, so one undo takes it all back.
-BigState? bigInsert({
-  required int id,
-  required String text,
-  required bool typed,
-}) =>
+BigState? bigInsert({required int id, required String text, required bool typed}) =>
     RustLib.instance.api.crateApiBigBigInsert(id: id, text: text, typed: typed);
 
-BigState? bigUndo({required int id}) =>
-    RustLib.instance.api.crateApiBigBigUndo(id: id);
+BigState? bigUndo({required int id}) => RustLib.instance.api.crateApiBigBigUndo(id: id);
 
-BigState? bigRedo({required int id}) =>
-    RustLib.instance.api.crateApiBigBigRedo(id: id);
+BigState? bigRedo({required int id}) => RustLib.instance.api.crateApiBigBigRedo(id: id);
 
-BigState? bigSelectAll({required int id}) =>
-    RustLib.instance.api.crateApiBigBigSelectAll(id: id);
+BigState? bigSelectAll({required int id}) => RustLib.instance.api.crateApiBigBigSelectAll(id: id);
 
 /// Lets go of the selection, leaving the cursor where it is.
-BigState? bigDeselect({required int id}) =>
-    RustLib.instance.api.crateApiBigBigDeselect(id: id);
+BigState? bigDeselect({required int id}) => RustLib.instance.api.crateApiBigBigDeselect(id: id);
 
 /// A click `at` UTF-16 units into the laid out part of `line`, as
 /// [`big_rows`] gave it for the same `skip` and `take`. Once puts the
 /// cursor there, twice picks the word, three times the line. With `extend`
 /// the selection reaches to there.
-BigState? bigClick({
-  required int id,
-  required int line,
-  required int at,
-  required int skip,
-  required int take,
-  required int count,
-  required bool extend,
-}) => RustLib.instance.api.crateApiBigBigClick(
-  id: id,
-  line: line,
-  at: at,
-  skip: skip,
-  take: take,
-  count: count,
-  extend: extend,
-);
+BigState? bigClick({required int id, required int line, required int at, required int skip, required int take, required int count, required bool extend}) =>
+    RustLib.instance.api.crateApiBigBigClick(id: id, line: line, at: at, skip: skip, take: take, count: count, extend: extend);
 
 /// The pointer moved with the button down: the selection reaches to there.
-BigState? bigDrag({
-  required int id,
-  required int line,
-  required int at,
-  required int skip,
-  required int take,
-}) => RustLib.instance.api.crateApiBigBigDrag(
-  id: id,
-  line: line,
-  at: at,
-  skip: skip,
-  take: take,
-);
+BigState? bigDrag({required int id, required int line, required int at, required int skip, required int take}) =>
+    RustLib.instance.api.crateApiBigBigDrag(id: id, line: line, at: at, skip: skip, take: take);
 
 /// Puts the cursor at the start of `line`, counting from 1.
-BigState? bigGoToLine({required int id, required int line}) =>
-    RustLib.instance.api.crateApiBigBigGoToLine(id: id, line: line);
+BigState? bigGoToLine({required int id, required int line}) => RustLib.instance.api.crateApiBigBigGoToLine(id: id, line: line);
 
 /// The selected text, for the clipboard. None when nothing is selected.
-Future<String?> bigCopy({required int id}) =>
-    RustLib.instance.api.crateApiBigBigCopy(id: id);
+Future<String?> bigCopy({required int id}) => RustLib.instance.api.crateApiBigBigCopy(id: id);
 
 /// Takes the selected text out and gives it, for the clipboard.
-Future<String?> bigCut({required int id}) =>
-    RustLib.instance.api.crateApiBigBigCut(id: id);
+Future<String?> bigCut({required int id}) => RustLib.instance.api.crateApiBigBigCut(id: id);
 
 /// A short selection on one line, as what to find when the find bar opens.
-String? bigSelectedLine({required int id}) =>
-    RustLib.instance.api.crateApiBigBigSelectedLine(id: id);
+String? bigSelectedLine({required int id}) => RustLib.instance.api.crateApiBigBigSelectedLine(id: id);
 
 /// Selects the next match of `query`, or the one before, wrapping around.
 /// A `fresh` query starts from where the selection starts, so typing more
 /// of a word stays on the same match. True when one was found. None when
 /// stopped with [`big_search_stop`], which `run` names it for.
-Future<bool?> bigFind({
-  required int id,
-  required int run,
-  required String query,
-  required bool forward,
-  required bool fresh,
-}) => RustLib.instance.api.crateApiBigBigFind(
-  id: id,
-  run: run,
-  query: query,
-  forward: forward,
-  fresh: fresh,
-);
+Future<bool?> bigFind({required int id, required int run, required String query, required bool forward, required bool fresh}) =>
+    RustLib.instance.api.crateApiBigBigFind(id: id, run: run, query: query, forward: forward, fresh: fresh);
 
 /// How many matches of `query` the whole text has. None when stopped.
-Future<int?> bigCount({
-  required int id,
-  required int run,
-  required String query,
-}) => RustLib.instance.api.crateApiBigBigCount(id: id, run: run, query: query);
+Future<int?> bigCount({required int id, required int run, required String query}) => RustLib.instance.api.crateApiBigBigCount(id: id, run: run, query: query);
 
 /// Tells a running search to stop.
-void bigSearchStop({required int run}) =>
-    RustLib.instance.api.crateApiBigBigSearchStop(run: run);
+void bigSearchStop({required int run}) => RustLib.instance.api.crateApiBigBigSearchStop(run: run);
 
 /// Saves a big file's text. With `sudo` it is written as root on the server.
-Future<void> bigSave({
-  required int id,
-  required int disk,
-  required String path,
-  required bool sudo,
-  String? password,
-}) => RustLib.instance.api.crateApiBigBigSave(
-  id: id,
-  disk: disk,
-  path: path,
-  sudo: sudo,
-  password: password,
-);
+Future<void> bigSave({required int id, required int disk, required String path, required bool sudo, String? password}) =>
+    RustLib.instance.api.crateApiBigBigSave(id: id, disk: disk, path: path, sudo: sudo, password: password);
 
 /// Runs a text tool over the selection, or over the whole text when
 /// nothing is selected, as one change to undo.
-Future<void> bigTool({required int id, required TextTool tool}) =>
-    RustLib.instance.api.crateApiBigBigTool(id: id, tool: tool);
+Future<void> bigTool({required int id, required TextTool tool}) => RustLib.instance.api.crateApiBigBigTool(id: id, tool: tool);
 
 /// Runs a jq filter over a big JSON or JSON Lines file. See `editor_jq`.
-Future<JqOutcome> bigJq({
-  required int id,
-  required int run,
-  required String filter,
-  required bool slurp,
-}) => RustLib.instance.api.crateApiBigBigJq(
-  id: id,
-  run: run,
-  filter: filter,
-  slurp: slurp,
-);
+Future<JqOutcome> bigJq({required int id, required int run, required String filter, required bool slurp}) =>
+    RustLib.instance.api.crateApiBigBigJq(id: id, run: run, filter: filter, slurp: slurp);
 
 /// Lets go of a big file's text once its editor closes.
-void bigClose({required int id}) =>
-    RustLib.instance.api.crateApiBigBigClose(id: id);
+void bigClose({required int id}) => RustLib.instance.api.crateApiBigBigClose(id: id);
 
 /// What a key deletes when nothing is selected.
 enum BigDelete {
@@ -202,20 +102,7 @@ enum BigDelete {
 }
 
 /// Where the cursor can go with a key.
-enum BigMove {
-  left,
-  right,
-  wordLeft,
-  wordRight,
-  lineStart,
-  lineEnd,
-  up,
-  down,
-  pageUp,
-  pageDown,
-  start,
-  end,
-}
+enum BigMove { left, right, wordLeft, wordRight, lineStart, lineEnd, up, down, pageUp, pageDown, start, end }
 
 /// One line as the screen shows it. Places in `text` are in UTF-16 units,
 /// as the app counts them.
@@ -254,15 +141,7 @@ class BigRow {
   });
 
   @override
-  int get hashCode =>
-      line.hashCode ^
-      text.hashCode ^
-      skip.hashCode ^
-      selStart.hashCode ^
-      selEnd.hashCode ^
-      selBreak.hashCode ^
-      caret.hashCode ^
-      hits.hashCode;
+  int get hashCode => line.hashCode ^ text.hashCode ^ skip.hashCode ^ selStart.hashCode ^ selEnd.hashCode ^ selBreak.hashCode ^ caret.hashCode ^ hits.hashCode;
 
   @override
   bool operator ==(Object other) =>

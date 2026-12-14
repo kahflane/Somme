@@ -6,7 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -388,21 +388,21 @@ class _Bar extends StatelessWidget {
                             ),
                             if (finding) ...[
                               WIconButton(
-                                icon: LucideIcons.arrowUp,
+                                icon: LucideIcons300.arrowUp,
                                 label: 'Previous',
                                 size: 24,
                                 iconSize: 13,
                                 onTap: doc.finding == null ? null : () => doc.find(forward: false),
                               ),
                               WIconButton(
-                                icon: LucideIcons.arrowDown,
+                                icon: LucideIcons300.arrowDown,
                                 label: 'Next',
                                 size: 24,
                                 iconSize: 13,
                                 onTap: doc.finding == null ? null : () => doc.find(forward: true),
                               ),
                             ],
-                            WIconButton(icon: LucideIcons.x, label: finding ? 'Close find' : 'Close', size: 24, iconSize: 13, onTap: doc.closeBar),
+                            WIconButton(icon: LucideIcons300.x, label: finding ? 'Close find' : 'Close', size: 24, iconSize: 13, onTap: doc.closeBar),
                           ],
                         ),
                 ),

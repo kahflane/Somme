@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/core.dart';
@@ -276,11 +276,11 @@ class _ProfileViewState extends State<ProfileView> {
         ),
         if (profile.bio case final bio? when bio.trim().isNotEmpty) ...[const SizedBox(height: 10), SelectableText(bio.trim(), style: t.body)],
         const SizedBox(height: 12),
-        WButton(label: 'View on GitHub', icon: LucideIcons.externalLink, expand: true, height: 28, onTap: () => launchUrl(Uri.parse(_page))),
+        WButton(label: 'View on GitHub', icon: LucideIcons300.externalLink, expand: true, height: 28, onTap: () => launchUrl(Uri.parse(_page))),
         const SizedBox(height: 12),
         Row(
           children: [
-            Icon(LucideIcons.users, size: 13, color: t.t3),
+            Icon(LucideIcons300.users, size: 13, color: t.t3),
             const SizedBox(width: 8),
             Text.rich(
               TextSpan(
@@ -301,13 +301,17 @@ class _ProfileViewState extends State<ProfileView> {
             ),
           ],
         ),
-        if (profile.company case final company? when company.trim().isNotEmpty) line(LucideIcons.building2, company.trim()),
-        if (profile.location case final location? when location.trim().isNotEmpty) line(LucideIcons.mapPin, location.trim()),
-        if (profile.blog case final blog? when blog.trim().isNotEmpty) line(LucideIcons.link, blog.trim(), webLink(blog)),
+        if (profile.company case final company? when company.trim().isNotEmpty) line(LucideIcons300.building2, company.trim()),
+        if (profile.location case final location? when location.trim().isNotEmpty) line(LucideIcons300.mapPin, location.trim()),
+        if (profile.blog case final blog? when blog.trim().isNotEmpty) line(LucideIcons300.link, blog.trim(), webLink(blog)),
         if (profile.twitter case final handle? when handle.trim().isNotEmpty)
-          line(LucideIcons.atSign, handle.trim(), RegExp(r'^[A-Za-z0-9_]{1,15}$').hasMatch(handle.trim()) ? Uri.parse('https://x.com/${handle.trim()}') : null),
+          line(
+            LucideIcons300.atSign,
+            handle.trim(),
+            RegExp(r'^[A-Za-z0-9_]{1,15}$').hasMatch(handle.trim()) ? Uri.parse('https://x.com/${handle.trim()}') : null,
+          ),
         const SizedBox(height: 16),
-        WButton(label: 'Somme account and sync', icon: LucideIcons.settings, outlined: true, expand: true, height: 28, onTap: _account),
+        WButton(label: 'Somme account and sync', icon: LucideIcons300.settings, outlined: true, expand: true, height: 28, onTap: _account),
       ],
     );
   }

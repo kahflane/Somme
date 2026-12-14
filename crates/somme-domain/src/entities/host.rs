@@ -4,6 +4,53 @@ use crate::values::{Id, Sealed, Timestamp};
 
 pub const DEFAULT_SSH_PORT: u16 = 22;
 
+/// How a host is reached. SSH gives a terminal and files (SFTP); FTP gives
+/// files only.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Protocol {
+    #[default]
+    Ssh,
+    /// Plain FTP: the password and files go as they are.
+    Ftp,
+    /// FTPS that starts plain and asks for TLS, usually on port 21.
+    Ftps,
+    /// FTPS that is TLS from the start, usually on port 990.
+    FtpsImplicit,
+}
+
+impl Protocol {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Ssh => "ssh",
+            Self::Ftp => "ftp",
+            Self::Ftps => "ftps",
+            Self::FtpsImplicit => "ftps-implicit",
+        }
+    }
+
+    /// Reads a protocol's name. Anything else is SSH, as hosts always were.
+    pub fn parse(name: &str) -> Self {
+        match name.trim() {
+            "ftp" => Self::Ftp,
+            "ftps" => Self::Ftps,
+            "ftps-implicit" => Self::FtpsImplicit,
+            _ => Self::Ssh,
+        }
+    }
+
+    pub fn is_ftp(self) -> bool {
+        !matches!(self, Self::Ssh)
+    }
+
+    pub fn default_port(self) -> u16 {
+        match self {
+            Self::Ssh => DEFAULT_SSH_PORT,
+            Self::Ftp | Self::Ftps => 21,
+            Self::FtpsImplicit => 990,
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct Host {
     pub id: Id,
@@ -21,6 +68,9 @@ pub struct Host {
     pub color: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    pub protocol: Protocol,
+    /// For FTPS: the SHA-256 of a certificate the user said to trust, as hex.
+    pub cert_pin: Option<String>,
 }
 
 impl Host {
@@ -78,6 +128,8 @@ mod tests {
             password: None,
             key_id: None,
             jump_host_id: None,
+            protocol: Protocol::Ssh,
+            cert_pin: None,
             startup_snippet_id: None,
             tags: vec![],
             color: None,

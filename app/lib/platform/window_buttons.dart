@@ -300,6 +300,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 90),
+      curve: Motion.smooth,
       width: 46,
       height: 32,
       color: fill,
@@ -318,6 +319,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
       child: Center(
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 120),
+          curve: Motion.smooth,
           width: 24,
           height: 24,
           decoration: BoxDecoration(color: circle, shape: BoxShape.circle),

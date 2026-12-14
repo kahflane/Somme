@@ -17,47 +17,33 @@ part 'agents.freezed.dart';
 void agentsStop() => RustLib.instance.api.crateApiAgentsAgentsStop();
 
 /// What agents do, and questions for the user, as they happen.
-Stream<AgentsEvent> agentsEvents() =>
-    RustLib.instance.api.crateApiAgentsAgentsEvents();
+Stream<AgentsEvent> agentsEvents() => RustLib.instance.api.crateApiAgentsAgentsEvents();
 
 /// The user's answer to a question from the guard.
-void guardAnswer({required int id, required bool allow}) =>
-    RustLib.instance.api.crateApiAgentsGuardAnswer(id: id, allow: allow);
+void guardAnswer({required int id, required bool allow}) => RustLib.instance.api.crateApiAgentsGuardAnswer(id: id, allow: allow);
 
-AgentsStateDto agentsState() =>
-    RustLib.instance.api.crateApiAgentsAgentsState();
+AgentsStateDto agentsState() => RustLib.instance.api.crateApiAgentsAgentsState();
 
 /// The scripts agents ran, newest first.
-List<AgentRunDto> agentsRuns() =>
-    RustLib.instance.api.crateApiAgentsAgentsRuns();
+List<AgentRunDto> agentsRuns() => RustLib.instance.api.crateApiAgentsAgentsRuns();
 
-AgentsConnectDto agentsConnect() =>
-    RustLib.instance.api.crateApiAgentsAgentsConnect();
+AgentsConnectDto agentsConnect() => RustLib.instance.api.crateApiAgentsAgentsConnect();
 
-List<GuardRuleDto> guardRules() =>
-    RustLib.instance.api.crateApiAgentsGuardRules();
+List<GuardRuleDto> guardRules() => RustLib.instance.api.crateApiAgentsGuardRules();
 
 /// Saves the rules as typed, one per line, keeping the Block or Ask picked
 /// for the ones that did not change.
-List<GuardRuleDto> guardSave({required String text}) =>
-    RustLib.instance.api.crateApiAgentsGuardSave(text: text);
+List<GuardRuleDto> guardSave({required String text}) => RustLib.instance.api.crateApiAgentsGuardSave(text: text);
 
 /// Goes back to the rules Somme starts with.
-List<GuardRuleDto> guardReset() =>
-    RustLib.instance.api.crateApiAgentsGuardReset();
+List<GuardRuleDto> guardReset() => RustLib.instance.api.crateApiAgentsGuardReset();
 
 /// Switches one rule between Block and Ask.
-List<GuardRuleDto> guardFlip({required int index}) =>
-    RustLib.instance.api.crateApiAgentsGuardFlip(index: index);
+List<GuardRuleDto> guardFlip({required int index}) => RustLib.instance.api.crateApiAgentsGuardFlip(index: index);
 
 /// Checks a command against the rules as typed, as an agent's would be.
-Future<GuardVerdictDto> guardCheck({
-  required String command,
-  required String rules,
-}) => RustLib.instance.api.crateApiAgentsGuardCheck(
-  command: command,
-  rules: rules,
-);
+Future<GuardVerdictDto> guardCheck({required String command, required String rules}) =>
+    RustLib.instance.api.crateApiAgentsGuardCheck(command: command, rules: rules);
 
 /// One script an agent ran, or tried to.
 class AgentRunDto {
@@ -154,11 +140,7 @@ class AgentsConnectDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AgentsConnectDto &&
-          runtimeType == other.runtimeType &&
-          claude == other.claude &&
-          json == other.json;
+      identical(this, other) || other is AgentsConnectDto && runtimeType == other.runtimeType && claude == other.claude && json == other.json;
 }
 
 @freezed
@@ -252,23 +234,10 @@ class GuardAskDto {
   /// A step's own question, asked in place of "Allow this command?".
   final String? question;
 
-  const GuardAskDto({
-    required this.id,
-    required this.who,
-    required this.host,
-    required this.script,
-    required this.reason,
-    this.question,
-  });
+  const GuardAskDto({required this.id, required this.who, required this.host, required this.script, required this.reason, this.question});
 
   @override
-  int get hashCode =>
-      id.hashCode ^
-      who.hashCode ^
-      host.hashCode ^
-      script.hashCode ^
-      reason.hashCode ^
-      question.hashCode;
+  int get hashCode => id.hashCode ^ who.hashCode ^ host.hashCode ^ script.hashCode ^ reason.hashCode ^ question.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -297,11 +266,7 @@ class GuardRuleDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is GuardRuleDto &&
-          runtimeType == other.runtimeType &&
-          text == other.text &&
-          asks == other.asks;
+      identical(this, other) || other is GuardRuleDto && runtimeType == other.runtimeType && text == other.text && asks == other.asks;
 }
 
 /// What the guard would do with a command.
@@ -313,11 +278,7 @@ class GuardVerdictDto {
   /// Who checked it, and how sure, as a sentence.
   final String by;
 
-  const GuardVerdictDto({
-    required this.decision,
-    required this.reason,
-    required this.by,
-  });
+  const GuardVerdictDto({required this.decision, required this.reason, required this.by});
 
   @override
   int get hashCode => decision.hashCode ^ reason.hashCode ^ by.hashCode;
@@ -325,11 +286,7 @@ class GuardVerdictDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is GuardVerdictDto &&
-          runtimeType == other.runtimeType &&
-          decision == other.decision &&
-          reason == other.reason &&
-          by == other.by;
+      other is GuardVerdictDto && runtimeType == other.runtimeType && decision == other.decision && reason == other.reason && by == other.by;
 }
 
 /// How one script went.

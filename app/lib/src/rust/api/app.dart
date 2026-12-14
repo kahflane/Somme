@@ -15,8 +15,7 @@ part 'app.freezed.dart';
 ///
 /// `test_dir` is for tests: everything is kept in that folder and nothing
 /// touches the system keychain.
-Future<StartInfo> start({String? testDir}) =>
-    RustLib.instance.api.crateApiAppStart(testDir: testDir);
+Future<StartInfo> start({String? testDir}) => RustLib.instance.api.crateApiAppStart(testDir: testDir);
 
 /// Where events from the backend arrive. Call once, right after `start`.
 Stream<AppEvent> events() => RustLib.instance.api.crateApiAppEvents();
@@ -26,36 +25,22 @@ Future<void> shutdown() => RustLib.instance.api.crateApiAppShutdown();
 
 /// Reads the vault's state. This is the first thing to touch the system
 /// keychain, which may stop and ask the user.
-Future<VaultStatusDto> vaultStatus() =>
-    RustLib.instance.api.crateApiAppVaultStatus();
+Future<VaultStatusDto> vaultStatus() => RustLib.instance.api.crateApiAppVaultStatus();
 
-Future<VaultStatusDto> vaultSetup({
-  required String password,
-  required bool remember,
-}) => RustLib.instance.api.crateApiAppVaultSetup(
-  password: password,
-  remember: remember,
-);
+Future<VaultStatusDto> vaultSetup({required String password, required bool remember}) =>
+    RustLib.instance.api.crateApiAppVaultSetup(password: password, remember: remember);
 
-Future<VaultStatusDto> vaultUnlock({
-  required String password,
-  required bool remember,
-}) => RustLib.instance.api.crateApiAppVaultUnlock(
-  password: password,
-  remember: remember,
-);
+Future<VaultStatusDto> vaultUnlock({required String password, required bool remember}) =>
+    RustLib.instance.api.crateApiAppVaultUnlock(password: password, remember: remember);
 
 /// What this device had before it joined the account moves in, now that the
 /// account's vault is open. Call right after an unlock, with its password.
-Future<MergeDto> vaultMergePrevious({required String password}) =>
-    RustLib.instance.api.crateApiAppVaultMergePrevious(password: password);
+Future<MergeDto> vaultMergePrevious({required String password}) => RustLib.instance.api.crateApiAppVaultMergePrevious(password: password);
 
-Future<VaultStatusDto> vaultLock() =>
-    RustLib.instance.api.crateApiAppVaultLock();
+Future<VaultStatusDto> vaultLock() => RustLib.instance.api.crateApiAppVaultLock();
 
 /// Answers a question from an `AppEvent::Prompt`.
-void answerPrompt({required int id, required PromptReply reply}) =>
-    RustLib.instance.api.crateApiAppAnswerPrompt(id: id, reply: reply);
+void answerPrompt({required int id, required PromptReply reply}) => RustLib.instance.api.crateApiAppAnswerPrompt(id: id, reply: reply);
 
 /// Why a call failed, in words a person can read.
 class ApiError implements FrbException {
@@ -70,11 +55,7 @@ class ApiError implements FrbException {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is ApiError &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          message == other.message;
+      identical(this, other) || other is ApiError && runtimeType == other.runtimeType && kind == other.kind && message == other.message;
 }
 
 @freezed
@@ -84,28 +65,15 @@ sealed class AppEvent with _$AppEvent {
   /// Saved hosts, keys or snippets changed: read the lists again.
   const factory AppEvent.dataChanged() = AppEvent_DataChanged;
   const factory AppEvent.syncStatus(SyncStatusDto field0) = AppEvent_SyncStatus;
-  const factory AppEvent.forwardStopped({
-    required String ruleId,
-    String? reason,
-  }) = AppEvent_ForwardStopped;
-  const factory AppEvent.prompt({
-    required int id,
-    required String title,
-    required PromptKindDto kind,
-  }) = AppEvent_Prompt;
+  const factory AppEvent.forwardStopped({required String ruleId, String? reason}) = AppEvent_ForwardStopped;
+  const factory AppEvent.prompt({required int id, required String title, required PromptKindDto kind}) = AppEvent_Prompt;
 
   /// A terminal has something new to draw.
   const factory AppEvent.termChanged({required int id}) = AppEvent_TermChanged;
-  const factory AppEvent.termSignal({
-    required int id,
-    required TermSignal signal,
-  }) = AppEvent_TermSignal;
+  const factory AppEvent.termSignal({required int id, required TermSignal signal}) = AppEvent_TermSignal;
 
   /// A program on a server put text in the clipboard.
-  const factory AppEvent.termClipboard({
-    required int id,
-    required String text,
-  }) = AppEvent_TermClipboard;
+  const factory AppEvent.termClipboard({required int id, required String text}) = AppEvent_TermClipboard;
 
   /// What is known about a newer Somme changed: ask `update_shown` again.
   const factory AppEvent.updateChanged() = AppEvent_UpdateChanged;
@@ -131,11 +99,7 @@ class KeyboardPromptDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is KeyboardPromptDto &&
-          runtimeType == other.runtimeType &&
-          text == other.text &&
-          echo == other.echo;
+      identical(this, other) || other is KeyboardPromptDto && runtimeType == other.runtimeType && text == other.text && echo == other.echo;
 }
 
 /// What moved into the account from the data this device had before.
@@ -153,28 +117,17 @@ class MergeDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is MergeDto &&
-          runtimeType == other.runtimeType &&
-          added == other.added &&
-          secretsLost == other.secretsLost;
+      identical(this, other) || other is MergeDto && runtimeType == other.runtimeType && added == other.added && secretsLost == other.secretsLost;
 }
 
 @freezed
 sealed class PromptKindDto with _$PromptKindDto {
   const PromptKindDto._();
 
-  const factory PromptKindDto.password({
-    required String username,
-    required String host,
-  }) = PromptKindDto_Password;
-  const factory PromptKindDto.passphrase({required String keyLabel}) =
-      PromptKindDto_Passphrase;
-  const factory PromptKindDto.keyboardInteractive({
-    required String name,
-    required String instructions,
-    required List<KeyboardPromptDto> prompts,
-  }) = PromptKindDto_KeyboardInteractive;
+  const factory PromptKindDto.password({required String username, required String host}) = PromptKindDto_Password;
+  const factory PromptKindDto.passphrase({required String keyLabel}) = PromptKindDto_Passphrase;
+  const factory PromptKindDto.keyboardInteractive({required String name, required String instructions, required List<KeyboardPromptDto> prompts}) =
+      PromptKindDto_KeyboardInteractive;
   const factory PromptKindDto.hostKey({
     required String host,
     required int port,
@@ -185,10 +138,7 @@ sealed class PromptKindDto with _$PromptKindDto {
 
   /// Another computer of the same account asks to open a terminal here.
   /// Reply `Accept` for this once, `Answers(["always"])` for good.
-  const factory PromptKindDto.device({
-    required String name,
-    required String os,
-  }) = PromptKindDto_Device;
+  const factory PromptKindDto.device({required String name, required String os}) = PromptKindDto_Device;
 }
 
 @freezed
@@ -196,8 +146,7 @@ sealed class PromptReply with _$PromptReply {
   const PromptReply._();
 
   /// One answer per question asked, in order.
-  const factory PromptReply.answers({required List<String> answers}) =
-      PromptReply_Answers;
+  const factory PromptReply.answers({required List<String> answers}) = PromptReply_Answers;
 
   /// Yes to a new or changed host key.
   const factory PromptReply.accept() = PromptReply_Accept;
@@ -220,11 +169,7 @@ class StartInfo {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is StartInfo &&
-          runtimeType == other.runtimeType &&
-          dataDir == other.dataDir &&
-          version == other.version &&
-          home == other.home;
+      other is StartInfo && runtimeType == other.runtimeType && dataDir == other.dataDir && version == other.version && home == other.home;
 }
 
 class SyncStatusDto {
@@ -234,21 +179,10 @@ class SyncStatusDto {
   final int? lastSyncAt;
   final String? lastError;
 
-  const SyncStatusDto({
-    required this.enabled,
-    this.url,
-    required this.syncing,
-    this.lastSyncAt,
-    this.lastError,
-  });
+  const SyncStatusDto({required this.enabled, this.url, required this.syncing, this.lastSyncAt, this.lastError});
 
   @override
-  int get hashCode =>
-      enabled.hashCode ^
-      url.hashCode ^
-      syncing.hashCode ^
-      lastSyncAt.hashCode ^
-      lastError.hashCode;
+  int get hashCode => enabled.hashCode ^ url.hashCode ^ syncing.hashCode ^ lastSyncAt.hashCode ^ lastError.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -277,9 +211,5 @@ class VaultStatusDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is VaultStatusDto &&
-          runtimeType == other.runtimeType &&
-          initialized == other.initialized &&
-          unlocked == other.unlocked;
+      identical(this, other) || other is VaultStatusDto && runtimeType == other.runtimeType && initialized == other.initialized && unlocked == other.unlocked;
 }

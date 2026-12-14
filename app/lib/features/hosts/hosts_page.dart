@@ -1,6 +1,6 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart';
@@ -147,17 +147,18 @@ class _HostsPageState extends State<HostsPage> {
   }
 
   List<MenuEntry> _hostMenu(data.HostDto h) => [
-    MenuEntry('Connect', icon: LucideIcons.play, onTap: () => core.work.openHost(h)),
-    MenuEntry('Open files', icon: LucideIcons.folderTree, onTap: () => core.work.openFiles(h)),
-    MenuEntry('Edit', icon: LucideIcons.pencil, onTap: () => setState(() => _edit = HostEdit(h))),
-    MenuEntry('Duplicate', icon: LucideIcons.copy, onTap: () => setState(() => _edit = HostEdit.copyOf(h))),
+    // An FTP server has files only.
+    if (!h.isFtp) MenuEntry('Connect', icon: LucideIcons300.play, onTap: () => core.work.openHost(h)),
+    MenuEntry('Open files', icon: LucideIcons300.folderTree, onTap: () => core.work.openFiles(h)),
+    MenuEntry('Edit', icon: LucideIcons300.pencil, onTap: () => setState(() => _edit = HostEdit(h))),
+    MenuEntry('Duplicate', icon: LucideIcons300.copy, onTap: () => setState(() => _edit = HostEdit.copyOf(h))),
     MenuEntry.divider,
-    MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _delete(h)),
+    MenuEntry('Delete', icon: LucideIcons300.trash2, danger: true, onTap: () => _delete(h)),
   ];
 
   List<MenuEntry> _groupMenu(data.GroupDto g) => [
-    MenuEntry('Rename', icon: LucideIcons.pencil, onTap: () => _editGroup(g)),
-    MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _deleteGroup(g)),
+    MenuEntry('Rename', icon: LucideIcons300.pencil, onTap: () => _editGroup(g)),
+    MenuEntry('Delete', icon: LucideIcons300.trash2, danger: true, onTap: () => _deleteGroup(g)),
   ];
 
   void _more(BuildContext anchor) => showPopMenuBelow(
@@ -165,8 +166,8 @@ class _HostsPageState extends State<HostsPage> {
     alignRight: true,
     width: 216,
     items: [
-      MenuEntry('New group', icon: LucideIcons.folderPlus, onTap: () => _editGroup(null)),
-      MenuEntry('Import ~/.ssh/config', icon: LucideIcons.fileInput, onTap: _import),
+      MenuEntry('New group', icon: LucideIcons300.folderPlus, onTap: () => _editGroup(null)),
+      MenuEntry('Import ~/.ssh/config', icon: LucideIcons300.fileInput, onTap: _import),
     ],
   );
 
@@ -191,9 +192,9 @@ class _HostsPageState extends State<HostsPage> {
                   actions: [
                     // The main action last, at the edge, as Mac toolbars have it.
                     Builder(
-                      builder: (context) => WIconButton(icon: LucideIcons.ellipsis, label: 'More', onTap: () => _more(context)),
+                      builder: (context) => WIconButton(icon: LucideIcons300.ellipsis, label: 'More', onTap: () => _more(context)),
                     ),
-                    WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
+                    WButton(label: 'New host', icon: LucideIcons300.plus, primary: true, height: 28, onTap: _newHost),
                     // The search field last, at the far right, as Mac toolbars have it.
                     PageSearch(controller: _search, hint: 'Search hosts or type user@host to connect', onSubmitted: (_) => _connectFirst()),
                   ],
@@ -222,10 +223,11 @@ class _HostsPageState extends State<HostsPage> {
                 child: AnimatedSlide(
                   offset: _edit == null ? const Offset(1.06, 0) : Offset.zero,
                   duration: Motion.slide,
-                  curve: Motion.glide,
+                  curve: Motion.smooth,
                   child: AnimatedOpacity(
                     opacity: _edit == null ? 0 : 1,
                     duration: Motion.medium,
+                    curve: Motion.smooth,
                     child: _edit == null
                         ? const SizedBox.shrink()
                         : HostEditor(
@@ -254,12 +256,12 @@ class _HostsPageState extends State<HostsPage> {
     final quick = q.isNotEmpty && hosts.isEmpty ? data.quickTarget(text: q) : null;
     if (lib.hosts.isEmpty && groups.isEmpty && quick == null) {
       return EmptyState(
-        icon: LucideIcons.server,
+        icon: LucideIcons300.server,
         title: 'No hosts yet',
         text: 'Add a server to connect to, or import the hosts from your ~/.ssh/config.',
         actions: [
           WButton(label: 'Import ~/.ssh/config', height: 28, onTap: _import),
-          WButton(label: 'New host', icon: LucideIcons.plus, primary: true, height: 28, onTap: _newHost),
+          WButton(label: 'New host', icon: LucideIcons300.plus, primary: true, height: 28, onTap: _newHost),
         ],
       );
     }
@@ -282,7 +284,7 @@ class _HostsPageState extends State<HostsPage> {
                 padding: const EdgeInsets.only(bottom: 12),
                 child: _Card(
                   label: 'Connect to ${quick.user == null ? '' : '${quick.user}@'}${quick.address}:${quick.port}',
-                  tile: const GlyphTile(icon: LucideIcons.zap, size: 36, iconSize: 16),
+                  tile: const GlyphTile(icon: LucideIcons300.zap, size: 36, iconSize: 16),
                   title: 'Connect to ${quick.user == null ? '' : '${quick.user}@'}${quick.address}:${quick.port}',
                   text: 'Press Enter. The host is saved so you can reuse it.',
                   onTap: _quickConnect,
@@ -296,7 +298,7 @@ class _HostsPageState extends State<HostsPage> {
                     _Card(
                       key: ValueKey('group ${g.id}'),
                       label: 'Open the group ${g.name}',
-                      tile: const GlyphTile(icon: LucideIcons.folder, size: 36, iconSize: 16),
+                      tile: const GlyphTile(icon: LucideIcons300.folder, size: 36, iconSize: 16),
                       title: g.name,
                       text: _count(lib.hosts.where((h) => h.groupId == g.id).length),
                       onTap: () => setState(() => _group = g.id),
@@ -315,7 +317,7 @@ class _HostsPageState extends State<HostsPage> {
                   for (final h in hosts)
                     _Card(
                       key: ValueKey('host ${h.id}'),
-                      label: 'Connect to ${h.label}',
+                      label: h.isFtp ? 'Open files on ${h.label}' : 'Connect to ${h.label}',
                       tile: HostTile(h, size: 36),
                       title: h.label,
                       text: _where(h),
@@ -340,7 +342,13 @@ class _HostsPageState extends State<HostsPage> {
 
   static String _where(data.HostDto h) {
     final user = core.library.userOf(h);
-    return '${user == null ? '' : '$user@'}${h.address}${h.port == 22 ? '' : ':${h.port}'}';
+    final usual = switch (h.protocol) {
+      'ftp' || 'ftps' => 21,
+      'ftps-implicit' => 990,
+      _ => 22,
+    };
+    final where = '${user == null ? '' : '$user@'}${h.address}${h.port == usual ? '' : ':${h.port}'}';
+    return h.isFtp ? '${h.protocolName} · $where' : where;
   }
 
   /// Lays cards out in rows of [columns]. The cards of a row are as tall as
@@ -394,7 +402,7 @@ class _Filters extends StatelessWidget {
         children: [
           _Chip(label: 'All hosts', on: chain.isEmpty && tag == null, onTap: () => onGroup(null)),
           for (final (i, g) in chain.indexed) ...[
-            Icon(LucideIcons.chevronRight, size: 13, color: t.t3),
+            Icon(LucideIcons300.chevronRight, size: 13, color: t.t3),
             _Chip(label: g.name, on: i == chain.length - 1 && tag == null, onTap: () => onGroup(g.id)),
           ],
           if (tags.isNotEmpty)
@@ -402,7 +410,7 @@ class _Filters extends StatelessWidget {
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: SizedBox(width: 1, height: 14, child: ColoredBox(color: t.line2)),
             ),
-          for (final name in tags) _Chip(label: name, icon: LucideIcons.tag, on: tag == name, accent: true, onTap: () => onTag(tag == name ? null : name)),
+          for (final name in tags) _Chip(label: name, icon: LucideIcons300.tag, on: tag == name, accent: true, onTap: () => onTag(tag == name ? null : name)),
         ],
       ),
     );
@@ -432,6 +440,7 @@ class _Chip extends StatelessWidget {
         final color = tint ? t.accentText : (on || s.hovered ? t.tx : t.t2);
         return AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: 24,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
@@ -488,6 +497,7 @@ class _Card extends StatelessWidget {
         label: label,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           constraints: const BoxConstraints(minHeight: 60),
           padding: const EdgeInsets.fromLTRB(11, 9, 8, 9),
           decoration: BoxDecoration(
@@ -534,14 +544,15 @@ class _Card extends StatelessWidget {
                 AnimatedOpacity(
                   opacity: s.hovered ? 1 : 0,
                   duration: Motion.fast,
+                  curve: Motion.smooth,
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (onEdit != null) WIconButton(icon: LucideIcons.pencil, label: 'Edit', size: 26, iconSize: 14, onTap: onEdit),
+                      if (onEdit != null) WIconButton(icon: LucideIcons300.pencil, label: 'Edit', size: 26, iconSize: 14, onTap: onEdit),
                       if (menu != null)
                         Builder(
                           builder: (context) => WIconButton(
-                            icon: LucideIcons.ellipsis,
+                            icon: LucideIcons300.ellipsis,
                             label: 'More',
                             size: 26,
                             iconSize: 14,

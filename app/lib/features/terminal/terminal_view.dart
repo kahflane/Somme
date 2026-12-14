@@ -6,7 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/core.dart';
@@ -1491,13 +1491,13 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       items: [
         MenuEntry(
           'Copy',
-          icon: LucideIcons.copy,
+          icon: LucideIcons300.copy,
           hint: os.shortcutLabel('C', shift: !os.isMac),
           onTap: hasSelection ? _copy : null,
         ),
         MenuEntry(
           'Paste',
-          icon: LucideIcons.clipboard,
+          icon: LucideIcons300.clipboard,
           hint: os.shortcutLabel('V', shift: !os.isMac),
           onTap: _paste,
         ),
@@ -1534,21 +1534,21 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
         MenuEntry.divider,
         MenuEntry(
           'Find…',
-          icon: LucideIcons.search,
+          icon: LucideIcons300.search,
           hint: os.shortcutLabel('F', shift: !os.isMac),
           onTap: _openFind,
         ),
         if (live && widget.tab != null) ...[
           MenuEntry.divider,
-          MenuEntry('Split Right', icon: LucideIcons.columns2, onTap: () => split(Axis.horizontal)),
+          MenuEntry('Split Right', icon: LucideIcons300.columns2, onTap: () => split(Axis.horizontal)),
           MenuEntry('Split Left', onTap: () => split(Axis.horizontal, before: true)),
-          MenuEntry('Split Down', icon: LucideIcons.rows2, onTap: () => split(Axis.vertical)),
+          MenuEntry('Split Down', icon: LucideIcons300.rows2, onTap: () => split(Axis.vertical)),
           MenuEntry('Split Up', onTap: () => split(Axis.vertical, before: true)),
         ],
         MenuEntry.divider,
         MenuEntry(
           'Clear',
-          icon: LucideIcons.eraser,
+          icon: LucideIcons300.eraser,
           hint: os.shortcutLabel('K', shift: !os.isMac),
           onTap: () => rs.termClear(id: id),
         ),
@@ -2056,6 +2056,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                 child: AnimatedOpacity(
                   opacity: _dropOver && term.takesDrops ? 1 : 0,
                   duration: Motion.fast,
+                  curve: Motion.smooth,
                   child: DecoratedBox(
                     decoration: BoxDecoration(
                       color: tk.accent.withValues(alpha: .10),
@@ -2220,7 +2221,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     final status = TextStyle(fontSize: 12 * context.tk.uiScale, height: 1.2, color: pane.faint);
     return AnimatedSize(
       duration: Motion.medium,
-      curve: Motion.easeOut,
+      curve: Motion.smooth,
       alignment: Alignment.topCenter,
       child: closed
           ? const SizedBox(width: double.infinity)
@@ -2235,7 +2236,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                 children: [
                   AnimatedSize(
                     duration: Motion.fast,
-                    curve: Motion.easeOut,
+                    curve: Motion.smooth,
                     alignment: Alignment.bottomCenter,
                     child: _voiceOffer && input
                         ? VoiceOffer(pane: pane, onClose: () => setState(() => _voiceOffer = false), onStart: _toggleVoice)
@@ -2243,7 +2244,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                   ),
                   AnimatedSize(
                     duration: Motion.fast,
-                    curve: Motion.easeOut,
+                    curve: Motion.smooth,
                     alignment: Alignment.topCenter,
                     // No cross-fade here: two command boxes at once would share
                     // one controller.
@@ -2258,7 +2259,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                               children: [
                                 Padding(
                                   padding: EdgeInsets.only(top: (m.fontSize * 1.4 - 13) / 2, right: 7),
-                                  child: Icon(LucideIcons.chevronRight, size: 13, color: _boxFocus.hasFocus ? pane.accent : pane.faint),
+                                  child: Icon(LucideIcons300.chevronRight, size: 13, color: _boxFocus.hasFocus ? pane.accent : pane.faint),
                                 ),
                                 Expanded(
                                   child: Stack(
@@ -2327,7 +2328,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                                 key: ValueKey(f.running),
                                 tween: Tween(begin: 0, end: 1),
                                 duration: const Duration(milliseconds: 300),
-                                curve: const Interval(.45, 1, curve: Curves.easeOut),
+                                curve: const Interval(.45, 1, curve: Motion.smooth),
                                 builder: (context, v, child) => Opacity(opacity: v, child: child),
                                 child: Text(
                                   f.running ? 'Running · keys go to the program · Ctrl+C stops it' : 'Starting shell…',
@@ -2375,7 +2376,7 @@ class _Bell extends StatefulWidget {
 class _BellState extends State<_Bell> with SingleTickerProviderStateMixin {
   // It rests at its end, where nothing shows.
   late final _fade = AnimationController(vsync: this, duration: const Duration(milliseconds: 320), value: 1);
-  late final _opacity = ReverseAnimation(CurvedAnimation(parent: _fade, curve: Curves.easeIn));
+  late final _opacity = ReverseAnimation(CurvedAnimation(parent: _fade, curve: Motion.smooth));
 
   @override
   void initState() {
@@ -2458,6 +2459,7 @@ class _FindBar extends StatelessWidget {
         radius: 6,
         builder: (context, s) => AnimatedContainer(
           duration: const Duration(milliseconds: 100),
+          curve: Motion.smooth,
           width: 24,
           height: 24,
           decoration: BoxDecoration(color: s.hovered && onTap != null ? pane.fill2 : const Color(0x00000000), borderRadius: BorderRadius.circular(6)),
@@ -2479,7 +2481,7 @@ class _FindBar extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(LucideIcons.search, size: 13, color: pane.faint),
+            Icon(LucideIcons300.search, size: 13, color: pane.faint),
             const SizedBox(width: 7),
             SizedBox(
               width: 190,
@@ -2505,9 +2507,9 @@ class _FindBar extends StatelessWidget {
               ),
             ],
             const SizedBox(width: 6),
-            button(LucideIcons.chevronUp, 'Older (Enter)', count > 0 ? () => onStep(-1) : null),
-            button(LucideIcons.chevronDown, 'Newer (Shift+Enter)', count > 0 ? () => onStep(1) : null),
-            button(LucideIcons.x, 'Close (Esc)', onClose),
+            button(LucideIcons300.chevronUp, 'Older (Enter)', count > 0 ? () => onStep(-1) : null),
+            button(LucideIcons300.chevronDown, 'Newer (Shift+Enter)', count > 0 ? () => onStep(1) : null),
+            button(LucideIcons300.x, 'Close (Esc)', onClose),
           ],
         ),
       ),
@@ -2607,6 +2609,7 @@ class _HistoryList extends StatelessWidget {
                       final lines = past.command.split('\n');
                       return AnimatedContainer(
                         duration: const Duration(milliseconds: 80),
+                        curve: Motion.smooth,
                         padding: const EdgeInsets.symmetric(horizontal: 7),
                         decoration: BoxDecoration(
                           color: i == browse.at ? pane.accent.withValues(alpha: .30) : (s.hovered ? pane.fill2 : const Color(0x00000000)),
@@ -2614,7 +2617,7 @@ class _HistoryList extends StatelessWidget {
                         ),
                         child: Row(
                           children: [
-                            Icon(LucideIcons.squareTerminal, size: 13, color: pane.faint),
+                            Icon(LucideIcons300.squareTerminal, size: 13, color: pane.faint),
                             const SizedBox(width: 7),
                             Expanded(
                               child: Text(lines.length > 1 ? '${lines.first} …' : past.command, style: style, maxLines: 1, overflow: TextOverflow.ellipsis),
@@ -2704,6 +2707,7 @@ class _ChoiceList extends StatelessWidget {
                     radius: 6,
                     builder: (context, s) => AnimatedContainer(
                       duration: const Duration(milliseconds: 80),
+                      curve: Motion.smooth,
                       padding: const EdgeInsets.symmetric(horizontal: 7),
                       decoration: BoxDecoration(
                         color: on ? pane.accent.withValues(alpha: .30) : (s.hovered ? pane.fill2 : const Color(0x00000000)),
@@ -2712,7 +2716,7 @@ class _ChoiceList extends StatelessWidget {
                       child: Row(
                         children: [
                           Icon(
-                            c.recent ? LucideIcons.history : (c.dir ? LucideIcons.folder : LucideIcons.chevronRight),
+                            c.recent ? LucideIcons300.history : (c.dir ? LucideIcons300.folder : LucideIcons300.chevronRight),
                             size: 13,
                             color: c.dir ? pane.accent : pane.faint,
                           ),
@@ -2796,6 +2800,7 @@ class _PromptLine extends StatelessWidget {
           radius: 6,
           builder: (context, s) => AnimatedContainer(
             duration: const Duration(milliseconds: 110),
+            curve: Motion.smooth,
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(color: on ? pane.fill2 : (s.hovered ? pane.fill : const Color(0x00000000)), borderRadius: BorderRadius.circular(6)),
             child: row,
@@ -2824,20 +2829,21 @@ class _PromptLine extends StatelessWidget {
                       radius: 6,
                       builder: (context, s) => AnimatedContainer(
                         duration: const Duration(milliseconds: 110),
+                        curve: Motion.smooth,
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                         decoration: BoxDecoration(
                           color: treeOn ? pane.fill2 : (s.hovered ? pane.fill : const Color(0x00000000)),
                           borderRadius: BorderRadius.circular(6),
                         ),
-                        child: Icon(LucideIcons.folderTree, size: 12, color: treeOn ? pane.accent : pane.faint),
+                        child: Icon(LucideIcons300.folderTree, size: 12, color: treeOn ? pane.accent : pane.faint),
                       ),
                     ),
                   ),
                 const SizedBox(width: 2),
-                Flexible(child: part(LucideIcons.folder, here ?? frame.hostLabel, here == null ? null : rs.PickKind.folders, 'Files and folders here')),
+                Flexible(child: part(LucideIcons300.folder, here ?? frame.hostLabel, here == null ? null : rs.PickKind.folders, 'Files and folders here')),
                 if (git != null) ...[
                   const SizedBox(width: 2),
-                  Flexible(child: part(LucideIcons.gitBranch, git.branch, rs.PickKind.branches, 'Branches, commit and push')),
+                  Flexible(child: part(LucideIcons300.gitBranch, git.branch, rs.PickKind.branches, 'Branches, commit and push')),
                   if (git.files > 0) ...[
                     const SizedBox(width: 4),
                     Tooltip(
@@ -2848,12 +2854,13 @@ class _PromptLine extends StatelessWidget {
                         radius: 6,
                         builder: (context, s) => AnimatedContainer(
                           duration: const Duration(milliseconds: 110),
+                          curve: Motion.smooth,
                           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
                           decoration: BoxDecoration(color: s.hovered ? pane.fill : const Color(0x00000000), borderRadius: BorderRadius.circular(6)),
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(LucideIcons.fileDiff, size: 12, color: pane.faint),
+                              Icon(LucideIcons300.fileDiff, size: 12, color: pane.faint),
                               const SizedBox(width: 5),
                               Text('${git.files}', style: style),
                               const SizedBox(width: 6),
@@ -2903,6 +2910,7 @@ class _PaneBar extends StatelessWidget {
         radius: 5,
         builder: (context, s) => AnimatedContainer(
           duration: const Duration(milliseconds: 110),
+          curve: Motion.smooth,
           width: 20,
           height: 20,
           decoration: BoxDecoration(color: s.hovered ? pane.fg.withValues(alpha: .10) : const Color(0x00000000), borderRadius: BorderRadius.circular(5)),
@@ -2924,7 +2932,7 @@ class _PaneBar extends StatelessWidget {
             if (tab.broadcast) ...[
               Tooltip(
                 message: 'What you type goes to every pane',
-                child: Icon(LucideIcons.radioTower, size: 12, color: pane.warn),
+                child: Icon(LucideIcons300.radioTower, size: 12, color: pane.warn),
               ),
               const SizedBox(width: 7),
             ],
@@ -2936,9 +2944,9 @@ class _PaneBar extends StatelessWidget {
                 style: TextStyle(fontSize: 11.5 * t.uiScale, height: 1.2, color: active ? pane.fg : pane.dim, letterSpacing: sfTracking(11.5)),
               ),
             ),
-            if (canHide) button(LucideIcons.minus, 'Minimize', () => tab.minimize(term)),
-            button(big ? LucideIcons.minimize2 : LucideIcons.maximize2, big ? 'Restore' : 'Maximize', () => tab.toggleMaximize(term)),
-            button(LucideIcons.x, 'Close', () => core.work.closePane(term)),
+            if (canHide) button(LucideIcons300.minus, 'Minimize', () => tab.minimize(term)),
+            button(big ? LucideIcons300.minimize2 : LucideIcons300.maximize2, big ? 'Restore' : 'Maximize', () => tab.toggleMaximize(term)),
+            button(LucideIcons300.x, 'Close', () => core.work.closePane(term)),
           ],
         ),
       ),
@@ -2979,18 +2987,18 @@ class _PickPanel extends StatelessWidget {
   final VoidCallback onClose;
 
   (IconData, Color) _look(rs.PickMark mark) => switch (mark) {
-    rs.PickMark.parent => (LucideIcons.cornerLeftUp, pane.dim),
-    rs.PickMark.commit => (LucideIcons.gitCommitHorizontal, pane.fg),
-    rs.PickMark.stage => (LucideIcons.plus, pane.fg),
-    rs.PickMark.push => (LucideIcons.cloudUpload, pane.fg),
-    rs.PickMark.rename => (LucideIcons.pencil, pane.fg),
-    rs.PickMark.fetch => (LucideIcons.cloudDownload, pane.dim),
-    rs.PickMark.create => (LucideIcons.gitBranchPlus, pane.fg),
-    rs.PickMark.folder => (LucideIcons.folder, pane.accent),
-    rs.PickMark.file => (LucideIcons.file, pane.fg),
-    rs.PickMark.current => (LucideIcons.check, pane.ok),
-    rs.PickMark.remote => (LucideIcons.cloud, pane.dim),
-    rs.PickMark.branch => (LucideIcons.gitBranch, pane.fg),
+    rs.PickMark.parent => (LucideIcons300.cornerLeftUp, pane.dim),
+    rs.PickMark.commit => (LucideIcons300.gitCommitHorizontal, pane.fg),
+    rs.PickMark.stage => (LucideIcons300.plus, pane.fg),
+    rs.PickMark.push => (LucideIcons300.cloudUpload, pane.fg),
+    rs.PickMark.rename => (LucideIcons300.pencil, pane.fg),
+    rs.PickMark.fetch => (LucideIcons300.cloudDownload, pane.dim),
+    rs.PickMark.create => (LucideIcons300.gitBranchPlus, pane.fg),
+    rs.PickMark.folder => (LucideIcons300.folder, pane.accent),
+    rs.PickMark.file => (LucideIcons300.file, pane.fg),
+    rs.PickMark.current => (LucideIcons300.check, pane.ok),
+    rs.PickMark.remote => (LucideIcons300.cloud, pane.dim),
+    rs.PickMark.branch => (LucideIcons300.gitBranch, pane.fg),
   };
 
   @override
@@ -3012,9 +3020,12 @@ class _PickPanel extends StatelessWidget {
       (null, true) => typed ? 'No matches' : (kind == rs.PickKind.folders ? 'This folder is empty' : 'No branches here'),
     };
     final (foot, footIcon) = switch (asking) {
-      rs.PickAsk.commit => ('Enter to commit · Esc to close', LucideIcons.gitCommitHorizontal),
-      rs.PickAsk.rename => ('Enter to rename · Esc to close', LucideIcons.pencil),
-      null => (kind == rs.PickKind.folders ? '↑ ↓ to move · Enter to open · Esc to close' : '↑ ↓ to move · Enter to pick · Esc to close', LucideIcons.search),
+      rs.PickAsk.commit => ('Enter to commit · Esc to close', LucideIcons300.gitCommitHorizontal),
+      rs.PickAsk.rename => ('Enter to rename · Esc to close', LucideIcons300.pencil),
+      null => (
+        kind == rs.PickKind.folders ? '↑ ↓ to move · Enter to open · Esc to close' : '↑ ↓ to move · Enter to pick · Esc to close',
+        LucideIcons300.search,
+      ),
     };
     final line = pane.fg.withValues(alpha: .09);
     return Material(
@@ -3197,12 +3208,13 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
                       AnimatedOpacity(
                         opacity: _hover ? 1 : 0,
                         duration: Motion.fast,
+                        curve: Motion.smooth,
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             if (widget.canRun)
-                              _MiniButton(icon: LucideIcons.rotateCw, label: 'Run again', color: pane.dim, hover: pane.fill2, onTap: widget.onAgain),
-                            _MiniButton(icon: LucideIcons.copy, label: 'Copy output', color: pane.dim, hover: pane.fill2, onTap: widget.onCopy),
+                              _MiniButton(icon: LucideIcons300.rotateCw, label: 'Run again', color: pane.dim, hover: pane.fill2, onTap: widget.onAgain),
+                            _MiniButton(icon: LucideIcons300.copy, label: 'Copy output', color: pane.dim, hover: pane.fill2, onTap: widget.onCopy),
                             const SizedBox(width: 6),
                           ],
                         ),
@@ -3230,7 +3242,9 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
                     fontFamilyFallback: os.monoFontFallback,
                     fontSize: m.fontSize,
                     height: 1.4,
-                    fontWeight: FontWeight.w700,
+                    // Medium where the font has it: the command reads first
+                    // without shouting.
+                    fontWeight: FontWeight.w500,
                     color: pane.fg,
                     fontFeatures: const [FontFeature.disable('liga'), FontFeature.disable('calt')],
                   ),
@@ -3248,6 +3262,7 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
         onPointerDown: widget.onMenu,
         child: AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           decoration: BoxDecoration(
             color: _hover && !b.startup ? pane.fill : pane.fill.withValues(alpha: 0),
             border: Border(
@@ -3261,7 +3276,7 @@ class _BlockViewState extends State<_BlockView> with SingleTickerProviderStateMi
       ),
     );
     if (!widget.fresh) return body;
-    final curve = CurvedAnimation(parent: _in, curve: Motion.easeOut);
+    final curve = CurvedAnimation(parent: _in, curve: Motion.smooth);
     return FadeTransition(
       opacity: curve,
       child: AnimatedBuilder(
@@ -3299,6 +3314,7 @@ class _MiniButtonState extends State<_MiniButton> {
           onTap: widget.onTap,
           child: AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             width: 20,
             height: 18,
             margin: const EdgeInsets.only(left: 2),
@@ -3369,7 +3385,7 @@ class _StatusCover extends StatelessWidget {
                 width: 46,
                 height: 46,
                 decoration: BoxDecoration(color: pane.fill2, borderRadius: BorderRadius.circular(13)),
-                child: Icon(failed ? LucideIcons.unplug : LucideIcons.server, size: 21, color: failed ? pane.bad : pane.dim),
+                child: Icon(failed ? LucideIcons300.unplug : LucideIcons300.server, size: 21, color: failed ? pane.bad : pane.dim),
               ).pop(origin: Alignment.center),
               const SizedBox(height: 14),
               Text(label, style: t.title.copyWith(color: pane.fg)).rise(1),
@@ -3416,7 +3432,7 @@ class _ClosedBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(_padX, 8, 10, 8),
       child: Row(
         children: [
-          Icon(LucideIcons.circleOff, size: 13, color: pane.faint),
+          Icon(LucideIcons300.circleOff, size: 13, color: pane.faint),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -3463,8 +3479,8 @@ class _PaneNotes extends StatelessWidget {
                       children: [
                         switch (note.state) {
                           NoteState.busy => const SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.6)),
-                          NoteState.done => Icon(LucideIcons.circleCheck, size: 14, color: t.ok),
-                          NoteState.failed => Icon(LucideIcons.triangleAlert, size: 14, color: t.bad),
+                          NoteState.done => Icon(LucideIcons300.circleCheck, size: 14, color: t.ok),
+                          NoteState.failed => Icon(LucideIcons300.triangleAlert, size: 14, color: t.bad),
                         },
                         const SizedBox(width: 8),
                         Flexible(

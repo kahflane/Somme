@@ -2,7 +2,7 @@ import 'package:desktop_drop/desktop_drop.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -90,15 +90,15 @@ String modifiedText(int? millis) {
 }
 
 IconData _iconFor(fs.FileEntry e) {
-  if (e.isSymlink) return e.isDir ? LucideIcons.folderSymlink : LucideIcons.fileSymlink;
-  if (e.isDir) return LucideIcons.folder;
+  if (e.isSymlink) return e.isDir ? LucideIcons300.folderSymlink : LucideIcons300.fileSymlink;
+  if (e.isDir) return LucideIcons300.folder;
   final dot = e.name.lastIndexOf('.');
   final ext = dot <= 0 ? '' : e.name.substring(dot + 1).toLowerCase();
   return switch (ext) {
-    'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'svg' || 'heic' || 'ico' => LucideIcons.fileImage,
-    'zip' || 'gz' || 'tgz' || 'bz2' || 'xz' || 'tar' || '7z' || 'rar' => LucideIcons.fileArchive,
-    'mp3' || 'wav' || 'flac' || 'm4a' || 'ogg' => LucideIcons.fileMusic,
-    'mp4' || 'mov' || 'mkv' || 'webm' || 'avi' => LucideIcons.fileVideo,
+    'png' || 'jpg' || 'jpeg' || 'gif' || 'webp' || 'svg' || 'heic' || 'ico' => LucideIcons300.fileImage,
+    'zip' || 'gz' || 'tgz' || 'bz2' || 'xz' || 'tar' || '7z' || 'rar' => LucideIcons300.fileArchive,
+    'mp3' || 'wav' || 'flac' || 'm4a' || 'ogg' => LucideIcons300.fileMusic,
+    'mp4' || 'mov' || 'mkv' || 'webm' || 'avi' => LucideIcons300.fileVideo,
     'rs' ||
     'dart' ||
     'js' ||
@@ -116,12 +116,12 @@ IconData _iconFor(fs.FileEntry e) {
     'rb' ||
     'php' ||
     'html' ||
-    'css' => LucideIcons.fileCode,
-    'json' || 'yaml' || 'yml' || 'toml' || 'xml' || 'ini' || 'conf' || 'env' => LucideIcons.fileBraces,
-    'sh' || 'bash' || 'zsh' || 'fish' => LucideIcons.fileTerminal,
-    'md' || 'txt' || 'log' || 'pdf' || 'doc' || 'docx' => LucideIcons.fileText,
-    'key' || 'pem' || 'pub' || 'crt' => LucideIcons.fileKey,
-    _ => LucideIcons.file,
+    'css' => LucideIcons300.fileCode,
+    'json' || 'yaml' || 'yml' || 'toml' || 'xml' || 'ini' || 'conf' || 'env' => LucideIcons300.fileBraces,
+    'sh' || 'bash' || 'zsh' || 'fish' => LucideIcons300.fileTerminal,
+    'md' || 'txt' || 'log' || 'pdf' || 'doc' || 'docx' => LucideIcons300.fileText,
+    'key' || 'pem' || 'pub' || 'crt' => LucideIcons300.fileKey,
+    _ => LucideIcons300.file,
   };
 }
 
@@ -222,18 +222,18 @@ class _PaneViewState extends State<_PaneView> {
       at: at,
       width: 224,
       items: [
-        if (pane.opens(e) && !many) MenuEntry('Open', icon: LucideIcons.folderOpen, onTap: () => pane.open(e)),
+        if (pane.opens(e) && !many) MenuEntry('Open', icon: LucideIcons300.folderOpen, onTap: () => pane.open(e)),
         MenuEntry(
           many ? 'Copy ${picked.length} items to the $_otherSide' : 'Copy to the $_otherSide',
-          icon: pane.side == 0 ? LucideIcons.arrowRight : LucideIcons.arrowLeft,
+          icon: pane.side == 0 ? LucideIcons300.arrowRight : LucideIcons300.arrowLeft,
           onTap: () => _send(picked),
         ),
         MenuEntry.divider,
-        if (!many) MenuEntry('Rename…', icon: LucideIcons.pencil, onTap: () => _rename(e)),
-        if (!many) MenuEntry('Copy path', icon: LucideIcons.copy, onTap: () => _copyPath(e)),
-        MenuEntry('New folder…', icon: LucideIcons.folderPlus, onTap: _newFolder),
+        if (!many) MenuEntry('Rename…', icon: LucideIcons300.pencil, onTap: () => _rename(e)),
+        if (!many) MenuEntry('Copy path', icon: LucideIcons300.copy, onTap: () => _copyPath(e)),
+        MenuEntry('New folder…', icon: LucideIcons300.folderPlus, onTap: _newFolder),
         MenuEntry.divider,
-        MenuEntry(many ? 'Delete ${picked.length} items…' : 'Delete…', icon: LucideIcons.trash2, danger: true, onTap: () => _delete(picked)),
+        MenuEntry(many ? 'Delete ${picked.length} items…' : 'Delete…', icon: LucideIcons300.trash2, danger: true, onTap: () => _delete(picked)),
       ],
     );
   }
@@ -244,9 +244,9 @@ class _PaneViewState extends State<_PaneView> {
       context,
       at: at,
       items: [
-        MenuEntry('New folder…', icon: LucideIcons.folderPlus, onTap: _newFolder),
-        MenuEntry('Refresh', icon: LucideIcons.refreshCw, onTap: pane.reload),
-        MenuEntry('Show hidden files', icon: LucideIcons.eye, checked: pane.showHidden, onTap: pane.toggleHidden),
+        MenuEntry('New folder…', icon: LucideIcons300.folderPlus, onTap: _newFolder),
+        MenuEntry('Refresh', icon: LucideIcons300.refreshCw, onTap: pane.reload),
+        MenuEntry('Show hidden files', icon: LucideIcons300.eye, checked: pane.showHidden, onTap: pane.toggleHidden),
       ],
     );
   }
@@ -257,12 +257,18 @@ class _PaneViewState extends State<_PaneView> {
       anchor,
       width: 240,
       items: [
-        MenuEntry('This computer', icon: LucideIcons.laptop, checked: pane.isLocal, onTap: pane.openLocal),
+        MenuEntry('This computer', icon: LucideIcons300.laptop, checked: pane.isLocal, onTap: pane.openLocal),
         if (hosts.isNotEmpty) MenuEntry.divider,
-        for (final h in hosts) MenuEntry(h.label, icon: LucideIcons.server, checked: pane.hostId == h.id && !pane.isLocal, onTap: () => pane.openHost(h)),
+        for (final h in hosts)
+          MenuEntry(
+            h.label,
+            icon: h.isFtp ? LucideIcons300.folderSync : LucideIcons300.server,
+            checked: pane.hostId == h.id && !pane.isLocal,
+            onTap: () => pane.openHost(h),
+          ),
         if (pane.state != PaneState.picker) ...[
           MenuEntry.divider,
-          MenuEntry(pane.isLocal ? 'Close' : 'Disconnect', icon: LucideIcons.unplug, onTap: pane.disconnect),
+          MenuEntry(pane.isLocal ? 'Close' : 'Disconnect', icon: LucideIcons300.unplug, onTap: pane.disconnect),
         ],
       ],
     );
@@ -386,6 +392,7 @@ class _PaneViewState extends State<_PaneView> {
       },
       builder: (context, _, _) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           color: t.card,
@@ -408,7 +415,7 @@ class _PaneViewState extends State<_PaneView> {
               Expanded(
                 child: Swap(
                   duration: Motion.medium,
-                  curve: Motion.easeOut,
+                  curve: Motion.smooth,
                   child: switch (pane.state) {
                     PaneState.picker => _Picker(key: const ValueKey('picker'), pane: pane),
                     PaneState.connecting => _Waiting(key: const ValueKey('wait'), text: 'Connecting to ${pane.label}'),
@@ -441,6 +448,7 @@ class _PaneViewState extends State<_PaneView> {
                   label: 'Where this side looks',
                   builder: (context, s) => AnimatedContainer(
                     duration: Motion.fast,
+                    curve: Motion.smooth,
                     height: 28,
                     padding: const EdgeInsets.only(left: 8, right: 6),
                     decoration: BoxDecoration(color: s.pressed ? t.f3 : (s.hovered ? t.f2 : t.f1), borderRadius: BorderRadius.circular(7)),
@@ -448,7 +456,11 @@ class _PaneViewState extends State<_PaneView> {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(
-                          pane.isLocal ? LucideIcons.laptop : (pane.state == PaneState.picker ? LucideIcons.hardDrive : LucideIcons.server),
+                          pane.isLocal
+                              ? LucideIcons300.laptop
+                              : (pane.state == PaneState.picker
+                                    ? LucideIcons300.hardDrive
+                                    : (core.library.host(pane.hostId)?.isFtp ?? false ? LucideIcons300.folderSync : LucideIcons300.server)),
                           size: 14,
                           color: t.t2,
                         ),
@@ -458,7 +470,7 @@ class _PaneViewState extends State<_PaneView> {
                           child: Text(title, style: t.label, maxLines: 1, overflow: TextOverflow.ellipsis),
                         ),
                         const SizedBox(width: 5),
-                        Icon(LucideIcons.chevronsUpDown, size: 12, color: t.t3),
+                        Icon(LucideIcons300.chevronsUpDown, size: 12, color: t.t3),
                       ],
                     ),
                   ),
@@ -466,12 +478,12 @@ class _PaneViewState extends State<_PaneView> {
               ),
               const Spacer(),
               if (open) ...[
-                WIconButton(icon: LucideIcons.arrowUp, label: 'Up one folder', size: 28, iconSize: 15, onTap: pane.up),
-                WIconButton(icon: LucideIcons.house, label: 'Home folder', size: 28, iconSize: 15, onTap: pane.goHome),
-                WIconButton(icon: LucideIcons.refreshCw, label: 'Refresh', size: 28, iconSize: 14, onTap: pane.reload),
-                WIconButton(icon: LucideIcons.folderPlus, label: 'New folder', size: 28, iconSize: 15, onTap: _newFolder),
+                WIconButton(icon: LucideIcons300.arrowUp, label: 'Up one folder', size: 28, iconSize: 15, onTap: pane.up),
+                WIconButton(icon: LucideIcons300.house, label: 'Home folder', size: 28, iconSize: 15, onTap: pane.goHome),
+                WIconButton(icon: LucideIcons300.refreshCw, label: 'Refresh', size: 28, iconSize: 14, onTap: pane.reload),
+                WIconButton(icon: LucideIcons300.folderPlus, label: 'New folder', size: 28, iconSize: 15, onTap: _newFolder),
                 WIconButton(
-                  icon: pane.showHidden ? LucideIcons.eye : LucideIcons.eyeOff,
+                  icon: pane.showHidden ? LucideIcons300.eye : LucideIcons300.eyeOff,
                   label: pane.showHidden ? 'Hide hidden files' : 'Show hidden files',
                   size: 28,
                   iconSize: 15,
@@ -584,6 +596,7 @@ class _PaneViewState extends State<_PaneView> {
               const Spacer(),
               AnimatedOpacity(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 opacity: pane.loading ? 1 : 0,
                 child: SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.4, color: t.t3)),
               ),
@@ -616,11 +629,13 @@ class _ColumnTitles extends StatelessWidget {
               const SizedBox(width: 3),
               AnimatedOpacity(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 opacity: on ? 1 : 0,
                 child: AnimatedRotation(
                   duration: Motion.fast,
+                  curve: Motion.smooth,
                   turns: pane.ascending ? 0 : .5,
-                  child: Icon(LucideIcons.chevronUp, size: 11, color: t.t3),
+                  child: Icon(LucideIcons300.chevronUp, size: 11, color: t.t3),
                 ),
               ),
             ],
@@ -666,6 +681,7 @@ class _FileRowState extends State<_FileRow> {
         onPointerUp: (_) => widget.onUp(),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 90),
+          curve: Motion.smooth,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(
             color: on ? t.accent.withValues(alpha: t.dark ? .26 : .16) : (_hover ? t.f1 : Colors.transparent),
@@ -731,7 +747,7 @@ class _DragChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(count > 1 ? LucideIcons.files : _iconFor(entry), size: 14, color: t.t2),
+              Icon(count > 1 ? LucideIcons300.files : _iconFor(entry), size: 14, color: t.t2),
               const SizedBox(width: 7),
               Text(count > 1 ? '$count items' : entry.name, style: t.label),
             ],
@@ -783,16 +799,16 @@ class _PickerState extends State<_Picker> {
             hint: 'Search hosts',
             height: 30,
             radius: 8,
-            leading: Icon(LucideIcons.search, size: 14, color: t.t3),
+            leading: Icon(LucideIcons300.search, size: 14, color: t.t3),
             onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 8),
         ],
-        _PlaceRow(icon: LucideIcons.laptop, title: 'This computer', text: 'Files on this computer', onTap: pane.openLocal),
+        _PlaceRow(icon: LucideIcons300.laptop, title: 'This computer', text: 'Files on this computer', onTap: pane.openLocal),
         for (final h in hosts)
           _PlaceRow(
             key: ValueKey(h.id),
-            icon: LucideIcons.server,
+            icon: LucideIcons300.server,
             host: h,
             title: h.label,
             text: '${core.library.userOf(h) ?? ''}${core.library.userOf(h) == null ? '' : '@'}${h.address}',
@@ -825,6 +841,7 @@ class _PlaceRow extends StatelessWidget {
       radius: 9,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         padding: const EdgeInsets.fromLTRB(8, 7, 10, 7),
         decoration: BoxDecoration(color: s.pressed ? t.f2 : (s.hovered ? t.f1 : Colors.transparent), borderRadius: BorderRadius.circular(9)),
         child: Row(
@@ -847,8 +864,9 @@ class _PlaceRow extends StatelessWidget {
             ),
             AnimatedOpacity(
               duration: Motion.fast,
+              curve: Motion.smooth,
               opacity: s.hovered ? 1 : 0,
-              child: Icon(LucideIcons.chevronRight, size: 14, color: t.t3),
+              child: Icon(LucideIcons300.chevronRight, size: 14, color: t.t3),
             ),
           ],
         ),
@@ -891,7 +909,7 @@ class _Transfers extends StatelessWidget {
         final list = files.transfers;
         return AnimatedSize(
           duration: Motion.medium,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.topCenter,
           child: list.isEmpty
               ? const SizedBox(width: double.infinity)
@@ -941,8 +959,8 @@ class _TransferRow extends StatelessWidget {
     final (Widget mark, String text, Color color) = job.running
         ? (SizedBox(width: 11, height: 11, child: CircularProgressIndicator(strokeWidth: 1.4, color: t.t2)), 'Copying', t.t2)
         : job.error != null
-        ? (Icon(LucideIcons.circleAlert, size: 13, color: t.bad), job.error!, t.bad)
-        : (Icon(LucideIcons.check, size: 13, color: t.ok), job.files == 1 ? 'Done' : 'Done · ${job.files} files', t.t2);
+        ? (Icon(LucideIcons300.circleAlert, size: 13, color: t.bad), job.error!, t.bad)
+        : (Icon(LucideIcons300.check, size: 13, color: t.ok), job.files == 1 ? 'Done' : 'Done · ${job.files} files', t.t2);
     return Padding(
       padding: const EdgeInsets.fromLTRB(13, 4, 13, 4),
       child: Row(

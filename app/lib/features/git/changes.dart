@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../core/work_tab.dart';
@@ -206,7 +206,7 @@ class _ChangesViewState extends State<ChangesView> {
             Expanded(
               child: Row(
                 children: [
-                  Icon(_tab.commit != null ? LucideIcons.gitCommitHorizontal : LucideIcons.fileDiff, size: 15, color: t.accentText),
+                  Icon(_tab.commit != null ? LucideIcons300.gitCommitHorizontal : LucideIcons300.fileDiff, size: 15, color: t.accentText),
                   const SizedBox(width: 9),
                   Flexible(
                     child: Text(
@@ -225,7 +225,7 @@ class _ChangesViewState extends State<ChangesView> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(LucideIcons.gitBranch, size: 11, color: t.t3),
+                          Icon(LucideIcons300.gitBranch, size: 11, color: t.t3),
                           const SizedBox(width: 5),
                           Text(branch, style: t.caption.copyWith(color: t.t2, height: 1.2)),
                         ],
@@ -244,7 +244,7 @@ class _ChangesViewState extends State<ChangesView> {
               ),
             ),
             const SizedBox(width: 8),
-            WButton(label: _tab.reading ? 'Reading…' : 'Refresh', icon: LucideIcons.refreshCw, onTap: _tab.reading ? null : _tab.reload),
+            WButton(label: _tab.reading ? 'Reading…' : 'Refresh', icon: LucideIcons300.refreshCw, onTap: _tab.reading ? null : _tab.reload),
           ],
         ),
       ),
@@ -271,6 +271,7 @@ class _ChangesViewState extends State<ChangesView> {
             selected: on,
             builder: (context, s) => AnimatedContainer(
               duration: Motion.fast,
+              curve: Motion.smooth,
               padding: const EdgeInsets.symmetric(horizontal: 8),
               decoration: BoxDecoration(color: on ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(7)),
               child: Row(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
 import '../../widgets/pressable.dart';
@@ -143,7 +143,7 @@ class TermTabView extends StatelessWidget {
                   key: ValueKey(tab.id),
                   tab: tab,
                   front: front,
-                ).animate().fadeIn(duration: Motion.medium).moveX(begin: -14, end: 0, duration: Motion.medium, curve: Motion.easeOut),
+                ).animate().fadeIn(duration: Motion.medium).moveX(begin: -14, end: 0, duration: Motion.medium, curve: Motion.smooth),
               ),
               _Handle(across: true, onDrag: (by) => tab.sizeTree(tab.treeWidth + by)),
             ],
@@ -156,7 +156,7 @@ class TermTabView extends StatelessWidget {
                   key: ValueKey(('github', tab.id)),
                   model: github,
                   onClose: tab.closeGitHub,
-                ).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.easeOut),
+                ).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.smooth),
               ),
             ] else if (tab.graph case final graph?) ...[
               _Handle(across: true, onDrag: (by) => tab.sizeGraph(tab.graphWidth - by)),
@@ -169,7 +169,7 @@ class TermTabView extends StatelessWidget {
                     model: graph,
                     onClose: tab.toggleGraph,
                     onOpen: (root, sha) => core.work.openChanges(root, commit: sha),
-                  ).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.easeOut),
+                  ).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.smooth),
                 ),
               ),
             ],
@@ -250,6 +250,7 @@ class _HandleState extends State<_Handle> {
           child: Center(
             child: AnimatedContainer(
               duration: Motion.fast,
+              curve: Motion.smooth,
               width: widget.across ? 2 : 36,
               height: widget.across ? 36 : 2,
               decoration: BoxDecoration(color: on ? t.accent : t.accent.withValues(alpha: 0), borderRadius: BorderRadius.circular(1)),
@@ -287,13 +288,14 @@ class _AwayBar extends StatelessWidget {
                     radius: 7,
                     builder: (context, s) => AnimatedContainer(
                       duration: Motion.fast,
+                      curve: Motion.smooth,
                       constraints: const BoxConstraints(maxWidth: 240),
                       padding: const EdgeInsets.symmetric(horizontal: 9),
                       decoration: BoxDecoration(color: s.hovered ? t.f3 : t.f1, borderRadius: BorderRadius.circular(7)),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(LucideIcons.fileCode, size: 12, color: t.t2),
+                          Icon(LucideIcons300.fileCode, size: 12, color: t.t2),
                           const SizedBox(width: 6),
                           Flexible(
                             child: ListenableBuilder(
@@ -327,13 +329,14 @@ class _AwayBar extends StatelessWidget {
                     radius: 7,
                     builder: (context, s) => AnimatedContainer(
                       duration: Motion.fast,
+                      curve: Motion.smooth,
                       constraints: const BoxConstraints(maxWidth: 200),
                       padding: const EdgeInsets.symmetric(horizontal: 9),
                       decoration: BoxDecoration(color: s.hovered ? t.f3 : t.f1, borderRadius: BorderRadius.circular(7)),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(LucideIcons.squareTerminal, size: 12, color: t.t2),
+                          Icon(LucideIcons300.squareTerminal, size: 12, color: t.t2),
                           const SizedBox(width: 6),
                           Flexible(
                             child: ListenableBuilder(

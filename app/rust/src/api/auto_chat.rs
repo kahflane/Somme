@@ -319,7 +319,7 @@ async fn converse(chat: &str, ask: Ask, out: &Out) -> Result<(Session, Option<St
         let saved = services.hosts.list().await.map_err(|err| format!("Could not read the saved servers: {err}"))?;
         let snippets = services.snippets.list().await.map_err(|err| format!("Could not read the saved scripts: {err}"))?;
         let facts = Facts {
-            hosts: saved.iter().map(|host| (host.label.clone(), host.tags.clone())).collect(),
+            hosts: saved.iter().filter(|host| host.protocol == "ssh").map(|host| (host.label.clone(), host.tags.clone())).collect(),
             snippets: snippets.into_iter().map(|snippet| (snippet.label, snippet.script)).collect(),
             decide: ai::allowed(&settings, Feature::Decide),
             write: ai::allowed(&settings, Feature::Write),

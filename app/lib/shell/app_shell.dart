@@ -6,7 +6,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:re_editor/re_editor.dart' show CodeEditorTapRegion;
 import 'package:window_manager/window_manager.dart';
 
@@ -62,15 +62,15 @@ extension SectionLook on Section {
   };
 
   IconData get icon => switch (this) {
-    Section.hosts => LucideIcons.server,
-    Section.files => LucideIcons.folderTree,
-    Section.keychain => LucideIcons.keyRound,
-    Section.forwards => LucideIcons.arrowLeftRight,
-    Section.snippets => LucideIcons.squareCode,
-    Section.knownHosts => LucideIcons.fingerprint,
-    Section.computers => LucideIcons.laptop,
-    Section.automations => LucideIcons.workflow,
-    Section.settings => LucideIcons.settings,
+    Section.hosts => LucideIcons300.server,
+    Section.files => LucideIcons300.folderTree,
+    Section.keychain => LucideIcons300.keyRound,
+    Section.forwards => LucideIcons300.arrowLeftRight,
+    Section.snippets => LucideIcons300.squareCode,
+    Section.knownHosts => LucideIcons300.fingerprint,
+    Section.computers => LucideIcons300.laptop,
+    Section.automations => LucideIcons300.workflow,
+    Section.settings => LucideIcons300.settings,
   };
 }
 
@@ -147,7 +147,7 @@ class AppShell extends StatelessWidget {
                                 final bar = barLayout(fullScreen.value);
                                 return AnimatedContainer(
                                   duration: Motion.medium,
-                                  curve: Motion.easeOut,
+                                  curve: Motion.smooth,
                                   width: work.active == null && bar.list == 0 ? bar.title - 4 : 0,
                                 );
                               },
@@ -162,11 +162,12 @@ class AppShell extends StatelessWidget {
                                       enabled: work.active == null,
                                       child: AnimatedSwitcher(
                                         duration: Motion.medium,
-                                        switchInCurve: Motion.easeOut,
+                                        switchOutCurve: Motion.exit,
+                                        switchInCurve: Motion.smooth,
                                         transitionBuilder: (child, animation) => FadeTransition(
                                           opacity: animation,
                                           child: SlideTransition(
-                                            position: Tween(begin: const Offset(0, .012), end: Offset.zero).animate(animation),
+                                            position: Tween(begin: Motion.reduce ? Offset.zero : const Offset(0, .012), end: Offset.zero).animate(animation),
                                             child: child,
                                           ),
                                         ),
@@ -294,9 +295,10 @@ void showSsh() => core.work.go(_lastSsh);
   final own = work.active == null && !sshPages.contains(work.section) ? pageBar.value?.listWidth ?? 0.0 : 0.0;
   final hasList = work.active != null || sshPages.contains(work.section) || own > 0;
   final list = !sideList.value ? 0.0 : (work.active != null ? 228.0 : (sshPages.contains(work.section) ? 214.0 : own));
-  // Past the window buttons comes the sidebar button. Without them, it sits
-  // over the rail.
-  final lead = (lights ? 20.0 : 0.0) + (lights && hasList ? 36.0 : 0.0);
+  // The sidebar button comes right after the window buttons, a clear gap
+  // from them, as Mac apps have it; in full screen, where they are gone, it
+  // sits over the rail.
+  final lead = (lights ? 26.0 : 0.0) + (lights && hasList ? 38.0 : 0.0);
   final title = list > 0 ? list + 12 : (lead + 8 > 36 ? lead + 8 : 36.0);
   return (lights: lights, hasList: hasList, list: list, lead: lead, title: title);
 }
@@ -312,7 +314,7 @@ class _SidebarButton extends StatelessWidget {
     return ValueListenableBuilder(
       valueListenable: sideList,
       builder: (context, shown, _) =>
-          WIconButton(icon: LucideIcons.panelLeft, label: '${shown ? 'Hide' : 'Show'} the sidebar ($keys)', size: 30, iconSize: 15, onTap: toggleSideList),
+          WIconButton(icon: LucideIcons300.panelLeft, label: '${shown ? 'Hide' : 'Show'} the sidebar ($keys)', size: 30, iconSize: 15, onTap: toggleSideList),
     );
   }
 }
@@ -349,6 +351,8 @@ class _Sidebar extends StatelessWidget {
                     final bar = barLayout(full);
                     return AnimatedSwitcher(
                       duration: Motion.fast,
+                      switchInCurve: Motion.smooth,
+                      switchOutCurve: Motion.exit,
                       child: !bar.lights && bar.hasList
                           ? const Padding(
                               key: ValueKey('sidebar'),
@@ -375,7 +379,7 @@ class _Sidebar extends StatelessWidget {
                       return Column(
                         children: [
                           SidebarRow(
-                            icon: LucideIcons.search,
+                            icon: LucideIcons300.search,
                             label: 'Search',
                             hint: 'Hosts, files, commands and snippets.',
                             shortcut: os.appShortcutLabel('P'),
@@ -386,7 +390,7 @@ class _Sidebar extends StatelessWidget {
                             child: Container(width: 18, height: 1, color: context.tk.line),
                           ),
                           SidebarRow(
-                            icon: LucideIcons.squareTerminal,
+                            icon: LucideIcons300.squareTerminal,
                             label: 'Terminals',
                             hint: 'Your terminals and open files, in tabs.',
                             shortcut: os.appShortcutLabel('1', alt: true),
@@ -395,7 +399,7 @@ class _Sidebar extends StatelessWidget {
                           ),
                           const SizedBox(height: 2),
                           SidebarRow(
-                            icon: LucideIcons.server,
+                            icon: LucideIcons300.server,
                             label: 'SSH',
                             hint: 'Hosts, your other computers, files, keys, port forwarding, snippets and known hosts.',
                             shortcut: os.appShortcutLabel('2', alt: true),
@@ -428,7 +432,7 @@ class _Sidebar extends StatelessWidget {
                           // There is nothing to lock while the vault is shut.
                           if (core.vault.unlocked)
                             SidebarRow(
-                              icon: LucideIcons.lock,
+                              icon: LucideIcons300.lock,
                               label: 'Lock',
                               hint: 'Closes the vault. Terminals keep running.',
                               shortcut: os.appShortcutLabel('L', shift: true),
@@ -517,16 +521,16 @@ class _TabListState extends State<_TabList> {
 
   /// What a tab is grouped under: its folder, its server or its computer.
   static ({String key, String name, String full, IconData icon}) _groupOf(WorkTab tab) {
-    if (tab.pinned) return (key: ' pinned', name: 'Pinned', full: 'Pinned tabs', icon: LucideIcons.pin);
+    if (tab.pinned) return (key: ' pinned', name: 'Pinned', full: 'Pinned tabs', icon: LucideIcons300.pin);
     if (tab is TermTab) {
       final pane = tab.pane;
       final hostId = pane.hostId;
       if (hostId != null) {
-        return (key: 'host $hostId', name: core.library.host(hostId)?.label ?? pane.label, full: 'On a server', icon: LucideIcons.server);
+        return (key: 'host $hostId', name: core.library.host(hostId)?.label ?? pane.label, full: 'On a server', icon: LucideIcons300.server);
       }
       // A terminal on another of your computers groups under that computer.
-      if (pane.deviceId != null) return (key: 'device ${pane.deviceId}', name: pane.label, full: 'On ${pane.label}', icon: LucideIcons.laptop);
-      if (!pane.local) return (key: 'other ${pane.label}', name: pane.label, full: pane.label, icon: LucideIcons.laptop);
+      if (pane.deviceId != null) return (key: 'device ${pane.deviceId}', name: pane.label, full: 'On ${pane.label}', icon: LucideIcons300.laptop);
+      if (!pane.local) return (key: 'other ${pane.label}', name: pane.label, full: pane.label, icon: LucideIcons300.laptop);
       final frame = pane.frame;
       // The shell says /var/…, the system /private/var/…: on a Mac they
       // are the same folder.
@@ -534,26 +538,26 @@ class _TabListState extends State<_TabList> {
       final dir = raw != null && raw.startsWith('/private/') ? raw.substring(8) : raw;
       final home = Platform.environment['HOME'];
       final short = frame?.cwdShort ?? (dir != null && home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir);
-      return (key: 'dir $dir', name: _shortFolder(short ?? '~'), full: short ?? '~', icon: LucideIcons.folder);
+      return (key: 'dir $dir', name: _shortFolder(short ?? '~'), full: short ?? '~', icon: LucideIcons300.folder);
     }
     if (tab is EditorTab) {
       final path = tab.group.active?.path;
-      if (path == null || !path.contains('/')) return (key: 'files', name: 'Files', full: 'Files', icon: LucideIcons.fileCode);
+      if (path == null || !path.contains('/')) return (key: 'files', name: 'Files', full: 'Files', icon: LucideIcons300.fileCode);
       final dir = path.substring(0, path.lastIndexOf('/'));
       final home = Platform.environment['HOME'];
       final short = home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir;
-      return (key: 'dir $dir', name: _shortFolder(short), full: short, icon: LucideIcons.folder);
+      return (key: 'dir $dir', name: _shortFolder(short), full: short, icon: LucideIcons300.folder);
     }
-    if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), full: tab.dir, icon: LucideIcons.folder);
+    if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), full: tab.dir, icon: LucideIcons300.folder);
     // A board groups with its folder, or with the other new ones.
     if (tab is BoardTab) {
       final path = tab.path;
-      if (path == null || tab.scratch) return (key: 'boards', name: 'Boards', full: 'Boards not saved yet', icon: LucideIcons.presentation);
+      if (path == null || tab.scratch) return (key: 'boards', name: 'Boards', full: 'Boards not saved yet', icon: LucideIcons300.presentation);
       final dir = path.substring(0, path.lastIndexOf('/').clamp(0, path.length));
       final short = dir.startsWith('/private/') ? dir.substring(8) : dir;
-      return (key: 'dir $short', name: _shortFolder(short), full: short, icon: LucideIcons.folder);
+      return (key: 'dir $short', name: _shortFolder(short), full: short, icon: LucideIcons300.folder);
     }
-    return (key: 'other', name: 'Other', full: 'Other tabs', icon: LucideIcons.layers);
+    return (key: 'other', name: 'Other', full: 'Other tabs', icon: LucideIcons300.layers);
   }
 
   /// A folder by its own name, as Finder shows it. Home is ~.
@@ -575,7 +579,7 @@ class _TabListState extends State<_TabList> {
         _groups = [for (final tab in work.tabs) _groupOf(tab).key].join('\n');
         return AnimatedSize(
           duration: Motion.medium,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.centerLeft,
           child: !shown
               ? const SizedBox(height: double.infinity)
@@ -615,7 +619,7 @@ class _TabListState extends State<_TabList> {
                                         ),
                                         AnimatedSize(
                                           duration: Motion.medium,
-                                          curve: Motion.easeOut,
+                                          curve: Motion.smooth,
                                           alignment: Alignment.topCenter,
                                           child: _folded.contains(group.key) && !group.tabs.contains(work.active)
                                               ? const SizedBox(width: double.infinity)
@@ -680,26 +684,27 @@ class _GroupHead extends StatelessWidget {
           label: open ? 'Fold $name' : 'Open $name',
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
-            height: 28,
+            curve: Motion.smooth,
+            height: 24,
             padding: const EdgeInsets.only(left: 2, right: 8),
-            decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(7)),
+            decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(6)),
             child: Row(
               children: [
                 AnimatedRotation(
                   turns: open ? .25 : 0,
                   duration: Motion.fast,
-                  curve: Motion.easeOut,
-                  child: Icon(LucideIcons.chevronRight, size: 12, color: t.t3),
+                  curve: Motion.smooth,
+                  child: Icon(LucideIcons300.chevronRight, size: 11, color: t.t3),
                 ),
                 const SizedBox(width: 4),
-                Icon(icon, size: 15, color: t.accentText),
-                const SizedBox(width: 7),
+                Icon(icon, size: 13, color: t.t3),
+                const SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     name,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: t.body.copyWith(fontWeight: FontWeight.w600, height: 1.2),
+                    style: t.small.copyWith(fontWeight: FontWeight.w500, height: 1.2),
                   ),
                 ),
                 Text('$count', style: t.caption.copyWith(color: t.t3)),
@@ -748,7 +753,7 @@ class _PageList extends StatelessWidget {
         };
         return AnimatedSize(
           duration: Motion.medium,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.centerLeft,
           child: !shown
               ? const SizedBox(height: double.infinity)
@@ -813,12 +818,13 @@ class NavRow extends StatelessWidget {
         label: label,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 8),
           decoration: BoxDecoration(color: selected ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
           child: Row(
             children: [
-              Icon(icon, size: 16, color: t.accentText),
+              Icon(icon, size: 15, color: selected ? t.tx : t.t2),
               const SizedBox(width: 9),
               Expanded(
                 child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
@@ -836,12 +842,48 @@ class NavRow extends StatelessWidget {
 /// only when the pointer is at the top, so no room is kept for them.
 final fullScreen = ValueNotifier<bool>(false);
 
+/// Follows full screen by asking the window itself, each time anything about
+/// it changes: one missed message must not leave the toolbar laid out for
+/// the wrong one, with its name under the window buttons.
 class _FullScreenWatch with WindowListener {
-  @override
-  void onWindowEnterFullScreen() => fullScreen.value = true;
+  Timer? _soon;
+
+  void check() {
+    _soon?.cancel();
+    _soon = Timer(const Duration(milliseconds: 120), () {
+      unawaited(windowManager.isFullScreen().then((full) => fullScreen.value = full, onError: (_) {}));
+    });
+  }
 
   @override
-  void onWindowLeaveFullScreen() => fullScreen.value = false;
+  void onWindowEnterFullScreen() {
+    fullScreen.value = true;
+    check();
+  }
+
+  @override
+  void onWindowLeaveFullScreen() {
+    fullScreen.value = false;
+    check();
+  }
+
+  @override
+  void onWindowResized() => check();
+
+  @override
+  void onWindowResize() => check();
+
+  @override
+  void onWindowFocus() => check();
+
+  @override
+  void onWindowMaximize() => check();
+
+  @override
+  void onWindowUnmaximize() => check();
+
+  @override
+  void onWindowRestore() => check();
 }
 
 bool _watching = false;
@@ -850,8 +892,11 @@ bool _watching = false;
 void watchFullScreen() {
   if (_watching) return;
   _watching = true;
-  windowManager.addListener(_FullScreenWatch());
-  unawaited(windowManager.isFullScreen().then((full) => fullScreen.value = full, onError: (_) {}));
+  final watch = _FullScreenWatch();
+  windowManager.addListener(watch);
+  watch.check();
+  // Asked again once the window has settled after it opened.
+  Timer(const Duration(seconds: 2), watch.check);
 }
 
 /// Terminals the user's other computers have open on this one: an icon
@@ -866,7 +911,7 @@ class _VisitRows extends StatelessWidget {
       valueListenable: core.devices,
       builder: (context, _, _) => AnimatedSize(
         duration: Motion.medium,
-        curve: Motion.easeOut,
+        curve: Motion.smooth,
         alignment: Alignment.bottomCenter,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -875,7 +920,7 @@ class _VisitRows extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.only(bottom: 2),
                 child: SidebarRow(
-                  icon: LucideIcons.monitorSmartphone,
+                  icon: LucideIcons300.monitorSmartphone,
                   label: '${visit.device} is in a terminal here',
                   hint: 'It can run any command on this computer, as you. Click to end it.',
                   onTap: () => core.devices.endVisit(visit.id),
@@ -907,7 +952,7 @@ class _AccountRow extends StatelessWidget {
         final signedIn = account != null && account.signedIn;
         final login = (signedIn ? account.login : null) ?? (github.fake ? GitHubHub.fakeLogin : null);
         return SidebarRow(
-          icon: LucideIcons.circleUser,
+          icon: LucideIcons300.circleUser,
           label: login == null ? 'Sign in' : '@$login',
           hint: login == null ? 'Sign in with GitHub to keep hosts, keys and themes the same on your computers.' : 'Your GitHub profile.',
           quiet: true,
@@ -934,7 +979,7 @@ class _SyncRow extends StatelessWidget {
         if (account == null || !account.signedIn || sync == null || !sync.enabled) return const SizedBox.shrink();
         final bad = sync.lastError != null;
         return SidebarRow(
-          icon: bad ? LucideIcons.cloudOff : LucideIcons.cloud,
+          icon: bad ? LucideIcons300.cloudOff : LucideIcons300.cloud,
           label: sync.syncing ? 'Syncing' : (bad ? 'Sync has a problem' : 'Synced'),
           hint: bad ? sync.lastError : 'Hosts, keys, snippets and themes are the same on your computers.',
           quiet: true,
@@ -981,13 +1026,14 @@ class _TabStripState extends State<_TabStrip> {
                     builder: (context) {
                       return Row(
                         children: [
-                          // Past the window buttons, the sidebar button.
-                          AnimatedContainer(duration: Motion.medium, curve: Motion.easeOut, width: bar.lights ? 20 : 0),
-                          if (bar.lights && bar.hasList) ...[const _SidebarButton(), const SizedBox(width: 6)],
+                          // Past the window buttons, a clear gap, then the
+                          // sidebar button.
+                          AnimatedContainer(duration: Motion.medium, curve: Motion.smooth, width: bar.lights ? 26 : 0),
+                          if (bar.lights && bar.hasList) ...[const _SidebarButton(), const SizedBox(width: 8)],
                           // Over the list: its name, and its + button at its end.
                           AnimatedSize(
                             duration: Motion.medium,
-                            curve: Motion.easeOut,
+                            curve: Motion.smooth,
                             alignment: Alignment.centerLeft,
                             child: bar.list == 0
                                 ? const SizedBox(height: 30)
@@ -995,7 +1041,7 @@ class _TabStripState extends State<_TabStrip> {
                                     width: bar.list - bar.lead,
                                     child: Row(
                                       children: [
-                                        SizedBox(width: bar.lights ? 2 : 12),
+                                        SizedBox(width: bar.lights ? 0 : 12),
                                         Expanded(
                                           child: Text(
                                             work.active != null ? 'Terminals' : (ssh ? 'SSH' : spec?.listTitle ?? ''),
@@ -1027,7 +1073,7 @@ class _TabStripState extends State<_TabStrip> {
                                     if (work.active case final tab?)
                                       AnimatedPadding(
                                         duration: Motion.medium,
-                                        curve: Motion.easeOut,
+                                        curve: Motion.smooth,
                                         padding: EdgeInsets.only(left: bar.title - before),
                                         // Its group and its name, as the list has them: the
                                         // path is under the command box already.
@@ -1044,7 +1090,7 @@ class _TabStripState extends State<_TabStrip> {
                                                 if (name.isNotEmpty && name != group) ...[
                                                   Padding(
                                                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                                                    child: Icon(LucideIcons.chevronRight, size: 14, color: t.t3),
+                                                    child: Icon(LucideIcons300.chevronRight, size: 14, color: t.t3),
                                                   ),
                                                   Flexible(
                                                     child: Text(
@@ -1063,7 +1109,7 @@ class _TabStripState extends State<_TabStrip> {
                                     if (page != null && page.title.isNotEmpty)
                                       AnimatedPadding(
                                         duration: Motion.medium,
-                                        curve: Motion.easeOut,
+                                        curve: Motion.smooth,
                                         padding: EdgeInsets.only(left: bar.title - before),
                                         child: Row(
                                           children: [
@@ -1102,7 +1148,7 @@ class _TabStripState extends State<_TabStrip> {
                           // A board: AI, then Present, the main thing, last.
                           if (work.active case final BoardTab board) ...[
                             WIconButton(
-                              icon: LucideIcons.sparkles,
+                              icon: LucideIcons300.sparkles,
                               label: 'Draw with AI (${os.shortcutLabel('J')})',
                               size: 30,
                               iconSize: 14,
@@ -1111,13 +1157,16 @@ class _TabStripState extends State<_TabStrip> {
                             const SizedBox(width: 6),
                             WButton(
                               label: 'Present',
-                              icon: LucideIcons.play,
+                              icon: LucideIcons300.play,
                               primary: true,
                               height: 28,
                               onTap: () => Navigator.of(context, rootNavigator: true).push(
                                 PageRouteBuilder<void>(
                                   pageBuilder: (context, a, b) => Present(board: board.board),
-                                  transitionsBuilder: (context, a, b, child) => FadeTransition(opacity: a, child: child),
+                                  transitionsBuilder: (context, a, b, child) => FadeTransition(
+                                    opacity: CurvedAnimation(parent: a, curve: Motion.smooth, reverseCurve: Motion.exit),
+                                    child: child,
+                                  ),
                                 ),
                               ),
                             ),
@@ -1126,7 +1175,7 @@ class _TabStripState extends State<_TabStrip> {
                             ListenableBuilder(
                               listenable: core.settings,
                               builder: (context, _) => WIconButton(
-                                icon: LucideIcons.panelRight,
+                                icon: LucideIcons300.panelRight,
                                 label: 'Side panel (${os.appShortcutLabel('S', shift: true)})',
                                 size: 30,
                                 iconSize: 14,
@@ -1164,7 +1213,7 @@ class _GraphButton extends StatelessWidget {
         if (!shown && tab.gitDir == null) return const SizedBox.shrink();
         final signedIn = core.account.value?.signedIn ?? false;
         return WIconButton(
-          icon: LucideIcons.gitGraph,
+          icon: LucideIcons300.gitGraph,
           label: signedIn || shown ? 'Commit graph' : 'Sign in with GitHub to use this (Settings › Account)',
           size: 30,
           iconSize: 14,
@@ -1223,8 +1272,8 @@ class _GitHubButtonsState extends State<_GitHubButtons> {
           return const Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              _CountButton(icon: LucideIcons.gitPullRequest, label: why),
-              _CountButton(icon: LucideIcons.circleDot, label: why),
+              _CountButton(icon: LucideIcons300.gitPullRequest, label: why),
+              _CountButton(icon: LucideIcons300.circleDot, label: why),
             ],
           );
         }
@@ -1237,14 +1286,14 @@ class _GitHubButtonsState extends State<_GitHubButtons> {
           mainAxisSize: MainAxisSize.min,
           children: [
             _CountButton(
-              icon: LucideIcons.gitPullRequest,
+              icon: LucideIcons300.gitPullRequest,
               label: tip(summary?.pulls, 'pull request'),
               count: summary?.pulls,
               active: shown == GhKind.pulls,
               onTap: () => tab.toggleGitHub(GhKind.pulls),
             ),
             _CountButton(
-              icon: LucideIcons.circleDot,
+              icon: LucideIcons300.circleDot,
               label: tip(summary?.issues, 'issue'),
               count: summary?.issues,
               active: shown == GhKind.issues,
@@ -1281,6 +1330,7 @@ class _CountButton extends StatelessWidget {
           final on = (s.hovered && onTap != null) || active;
           return AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             height: 30,
             constraints: const BoxConstraints(minWidth: 30),
             padding: EdgeInsets.symmetric(horizontal: number != null && number > 0 ? 8 : 0),
@@ -1374,7 +1424,7 @@ class _SidePanelSlot extends StatelessWidget {
           // Only the panel itself slides in.
           return Padding(
             padding: const EdgeInsets.only(left: 6),
-            child: SidePanel(term: pane).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.easeOut),
+            child: SidePanel(term: pane).animate().fadeIn(duration: Motion.medium).moveX(begin: 14, end: 0, duration: Motion.medium, curve: Motion.smooth),
           );
         },
       ),
@@ -1443,7 +1493,7 @@ class _NewTabButton extends StatelessWidget {
     final work = core.work;
     return Builder(
       builder: (context) => WIconButton(
-        icon: LucideIcons.plus,
+        icon: LucideIcons300.plus,
         label: 'New tab',
         size: 30,
         iconSize: 15,
@@ -1451,13 +1501,17 @@ class _NewTabButton extends StatelessWidget {
           context,
           width: 216,
           items: [
-            MenuEntry('Local Terminal', icon: LucideIcons.squareTerminal, hint: os.appShortcutLabel('T'), onTap: work.openLocal),
+            MenuEntry('Local Terminal', icon: LucideIcons300.squareTerminal, hint: os.appShortcutLabel('T'), onTap: work.openLocal),
             // A terminal on another of your computers, in one click.
             for (final d in core.devices.others)
-              MenuEntry('Terminal on ${d.name}', icon: d.os == 'macos' ? LucideIcons.laptop : LucideIcons.monitor, onTap: () => work.openDevice(d.id, d.name)),
-            MenuEntry('Text Editor', icon: LucideIcons.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
-            MenuEntry('Board', icon: LucideIcons.presentation, hint: os.appShortcutMoreLabel('N'), onTap: work.newBoard),
-            MenuEntry('Open File…', icon: LucideIcons.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
+              MenuEntry(
+                'Terminal on ${d.name}',
+                icon: d.os == 'macos' ? LucideIcons300.laptop : LucideIcons300.monitor,
+                onTap: () => work.openDevice(d.id, d.name),
+              ),
+            MenuEntry('Text Editor', icon: LucideIcons300.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
+            MenuEntry('Board', icon: LucideIcons300.presentation, hint: os.appShortcutMoreLabel('N'), onTap: work.newBoard),
+            MenuEntry('Open File…', icon: LucideIcons300.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
           ],
         ),
       ),
@@ -1474,7 +1528,7 @@ class _PanesButton extends StatelessWidget {
     final work = core.work;
     return Builder(
       builder: (context) => WIconButton(
-        icon: LucideIcons.columns2,
+        icon: LucideIcons300.columns2,
         label: 'Split and broadcast',
         size: 30,
         iconSize: 14,
@@ -1485,14 +1539,14 @@ class _PanesButton extends StatelessWidget {
             context,
             width: 236,
             items: [
-              MenuEntry('Split Right', icon: LucideIcons.columns2, hint: os.appShortcutLabel('D'), onTap: () => work.split(Axis.horizontal)),
-              MenuEntry('Split Left', icon: LucideIcons.columns2, onTap: () => work.split(Axis.horizontal, before: true)),
-              MenuEntry('Split Down', icon: LucideIcons.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => work.split(Axis.vertical)),
-              MenuEntry('Split Up', icon: LucideIcons.rows2, onTap: () => work.split(Axis.vertical, before: true)),
+              MenuEntry('Split Right', icon: LucideIcons300.columns2, hint: os.appShortcutLabel('D'), onTap: () => work.split(Axis.horizontal)),
+              MenuEntry('Split Left', icon: LucideIcons300.columns2, onTap: () => work.split(Axis.horizontal, before: true)),
+              MenuEntry('Split Down', icon: LucideIcons300.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => work.split(Axis.vertical)),
+              MenuEntry('Split Up', icon: LucideIcons300.rows2, onTap: () => work.split(Axis.vertical, before: true)),
               MenuEntry.divider,
               MenuEntry(
                 'Broadcast Input',
-                icon: LucideIcons.radioTower,
+                icon: LucideIcons300.radioTower,
                 hint: os.appShortcutLabel('I', alt: true),
                 checked: tab.broadcast,
                 onTap: tab.toggleBroadcast,
@@ -1614,28 +1668,28 @@ class _TabChipState extends State<_TabChip> {
       at: at,
       width: 232,
       items: [
-        MenuEntry('Rename…', icon: LucideIcons.pencil, onTap: _rename),
-        if (tab.name != null) MenuEntry('Use Automatic Name', icon: LucideIcons.rotateCcw, onTap: () => tab.rename('')),
-        MenuEntry(tab.pinned ? 'Unpin Tab' : 'Pin Tab', icon: tab.pinned ? LucideIcons.pinOff : LucideIcons.pin, onTap: () => work.togglePin(tab)),
+        MenuEntry('Rename…', icon: LucideIcons300.pencil, onTap: _rename),
+        if (tab.name != null) MenuEntry('Use Automatic Name', icon: LucideIcons300.rotateCcw, onTap: () => tab.rename('')),
+        MenuEntry(tab.pinned ? 'Unpin Tab' : 'Pin Tab', icon: tab.pinned ? LucideIcons300.pinOff : LucideIcons300.pin, onTap: () => work.togglePin(tab)),
         if (tab is TermTab) ...[
           MenuEntry.divider,
-          MenuEntry('Split Right', icon: LucideIcons.columns2, hint: os.appShortcutLabel('D'), onTap: () => (work..show(tab)).split(Axis.horizontal)),
-          MenuEntry('Split Down', icon: LucideIcons.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => (work..show(tab)).split(Axis.vertical)),
+          MenuEntry('Split Right', icon: LucideIcons300.columns2, hint: os.appShortcutLabel('D'), onTap: () => (work..show(tab)).split(Axis.horizontal)),
+          MenuEntry('Split Down', icon: LucideIcons300.rows2, hint: os.appShortcutMoreLabel('D'), onTap: () => (work..show(tab)).split(Axis.vertical)),
           MenuEntry(
             'Broadcast Input',
-            icon: LucideIcons.radioTower,
+            icon: LucideIcons300.radioTower,
             hint: os.appShortcutLabel('I', alt: true),
             checked: tab.broadcast,
             onTap: tab.toggleBroadcast,
           ),
           MenuEntry(
             'Clear',
-            icon: LucideIcons.eraser,
+            icon: LucideIcons300.eraser,
             onTap: () => rs.termClear(id: tab.pane.id),
           ),
         ],
         MenuEntry.divider,
-        MenuEntry('Close Tab', icon: LucideIcons.x, hint: os.appShortcutMoreLabel('W'), onTap: () => askToClose(context, tab)),
+        MenuEntry('Close Tab', icon: LucideIcons300.x, hint: os.appShortcutMoreLabel('W'), onTap: () => askToClose(context, tab)),
         MenuEntry('Close Other Tabs', onTap: others ? () => closeWhere((i) => i != here) : null),
         if (grouped) MenuEntry('Close Tabs in “${group.name}”', onTap: () => closeWhere(inGroup)),
         MenuEntry('Close All Tabs', onTap: others || !tab.pinned ? () => closeWhere((_) => true) : null),
@@ -1692,14 +1746,15 @@ class _TabChipState extends State<_TabChip> {
           selected: active,
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
-            height: 30,
+            curve: Motion.smooth,
+            height: 28,
             padding: EdgeInsets.only(left: 9, right: tab.pinned ? 8 : 4),
             // Every tab has a shape of its own, so the row reads as tabs; the
             // one in front is lifted off the window.
             decoration: widget.vertical
-                // In the list, as a Mac list: the one in front filled with the
-                // accent, the others plain until the pointer is on them.
-                ? BoxDecoration(color: active ? t.accent : (_dragging || s.hovered ? t.f2 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(7))
+                // In the list, as a Mac sidebar: the one in front softly
+                // filled, the others plain until the pointer is on them.
+                ? BoxDecoration(color: active ? t.f2 : (_dragging || s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(6))
                 : BoxDecoration(
                     color: active || _dragging ? t.card : (s.hovered ? t.f2 : t.f1),
                     borderRadius: BorderRadius.circular(8),
@@ -1725,26 +1780,22 @@ class _TabChipState extends State<_TabChip> {
                 final Widget mark = pane == null
                     ? Icon(
                         tab is ChangesTab
-                            ? (tab.commit != null ? LucideIcons.gitCommitHorizontal : LucideIcons.fileDiff)
-                            : (tab is BoardTab ? LucideIcons.presentation : LucideIcons.fileCode),
+                            ? (tab.commit != null ? LucideIcons300.gitCommitHorizontal : LucideIcons300.fileDiff)
+                            : (tab is BoardTab ? LucideIcons300.presentation : LucideIcons300.fileCode),
                         size: 13,
-                        color: onFill ? t.onAccent : (active ? t.accentText : t.t2),
+                        color: onFill ? t.tx : t.t2,
                       )
                     : switch (pane.frame?.status) {
                         rs.StatusKind.connecting => const PulseDot(size: 7),
-                        rs.StatusKind.failed => Icon(LucideIcons.circleAlert, size: 13, color: t.bad),
-                        rs.StatusKind.closed => Icon(LucideIcons.circleOff, size: 13, color: t.t3),
+                        rs.StatusKind.failed => Icon(LucideIcons300.circleAlert, size: 13, color: t.bad),
+                        rs.StatusKind.closed => Icon(LucideIcons300.circleOff, size: 13, color: t.t3),
                         _ => switch (pane.hostId == null ? null : core.library.host(pane.hostId)) {
-                          final host? => HostGlyph(host, size: 13, plain: onFill ? t.onAccent : (active ? t.accentText : t.t2)),
-                          null => Icon(
-                            pane.local ? LucideIcons.terminal : LucideIcons.server,
-                            size: 13,
-                            color: onFill ? t.onAccent : (active ? t.accentText : t.t2),
-                          ),
+                          final host? => HostGlyph(host, size: 13, plain: onFill ? t.tx : t.t2),
+                          null => Icon(pane.local ? LucideIcons300.terminal : LucideIcons300.server, size: 13, color: onFill ? t.tx : t.t2),
                         },
                       };
                 final style = widget.vertical
-                    ? t.body.copyWith(height: 1.2, color: onFill ? t.onAccent : t.tx)
+                    ? t.body.copyWith(height: 1.2, color: t.tx)
                     : t.label.copyWith(color: active || s.hovered ? t.tx : t.t2, fontWeight: FontWeight.w400);
                 final name = _name;
                 return Row(
@@ -1754,7 +1805,7 @@ class _TabChipState extends State<_TabChip> {
                       const SizedBox(width: 6),
                       Tooltip(
                         message: 'What you type goes to every pane',
-                        child: Icon(LucideIcons.radioTower, size: 12, color: t.warn),
+                        child: Icon(LucideIcons300.radioTower, size: 12, color: t.warn),
                       ),
                     ],
                     const SizedBox(width: 7),
@@ -1789,7 +1840,7 @@ class _TabChipState extends State<_TabChip> {
                     if (tab.pinned)
                       Padding(
                         padding: const EdgeInsets.only(left: 4, right: 2),
-                        child: Icon(LucideIcons.pin, size: 11, color: t.t3),
+                        child: Icon(LucideIcons300.pin, size: 11, color: t.t3),
                       ),
                     // A file in the tab has changes that are not saved yet.
                     if ((tab is EditorTab && tab.group.files.any((file) => file.dirty && !file.scratch)) || (tab is BoardTab && tab.dirty))
@@ -1806,12 +1857,13 @@ class _TabChipState extends State<_TabChip> {
                       AnimatedOpacity(
                         opacity: active || s.hovered ? 1 : 0,
                         duration: Motion.fast,
+                        curve: Motion.smooth,
                         child: WIconButton(
-                          icon: LucideIcons.x,
+                          icon: LucideIcons300.x,
                           label: 'Close',
                           size: 20,
                           iconSize: 12,
-                          color: onFill ? t.onAccent : null,
+                          color: onFill ? t.t2 : null,
                           onTap: () => askToClose(context, tab),
                         ),
                       ),

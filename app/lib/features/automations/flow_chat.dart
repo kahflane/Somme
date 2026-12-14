@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/auto_chat.dart' as ac;
@@ -266,11 +266,11 @@ class FlowChat extends ChangeNotifier {
           case 'exec_command' || 'read_file' || 'apply_patch' || 'http_request' || 'web_search' || 'read_page':
             turn.items.add(RunItem(id, line));
           case 'read_skill':
-            turn.items.add(LineItem(LucideIcons.bookOpen, line));
+            turn.items.add(LineItem(LucideIcons300.bookOpen, line));
           case 'save_skill':
-            turn.items.add(LineItem(LucideIcons.bookPlus, line));
+            turn.items.add(LineItem(LucideIcons300.bookPlus, line));
           case 'remember':
-            turn.items.add(LineItem(LucideIcons.brain, line));
+            turn.items.add(LineItem(LucideIcons300.brain, line));
           default:
             if (name.startsWith('mcp__')) turn.items.add(RunItem(id, line));
         }
@@ -292,7 +292,9 @@ class FlowChat extends ChangeNotifier {
       case ac.ChatEventDto_Kept(:final field0):
         turn.live = '';
         turn.kept.add(field0);
-        turn.items.add(LineItem(LucideIcons.archive, 'What it deleted or changed on ${field0.host ?? 'this computer'} is kept in the Somme bin for 7 days.'));
+        turn.items.add(
+          LineItem(LucideIcons300.archive, 'What it deleted or changed on ${field0.host ?? 'this computer'} is kept in the Somme bin for 7 days.'),
+        );
       case ac.ChatEventDto_Approve(:final id, :final title, :final place, :final detail, :final why, :final forGood):
         turn.items.add(ApproveItem(id, title, place, detail, why, forGood));
       case ac.ChatEventDto_Guard(:final id, :final host, :final script, :final reason):

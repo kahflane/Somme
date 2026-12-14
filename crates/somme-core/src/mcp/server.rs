@@ -254,6 +254,8 @@ impl Backend for Shared {
         let identities = self.services.identities.list().await.map_err(failed)?;
         Ok(hosts
             .into_iter()
+            // An FTP server has files, not a shell to run things in.
+            .filter(|host| host.protocol == "ssh")
             .map(|host| HostInfo {
                 id: host.id.to_string(),
                 user: host

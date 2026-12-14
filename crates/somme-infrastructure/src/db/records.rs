@@ -1,5 +1,5 @@
 use somme_domain::{
-    Automation, Group, Host, Id, Identity, KnownHost, PortForward, RepositoryError, Sealed, Snippet, SshKey,
+    Automation, Group, Host, Id, Identity, KnownHost, PortForward, Protocol, RepositoryError, Sealed, Snippet, SshKey,
 };
 use turso::{Row, Value};
 
@@ -165,6 +165,8 @@ impl SqlEntity for Host {
         "color",
         "created_at",
         "updated_at",
+        "protocol",
+        "cert_pin",
     ];
 
     fn id(&self) -> Id {
@@ -188,6 +190,8 @@ impl SqlEntity for Host {
             opt_text(self.color.as_deref()),
             int(self.created_at),
             int(self.updated_at),
+            text(self.protocol.as_str()),
+            opt_text(self.cert_pin.as_deref()),
         ]
     }
 
@@ -209,6 +213,8 @@ impl SqlEntity for Host {
             color: r.opt_text(12)?,
             created_at: r.int(13)?,
             updated_at: r.int(14)?,
+            protocol: Protocol::parse(r.opt_text(15)?.as_deref().unwrap_or("ssh")),
+            cert_pin: r.opt_text(16)?,
         })
     }
 }

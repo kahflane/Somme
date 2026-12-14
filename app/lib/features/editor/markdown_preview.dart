@@ -423,6 +423,7 @@ class _ClickableState extends State<_Clickable> {
         onTap: widget.onTap,
         child: AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(color: _over ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(7)),
           child: widget.child,

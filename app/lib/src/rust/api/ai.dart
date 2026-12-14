@@ -12,8 +12,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// The well-known LLM services, in the order to show them.
 List<AiPresetDto> aiPresets() => RustLib.instance.api.crateApiAiAiPresets();
 
-AiAddressDto aiAddress({required String baseUrl}) =>
-    RustLib.instance.api.crateApiAiAiAddress(baseUrl: baseUrl);
+AiAddressDto aiAddress({required String baseUrl}) => RustLib.instance.api.crateApiAiAiAddress(baseUrl: baseUrl);
 
 /// Everything the page shows that is not a plain setting.
 Future<AiStateDto> aiState() => RustLib.instance.api.crateApiAiAiState();
@@ -22,78 +21,51 @@ Future<AiStateDto> aiState() => RustLib.instance.api.crateApiAiAiState();
 String aiAddProvider() => RustLib.instance.api.crateApiAiAiAddProvider();
 
 /// Saves a provider's name, address and model.
-void aiSetProvider({
-  required String id,
-  required String name,
-  required String baseUrl,
-  required String model,
-}) => RustLib.instance.api.crateApiAiAiSetProvider(
-  id: id,
-  name: name,
-  baseUrl: baseUrl,
-  model: model,
-);
+void aiSetProvider({required String id, required String name, required String baseUrl, required String model}) =>
+    RustLib.instance.api.crateApiAiAiSetProvider(id: id, name: name, baseUrl: baseUrl, model: model);
 
 /// Removes a provider and its key. Uses that picked it go back to the main one.
-Future<void> aiRemoveProvider({required String id}) =>
-    RustLib.instance.api.crateApiAiAiRemoveProvider(id: id);
+Future<void> aiRemoveProvider({required String id}) => RustLib.instance.api.crateApiAiAiRemoveProvider(id: id);
 
 /// Picks the provider and model for one use: `builder`, `decide`, `write`
 /// or `agent`. Both empty: the main model.
-void aiPick({
-  required String name,
-  required String provider,
-  required String model,
-}) => RustLib.instance.api.crateApiAiAiPick(
-  name: name,
-  provider: provider,
-  model: model,
-);
+void aiPick({required String name, required String provider, required String model}) =>
+    RustLib.instance.api.crateApiAiAiPick(name: name, provider: provider, model: model);
 
 /// Saves a key, sealed with the master password. An empty key removes it.
 /// `name` is `jev`, `search`, or an LLM provider's id.
-Future<void> aiSaveKey({required String name, required String key}) =>
-    RustLib.instance.api.crateApiAiAiSaveKey(name: name, key: key);
+Future<void> aiSaveKey({required String name, required String key}) => RustLib.instance.api.crateApiAiAiSaveKey(name: name, key: key);
 
 /// The models a provider's server lists. They are kept, for the chat and
 /// each use to pick from.
-Future<List<String>> aiModels({required String id}) =>
-    RustLib.instance.api.crateApiAiAiModels(id: id);
+Future<List<String>> aiModels({required String id}) => RustLib.instance.api.crateApiAiAiModels(id: id);
 
 /// Tries a service with what is saved, and says how it went. `name` is
 /// `jev`, `search`, or an LLM provider's id.
-Future<String> aiTest({required String name}) =>
-    RustLib.instance.api.crateApiAiAiTest(name: name);
+Future<String> aiTest({required String name}) => RustLib.instance.api.crateApiAiAiTest(name: name);
 
-List<AiSearchDto> aiSearchServices() =>
-    RustLib.instance.api.crateApiAiAiSearchServices();
+List<AiSearchDto> aiSearchServices() => RustLib.instance.api.crateApiAiAiSearchServices();
 
 /// What the assistant remembers about the user, newest first.
 List<String> aiMemory() => RustLib.instance.api.crateApiAiAiMemory();
 
-void aiForget({required String text}) =>
-    RustLib.instance.api.crateApiAiAiForget(text: text);
+void aiForget({required String text}) => RustLib.instance.api.crateApiAiAiForget(text: text);
 
 AiScreenDto aiScreen() => RustLib.instance.api.crateApiAiAiScreen();
 
 /// Asks the system to let Somme see and use the screen.
 void aiScreenAsk() => RustLib.instance.api.crateApiAiAiScreenAsk();
 
-List<AiToolServerDto> aiToolServers() =>
-    RustLib.instance.api.crateApiAiAiToolServers();
+List<AiToolServerDto> aiToolServers() => RustLib.instance.api.crateApiAiAiToolServers();
 
 /// Adds the servers in pasted setup text, and gives their names.
-List<String> aiToolAdd({required String text}) =>
-    RustLib.instance.api.crateApiAiAiToolAdd(text: text);
+List<String> aiToolAdd({required String text}) => RustLib.instance.api.crateApiAiAiToolAdd(text: text);
 
-Future<AiToolStartDto> aiToolStart() =>
-    RustLib.instance.api.crateApiAiAiToolStart();
+Future<AiToolStartDto> aiToolStart() => RustLib.instance.api.crateApiAiAiToolStart();
 
-void aiToolSetOn({required String name, required bool on_}) =>
-    RustLib.instance.api.crateApiAiAiToolSetOn(name: name, on_: on_);
+void aiToolSetOn({required String name, required bool on_}) => RustLib.instance.api.crateApiAiAiToolSetOn(name: name, on_: on_);
 
-void aiToolRemove({required String name}) =>
-    RustLib.instance.api.crateApiAiAiToolRemove(name: name);
+void aiToolRemove({required String name}) => RustLib.instance.api.crateApiAiAiToolRemove(name: name);
 
 /// The file the tool servers are kept in, made if it is not there yet.
 String aiToolFile() => RustLib.instance.api.crateApiAiAiToolFile();
@@ -104,19 +76,16 @@ AiSkillsDto aiSkills() => RustLib.instance.api.crateApiAiAiSkills();
 String aiSkillsFolder() => RustLib.instance.api.crateApiAiAiSkillsFolder();
 
 /// Looks for skills at a link. They wait here until installed or let go.
-Future<List<AiFoundSkillDto>> aiSkillFind({required String link}) =>
-    RustLib.instance.api.crateApiAiAiSkillFind(link: link);
+Future<List<AiFoundSkillDto>> aiSkillFind({required String link}) => RustLib.instance.api.crateApiAiAiSkillFind(link: link);
 
 /// Installs the skills last found, and gives their names.
-List<String> aiSkillInstall() =>
-    RustLib.instance.api.crateApiAiAiSkillInstall();
+List<String> aiSkillInstall() => RustLib.instance.api.crateApiAiAiSkillInstall();
 
 /// Lets go of the skills last found.
 void aiSkillCancel() => RustLib.instance.api.crateApiAiAiSkillCancel();
 
 /// Moves one of the user's skills to the trash.
-void aiSkillRemove({required String name}) =>
-    RustLib.instance.api.crateApiAiAiSkillRemove(name: name);
+void aiSkillRemove({required String name}) => RustLib.instance.api.crateApiAiAiSkillRemove(name: name);
 
 /// What an address is, for the form under it.
 class AiAddressDto {
@@ -137,11 +106,7 @@ class AiAddressDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AiAddressDto &&
-          runtimeType == other.runtimeType &&
-          preset == other.preset &&
-          local == other.local &&
-          said == other.said;
+      other is AiAddressDto && runtimeType == other.runtimeType && preset == other.preset && local == other.local && said == other.said;
 }
 
 /// A skill found at a link, to read before it is installed.
@@ -154,21 +119,10 @@ class AiFoundSkillDto {
   final int files;
   final String from;
 
-  const AiFoundSkillDto({
-    required this.name,
-    required this.description,
-    required this.shown,
-    required this.files,
-    required this.from,
-  });
+  const AiFoundSkillDto({required this.name, required this.description, required this.shown, required this.files, required this.from});
 
   @override
-  int get hashCode =>
-      name.hashCode ^
-      description.hashCode ^
-      shown.hashCode ^
-      files.hashCode ^
-      from.hashCode;
+  int get hashCode => name.hashCode ^ description.hashCode ^ shown.hashCode ^ files.hashCode ^ from.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -193,16 +147,10 @@ class AiPresetDto {
   /// `Popular`, `China` or `On this computer`.
   final String group;
 
-  const AiPresetDto({
-    required this.name,
-    required this.baseUrl,
-    required this.needsKey,
-    required this.group,
-  });
+  const AiPresetDto({required this.name, required this.baseUrl, required this.needsKey, required this.group});
 
   @override
-  int get hashCode =>
-      name.hashCode ^ baseUrl.hashCode ^ needsKey.hashCode ^ group.hashCode;
+  int get hashCode => name.hashCode ^ baseUrl.hashCode ^ needsKey.hashCode ^ group.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -248,15 +196,7 @@ class AiProviderDto {
 
   @override
   int get hashCode =>
-      id.hashCode ^
-      name.hashCode ^
-      label.hashCode ^
-      baseUrl.hashCode ^
-      model.hashCode ^
-      models.hashCode ^
-      hasKey.hashCode ^
-      ready.hashCode ^
-      main.hashCode;
+      id.hashCode ^ name.hashCode ^ label.hashCode ^ baseUrl.hashCode ^ model.hashCode ^ models.hashCode ^ hasKey.hashCode ^ ready.hashCode ^ main.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -282,11 +222,7 @@ class AiScreenDto {
   /// The system can be asked for access.
   final bool canAsk;
 
-  const AiScreenDto({
-    required this.ready,
-    required this.said,
-    required this.canAsk,
-  });
+  const AiScreenDto({required this.ready, required this.said, required this.canAsk});
 
   @override
   int get hashCode => ready.hashCode ^ said.hashCode ^ canAsk.hashCode;
@@ -294,11 +230,7 @@ class AiScreenDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AiScreenDto &&
-          runtimeType == other.runtimeType &&
-          ready == other.ready &&
-          said == other.said &&
-          canAsk == other.canAsk;
+      other is AiScreenDto && runtimeType == other.runtimeType && ready == other.ready && said == other.said && canAsk == other.canAsk;
 }
 
 /// A web search service agents can use.
@@ -311,21 +243,10 @@ class AiSearchDto {
   final bool needsAddress;
   final String help;
 
-  const AiSearchDto({
-    required this.id,
-    required this.name,
-    required this.needsKey,
-    required this.needsAddress,
-    required this.help,
-  });
+  const AiSearchDto({required this.id, required this.name, required this.needsKey, required this.needsAddress, required this.help});
 
   @override
-  int get hashCode =>
-      id.hashCode ^
-      name.hashCode ^
-      needsKey.hashCode ^
-      needsAddress.hashCode ^
-      help.hashCode;
+  int get hashCode => id.hashCode ^ name.hashCode ^ needsKey.hashCode ^ needsAddress.hashCode ^ help.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -350,11 +271,7 @@ class AiSkillDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AiSkillDto &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          description == other.description;
+      identical(this, other) || other is AiSkillDto && runtimeType == other.runtimeType && name == other.name && description == other.description;
 }
 
 class AiSkillsDto {
@@ -367,11 +284,7 @@ class AiSkillsDto {
   /// The folder the user's own are kept in.
   final String folder;
 
-  const AiSkillsDto({
-    required this.builtIn,
-    required this.own,
-    required this.folder,
-  });
+  const AiSkillsDto({required this.builtIn, required this.own, required this.folder});
 
   @override
   int get hashCode => builtIn.hashCode ^ own.hashCode ^ folder.hashCode;
@@ -379,11 +292,7 @@ class AiSkillsDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AiSkillsDto &&
-          runtimeType == other.runtimeType &&
-          builtIn == other.builtIn &&
-          own == other.own &&
-          folder == other.folder;
+      other is AiSkillsDto && runtimeType == other.runtimeType && builtIn == other.builtIn && own == other.own && folder == other.folder;
 }
 
 class AiStateDto {
@@ -408,13 +317,7 @@ class AiStateDto {
   });
 
   @override
-  int get hashCode =>
-      providers.hashCode ^
-      uses.hashCode ^
-      jevKey.hashCode ^
-      searchKey.hashCode ^
-      jevDefault.hashCode ^
-      configured.hashCode;
+  int get hashCode => providers.hashCode ^ uses.hashCode ^ jevKey.hashCode ^ searchKey.hashCode ^ jevDefault.hashCode ^ configured.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -443,21 +346,10 @@ class AiToolServerDto {
   /// `said` is why it did not start.
   final bool bad;
 
-  const AiToolServerDto({
-    required this.name,
-    required this.line,
-    required this.on_,
-    required this.said,
-    required this.bad,
-  });
+  const AiToolServerDto({required this.name, required this.line, required this.on_, required this.said, required this.bad});
 
   @override
-  int get hashCode =>
-      name.hashCode ^
-      line.hashCode ^
-      on_.hashCode ^
-      said.hashCode ^
-      bad.hashCode;
+  int get hashCode => name.hashCode ^ line.hashCode ^ on_.hashCode ^ said.hashCode ^ bad.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -484,11 +376,7 @@ class AiToolStartDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is AiToolStartDto &&
-          runtimeType == other.runtimeType &&
-          ok == other.ok &&
-          said == other.said;
+      identical(this, other) || other is AiToolStartDto && runtimeType == other.runtimeType && ok == other.ok && said == other.said;
 }
 
 /// The provider and model one use has picked.
@@ -500,11 +388,7 @@ class AiUseDto {
   final String provider;
   final String model;
 
-  const AiUseDto({
-    required this.name,
-    required this.provider,
-    required this.model,
-  });
+  const AiUseDto({required this.name, required this.provider, required this.model});
 
   @override
   int get hashCode => name.hashCode ^ provider.hashCode ^ model.hashCode;
@@ -512,9 +396,5 @@ class AiUseDto {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is AiUseDto &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          provider == other.provider &&
-          model == other.model;
+      other is AiUseDto && runtimeType == other.runtimeType && name == other.name && provider == other.provider && model == other.model;
 }

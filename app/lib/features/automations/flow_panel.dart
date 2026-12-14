@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/automations.dart' as au;
@@ -203,7 +203,7 @@ class _Warning extends StatelessWidget {
         children: [
           Padding(
             padding: const EdgeInsets.only(top: 2),
-            child: Icon(LucideIcons.info, size: 13, color: t.warn),
+            child: Icon(LucideIcons300.info, size: 13, color: t.warn),
           ),
           const SizedBox(width: 8),
           Expanded(
@@ -231,6 +231,7 @@ class _Word extends StatelessWidget {
       onTap: onTap,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
         decoration: BoxDecoration(color: s.hovered ? t.f3 : t.f2, borderRadius: BorderRadius.circular(6)),
         child: Text(
@@ -361,7 +362,7 @@ class _StartFormState extends State<_StartForm> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Heading(LucideIcons.workflow, 'Automation'),
+        const _Heading(LucideIcons300.workflow, 'Automation'),
         _gap(8),
         _Named('Name', box('name', () => flow.name, hint: 'Server health')),
         _gap(),
@@ -382,14 +383,14 @@ class _StartFormState extends State<_StartForm> {
                         Expanded(child: box('input-$i', () => _str(input['name']), hint: 'name', mono: true)),
                         const SizedBox(width: 6),
                         Expanded(child: box('default-$i', () => _str(input['default']), hint: 'Default')),
-                        WIconButton(icon: LucideIcons.x, label: 'Remove', size: 26, iconSize: 13, onTap: () => _removeInput(i)),
+                        WIconButton(icon: LucideIcons300.x, label: 'Remove', size: 26, iconSize: 13, onTap: () => _removeInput(i)),
                       ],
                     ),
                   ),
               _gap(7),
               Align(
                 alignment: Alignment.centerLeft,
-                child: WButton(label: 'Add input', icon: LucideIcons.plus, height: 26, onTap: _addInput),
+                child: WButton(label: 'Add input', icon: LucideIcons300.plus, height: 26, onTap: _addInput),
               ),
             ],
           ),
@@ -429,7 +430,7 @@ class _StartFormState extends State<_StartForm> {
                   if (scope.approved)
                     Row(
                       children: [
-                        Icon(LucideIcons.shieldCheck, size: 12, color: t.ok),
+                        Icon(LucideIcons300.shieldCheck, size: 12, color: t.ok),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text('You approved this. Runs that go outside it are stopped.', style: t.caption.copyWith(color: t.ok, height: 1.4)),
@@ -545,7 +546,7 @@ class _LineView extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _Heading(LucideIcons.spline, 'Line'),
+        const _Heading(LucideIcons300.spline, 'Line'),
         _gap(8),
         Text(
           'When “${from == null ? edge['from'] : stepTitle(from)}” ends with $port, “${to == null ? edge['to'] : stepTitle(to)}” runs next.',
@@ -554,7 +555,7 @@ class _LineView extends StatelessWidget {
         _gap(),
         Align(
           alignment: Alignment.centerLeft,
-          child: WButton(label: 'Remove line', icon: LucideIcons.trash2, height: 28, onTap: edit.removePicked),
+          child: WButton(label: 'Remove line', icon: LucideIcons300.trash2, height: 28, onTap: edit.removePicked),
         ),
       ],
     );
@@ -769,7 +770,7 @@ class _StepFormState extends State<_StepForm> {
               ),
             ),
             const SizedBox(width: 6),
-            WButton(label: 'Save as script', icon: LucideIcons.save, height: 28, onTap: _saveScript),
+            WButton(label: 'Save as script', icon: LucideIcons300.save, height: 28, onTap: _saveScript),
           ],
         ),
         _gap(7),
@@ -784,7 +785,8 @@ class _StepFormState extends State<_StepForm> {
   }
 
   Widget _servers(String name, {bool one = false}) {
-    final hosts = core.library.hosts;
+    // Steps run on servers with a shell, not on FTP servers.
+    final hosts = core.library.sshHosts;
     if (hosts.isEmpty) return const _Note('No saved servers yet. Add one under Hosts.');
     final pick = node[name];
     final ids = [for (final id in (pick is Map ? pick['ids'] as List? : null) ?? const []) '$id'];
@@ -1222,7 +1224,7 @@ class _StepFormState extends State<_StepForm> {
         _Heading(
           kindIcon(type),
           kind?.name ?? 'Step',
-          trailing: WIconButton(icon: LucideIcons.trash2, label: 'Remove this step', size: 26, iconSize: 14, onTap: edit.removePicked),
+          trailing: WIconButton(icon: LucideIcons300.trash2, label: 'Remove this step', size: 26, iconSize: 14, onTap: edit.removePicked),
         ),
         _gap(8),
         if (aiOff) ...[const _Warning('AI or this kind of step is off, so it will fail. Turn it on in Settings → AI.'), _gap()],
@@ -1231,7 +1233,7 @@ class _StepFormState extends State<_StepForm> {
           _gap(7),
           Align(
             alignment: Alignment.centerLeft,
-            child: WButton(label: 'Looks right', icon: LucideIcons.check, height: 28, onTap: () => _set('ai_wrote', null)),
+            child: WButton(label: 'Looks right', icon: LucideIcons300.check, height: 28, onTap: () => _set('ai_wrote', null)),
           ),
           _gap(),
         ],
@@ -1325,12 +1327,12 @@ class _ServerList extends StatelessWidget {
               child: Row(
                 children: [
                   const SizedBox(width: 6),
-                  Icon(LucideIcons.server, size: 13, color: t.t2),
+                  Icon(LucideIcons300.server, size: 13, color: t.t2),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.body.copyWith(height: 1.2)),
                   ),
-                  WIconButton(icon: LucideIcons.x, label: 'Take $label out', size: 22, iconSize: 12, onTap: () => onRemove(id, label)),
+                  WIconButton(icon: LucideIcons300.x, label: 'Take $label out', size: 22, iconSize: 12, onTap: () => onRemove(id, label)),
                 ],
               ),
             ),
@@ -1346,12 +1348,13 @@ class _ServerList extends StatelessWidget {
                     },
               builder: (context, s) => AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 height: 26,
                 padding: const EdgeInsets.symmetric(horizontal: 6),
                 decoration: BoxDecoration(color: s.hovered ? t.f2 : t.f2.withValues(alpha: 0), borderRadius: BorderRadius.circular(6)),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.plus, size: 13, color: t.t3),
+                    Icon(LucideIcons300.plus, size: 13, color: t.t3),
                     const SizedBox(width: 8),
                     Text(
                       left.isEmpty ? 'Every server is picked' : (picked.isEmpty ? 'Pick one or more servers' : 'Add a server'),
@@ -1371,10 +1374,10 @@ class _ServerList extends StatelessWidget {
 // ---------------------------------------------------------------- runs
 
 IconData _runIcon(String status) => switch (status) {
-  'ok' => LucideIcons.circleCheck,
-  'failed' => LucideIcons.circleX,
-  'cancelled' => LucideIcons.circleMinus,
-  _ => LucideIcons.loaderCircle,
+  'ok' => LucideIcons300.circleCheck,
+  'failed' => LucideIcons300.circleX,
+  'cancelled' => LucideIcons300.circleMinus,
+  _ => LucideIcons300.loaderCircle,
 };
 
 Color _runColor(Tokens t, String status) => switch (status) {
@@ -1448,8 +1451,8 @@ class _RunsState extends State<_Runs> {
           children: [
             Expanded(
               child: running
-                  ? WButton(label: 'Stop', icon: LucideIcons.square, outlined: true, height: 30, expand: true, onTap: edit.stop)
-                  : WButton(label: 'Run now', icon: LucideIcons.play, primary: true, height: 30, expand: true, onTap: edit.start),
+                  ? WButton(label: 'Stop', icon: LucideIcons300.square, outlined: true, height: 30, expand: true, onTap: edit.stop)
+                  : WButton(label: 'Run now', icon: LucideIcons300.play, primary: true, height: 30, expand: true, onTap: edit.start),
             ),
             const SizedBox(width: 8),
             Tooltip(
@@ -1481,6 +1484,7 @@ class _RunsState extends State<_Runs> {
               onTap: () => edit.showRun(run.id),
               builder: (context, s) => AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 height: 28,
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 decoration: BoxDecoration(
@@ -1653,7 +1657,7 @@ class _RunsState extends State<_Runs> {
             child: Padding(
               padding: const EdgeInsets.only(top: 4),
               child: WIconButton(
-                icon: LucideIcons.copy,
+                icon: LucideIcons300.copy,
                 label: 'Copy',
                 size: 24,
                 iconSize: 13,

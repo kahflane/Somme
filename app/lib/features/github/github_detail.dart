@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/core.dart';
@@ -99,11 +99,11 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
           padding: const EdgeInsets.fromLTRB(8, 8, 6, 2),
           child: Row(
             children: [
-              WButton(label: _model.pull ? 'Pull requests' : 'Issues', icon: LucideIcons.arrowLeft, outlined: true, onTap: widget.onBack),
+              WButton(label: _model.pull ? 'Pull requests' : 'Issues', icon: LucideIcons300.arrowLeft, outlined: true, onTap: widget.onBack),
               const Spacer(),
               if (_model.busy) const Padding(padding: EdgeInsets.only(right: 8), child: Busy()),
               WIconButton(
-                icon: LucideIcons.externalLink,
+                icon: LucideIcons300.externalLink,
                 label: 'Open this one on GitHub',
                 size: 26,
                 iconSize: 13,
@@ -314,7 +314,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
               if (canLabel)
                 Builder(
                   builder: (context) => WIconButton(
-                    icon: LucideIcons.tag,
+                    icon: LucideIcons300.tag,
                     label: 'Change labels',
                     size: 22,
                     iconSize: 12,
@@ -378,12 +378,17 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
       final ownBranch = head.repo?.toLowerCase() == repoName(_model.repo).toLowerCase();
       final deletable = info.canPush && ownBranch && !branchGone && !info.deleteBranchOnMerge;
       return card([
-        row(LucideIcons.gitMerge, purple, 'Pull request successfully merged and closed', deletable ? 'The branch can be safely deleted.' : "You're all set."),
+        row(
+          LucideIcons300.gitMerge,
+          purple,
+          'Pull request successfully merged and closed',
+          deletable ? 'The branch can be safely deleted.' : "You're all set.",
+        ),
         if (deletable) actions([WButton(label: 'Delete branch', onTap: _model.busy ? null : _model.deleteBranch)]),
       ]);
     }
     if (detail.state != 'open') {
-      return card([row(LucideIcons.gitPullRequestClosed, red, 'Closed with unmerged commits', 'This pull request is closed.')]);
+      return card([row(LucideIcons300.gitPullRequestClosed, red, 'Closed with unmerged commits', 'This pull request is closed.')]);
     }
 
     final rows = <Widget>[];
@@ -394,32 +399,32 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
       final passed = checks.where((check) => check.result == 'success').length;
       rows.add(
         failing > 0
-            ? row(LucideIcons.x, red, 'Some checks were not successful', '$failing failing, $passed successful, $pending in progress')
+            ? row(LucideIcons300.x, red, 'Some checks were not successful', '$failing failing, $passed successful, $pending in progress')
             : pending > 0
-            ? row(LucideIcons.clock, t.warn, "Some checks haven't completed yet", '$pending in progress, $passed successful')
-            : row(LucideIcons.check, green, 'All checks have passed', plural(passed, 'successful check')),
+            ? row(LucideIcons300.clock, t.warn, "Some checks haven't completed yet", '$pending in progress, $passed successful')
+            : row(LucideIcons300.check, green, 'All checks have passed', plural(passed, 'successful check')),
       );
     }
     final state = detail.mergeableState ?? 'unknown';
     rows.add(
       detail.draft
-          ? row(LucideIcons.gitPullRequestDraft, grey, 'This pull request is still a work in progress', 'Draft pull requests cannot be merged.')
+          ? row(LucideIcons300.gitPullRequestDraft, grey, 'This pull request is still a work in progress', 'Draft pull requests cannot be merged.')
           : switch ((detail.mergeable, state)) {
               (false, _) || (_, 'dirty') => row(
-                LucideIcons.triangleAlert,
+                LucideIcons300.triangleAlert,
                 red,
                 'This branch has conflicts that must be resolved',
                 'Resolve them on GitHub or on the command line.',
               ),
-              (_, 'blocked') => row(LucideIcons.ban, red, 'Merging is blocked', "The base branch's rules aren't met yet, like required reviews or checks."),
+              (_, 'blocked') => row(LucideIcons300.ban, red, 'Merging is blocked', "The base branch's rules aren't met yet, like required reviews or checks."),
               (_, 'behind') => row(
-                LucideIcons.gitBranch,
+                LucideIcons300.gitBranch,
                 t.warn,
                 'This branch is out of date with the base branch',
                 'Merge the latest changes from the base branch into it.',
               ),
-              (null, _) => row(LucideIcons.clock, grey, 'Checking whether this branch can be merged…'),
-              _ => row(LucideIcons.check, green, 'This branch has no conflicts with the base branch'),
+              (null, _) => row(LucideIcons300.clock, grey, 'Checking whether this branch can be merged…'),
+              _ => row(LucideIcons300.check, green, 'This branch has no conflicts with the base branch'),
             },
     );
 
@@ -453,7 +458,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
           Builder(
             builder: (context) => WButton(
               label: 'How to merge',
-              trailing: Icon(LucideIcons.chevronDown, size: 12, color: t.t2),
+              trailing: Icon(LucideIcons300.chevronDown, size: 12, color: t.t2),
               onTap: () => showPopMenuBelow(
                 context,
                 width: 220,
@@ -464,7 +469,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
           ),
         WButton(
           label: current == gh.GhMerge.merge ? 'Merge pull request' : _mergeLabel(current),
-          icon: LucideIcons.gitMerge,
+          icon: LucideIcons300.gitMerge,
           primary: clean,
           // Only once GitHub says it can merge.
           onTap: _model.busy || methods.isEmpty || detail.mergeable != true ? null : () => _model.askMerge(true),
@@ -479,7 +484,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
     if (detail.locked && !opened.info.canPush) {
       return Row(
         children: [
-          Icon(LucideIcons.lock, size: 13, color: t.t3),
+          Icon(LucideIcons300.lock, size: 13, color: t.t3),
           const SizedBox(width: 7),
           Text('This conversation has been locked.', style: t.small),
         ],
@@ -495,16 +500,24 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
         Builder(
           builder: (context) => WButton(
             label: 'Review',
-            trailing: Icon(LucideIcons.chevronDown, size: 12, color: t.t2),
+            trailing: Icon(LucideIcons300.chevronDown, size: 12, color: t.t2),
             onTap: busy
                 ? null
                 : () => showPopMenuBelow(
                     context,
                     width: 220,
                     items: [
-                      MenuEntry('Approve', icon: LucideIcons.check, onTap: () => _send((text) => _model.review(gh.GhReview.approve, text))),
-                      MenuEntry('Request changes', icon: LucideIcons.fileDiff, onTap: () => _send((text) => _model.review(gh.GhReview.requestChanges, text))),
-                      MenuEntry('Comment as a review', icon: LucideIcons.messageSquare, onTap: () => _send((text) => _model.review(gh.GhReview.comment, text))),
+                      MenuEntry('Approve', icon: LucideIcons300.check, onTap: () => _send((text) => _model.review(gh.GhReview.approve, text))),
+                      MenuEntry(
+                        'Request changes',
+                        icon: LucideIcons300.fileDiff,
+                        onTap: () => _send((text) => _model.review(gh.GhReview.requestChanges, text)),
+                      ),
+                      MenuEntry(
+                        'Comment as a review',
+                        icon: LucideIcons300.messageSquare,
+                        onTap: () => _send((text) => _model.review(gh.GhReview.comment, text)),
+                      ),
                     ],
                   ),
           ),
@@ -514,7 +527,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
           Builder(
             builder: (context) => WButton(
               label: typed ? 'Close with comment' : 'Close issue',
-              trailing: Icon(LucideIcons.chevronDown, size: 12, color: t.t2),
+              trailing: Icon(LucideIcons300.chevronDown, size: 12, color: t.t2),
               onTap: busy
                   ? null
                   : () => showPopMenuBelow(
@@ -523,12 +536,12 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
                       items: [
                         MenuEntry(
                           'Close as completed',
-                          icon: LucideIcons.circleCheck,
+                          icon: LucideIcons300.circleCheck,
                           onTap: () => _send((text) => _model.setOpen(false, comment: text)),
                         ),
                         MenuEntry(
                           'Close as not planned',
-                          icon: LucideIcons.circleSlash,
+                          icon: LucideIcons300.circleSlash,
                           onTap: () => _send((text) => _model.setOpen(false, notPlanned: true, comment: text)),
                         ),
                       ],
@@ -576,6 +589,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
             radius: 8,
             builder: (context, s) => AnimatedContainer(
               duration: Motion.fast,
+              curve: Motion.smooth,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
               decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(8)),
               child: Row(
@@ -617,10 +631,10 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
         for (final check in opened.checks)
           () {
             final (icon, color) = switch (check.result) {
-              'success' => (LucideIcons.check, toneColor(Tone.open, t)),
-              'failure' => (LucideIcons.x, toneColor(Tone.closed, t)),
-              'pending' => (LucideIcons.dot, t.warn),
-              _ => (LucideIcons.circleSlash, toneColor(Tone.muted, t)),
+              'success' => (LucideIcons300.check, toneColor(Tone.open, t)),
+              'failure' => (LucideIcons300.x, toneColor(Tone.closed, t)),
+              'pending' => (LucideIcons300.dot, t.warn),
+              _ => (LucideIcons300.circleSlash, toneColor(Tone.muted, t)),
             };
             final url = check.url != null && check.url!.startsWith('https://') ? check.url : null;
             return Pressable(
@@ -628,6 +642,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
               radius: 8,
               builder: (context, s) => AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
                 decoration: BoxDecoration(color: s.hovered && url != null ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(8)),
                 child: Row(
@@ -680,7 +695,7 @@ class _GitHubDetailViewState extends State<GitHubDetailView> {
               Text('in ${plural(detail.changedFiles, 'file')}', style: t.small),
               const Spacer(),
               // Says what a click turns it into.
-              WButton(label: split ? 'Unified' : 'Split', icon: split ? LucideIcons.rows2 : LucideIcons.columns2, height: 24, onTap: _model.toggleSplit),
+              WButton(label: split ? 'Unified' : 'Split', icon: split ? LucideIcons300.rows2 : LucideIcons300.columns2, height: 24, onTap: _model.toggleSplit),
             ],
           ),
         ),
@@ -780,10 +795,10 @@ class _ReviewEntry extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tk;
     final (icon, tint, what) = switch (review.state) {
-      'APPROVED' => (LucideIcons.check, toneColor(Tone.open, t), 'approved these changes'),
-      'CHANGES_REQUESTED' => (LucideIcons.fileDiff, toneColor(Tone.closed, t), 'requested changes'),
-      'DISMISSED' => (LucideIcons.x, null, 'had a review dismissed'),
-      _ => (LucideIcons.eye, null, 'reviewed'),
+      'APPROVED' => (LucideIcons300.check, toneColor(Tone.open, t), 'approved these changes'),
+      'CHANGES_REQUESTED' => (LucideIcons300.fileDiff, toneColor(Tone.closed, t), 'requested changes'),
+      'DISMISSED' => (LucideIcons300.x, null, 'had a review dismissed'),
+      _ => (LucideIcons300.eye, null, 'reviewed'),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -856,7 +871,7 @@ class _CommitLine extends StatelessWidget {
       radius: 7,
       builder: (context, s) => Row(
         children: [
-          const _EventIcon(LucideIcons.gitCommitHorizontal),
+          const _EventIcon(LucideIcons300.gitCommitHorizontal),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
@@ -890,20 +905,20 @@ class _NoteLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tk;
     final (IconData icon, Color? tint) = switch (kind) {
-      'labeled' || 'unlabeled' => (LucideIcons.tag, null),
-      'closed' when text.contains('not planned') => (LucideIcons.circleSlash, toneColor(Tone.muted, t)),
-      'closed' => (LucideIcons.circleCheck, toneColor(Tone.merged, t)),
-      'reopened' => (LucideIcons.circleDot, toneColor(Tone.open, t)),
-      'merged' => (LucideIcons.gitMerge, toneColor(Tone.merged, t)),
-      'assigned' || 'unassigned' => (LucideIcons.user, null),
-      'renamed' => (LucideIcons.pencil, null),
-      'review_requested' || 'review_request_removed' || 'ready_for_review' => (LucideIcons.eye, null),
-      'convert_to_draft' => (LucideIcons.gitPullRequestDraft, null),
-      'milestoned' || 'demilestoned' => (LucideIcons.milestone, null),
-      'locked' || 'unlocked' => (LucideIcons.lock, null),
-      'cross-referenced' || 'referenced' => (LucideIcons.link, null),
-      'head_ref_deleted' || 'head_ref_restored' || 'head_ref_force_pushed' => (LucideIcons.gitBranch, null),
-      _ => (LucideIcons.circle, null),
+      'labeled' || 'unlabeled' => (LucideIcons300.tag, null),
+      'closed' when text.contains('not planned') => (LucideIcons300.circleSlash, toneColor(Tone.muted, t)),
+      'closed' => (LucideIcons300.circleCheck, toneColor(Tone.merged, t)),
+      'reopened' => (LucideIcons300.circleDot, toneColor(Tone.open, t)),
+      'merged' => (LucideIcons300.gitMerge, toneColor(Tone.merged, t)),
+      'assigned' || 'unassigned' => (LucideIcons300.user, null),
+      'renamed' => (LucideIcons300.pencil, null),
+      'review_requested' || 'review_request_removed' || 'ready_for_review' => (LucideIcons300.eye, null),
+      'convert_to_draft' => (LucideIcons300.gitPullRequestDraft, null),
+      'milestoned' || 'demilestoned' => (LucideIcons300.milestone, null),
+      'locked' || 'unlocked' => (LucideIcons300.lock, null),
+      'cross-referenced' || 'referenced' => (LucideIcons300.link, null),
+      'head_ref_deleted' || 'head_ref_restored' || 'head_ref_force_pushed' => (LucideIcons300.gitBranch, null),
+      _ => (LucideIcons300.circle, null),
     };
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -962,13 +977,13 @@ class _LabelRoute extends PopupRoute<void> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
-    final curved = CurvedAnimation(parent: animation, curve: Motion.easeOut, reverseCurve: Curves.easeIn);
+    final curved = CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit);
     return CustomSingleChildLayout(
       delegate: _UnderRight(anchor),
       child: FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween(begin: .95, end: 1.0).animate(curved),
+          scale: Tween(begin: Motion.reduce ? 1.0 : .95, end: 1.0).animate(curved),
           alignment: Alignment.topRight,
           child: SizedBox(
             width: 240,

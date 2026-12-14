@@ -6,29 +6,37 @@ use somme_domain::{DomainError, Id, new_id};
 
 use crate::dto::{SftpEntryView, SftpOpened};
 use crate::error::{AppError, AppResult};
-use crate::ports::{ConnectContext, RemoteFs, SshGateway};
+use crate::ports::{ConnectContext, FtpGateway, RemoteFs, SshGateway};
 use crate::services::ConnectionPlanner;
 
+/// A server's files: over SFTP for SSH hosts, over FTP for FTP hosts.
 pub struct SftpService {
     planner: Arc<ConnectionPlanner>,
     ssh: Arc<dyn SshGateway>,
+    ftp: Arc<dyn FtpGateway>,
     ctx: ConnectContext,
     sessions: DashMap<Id, Arc<dyn RemoteFs>>,
 }
 
 impl SftpService {
-    pub fn new(planner: Arc<ConnectionPlanner>, ssh: Arc<dyn SshGateway>, ctx: ConnectContext) -> Self {
+    pub fn new(planner: Arc<ConnectionPlanner>, ssh: Arc<dyn SshGateway>, ftp: Arc<dyn FtpGateway>, ctx: ConnectContext) -> Self {
         Self {
             planner,
             ssh,
+            ftp,
             ctx,
             sessions: DashMap::new(),
         }
     }
 
     pub async fn open(&self, host_id: Id) -> AppResult<SftpOpened> {
-        let (_, plan) = self.planner.plan(host_id).await?;
-        let fs = self.ssh.sftp(plan, self.ctx.clone()).await?;
+        let fs = match self.planner.ftp_target(host_id).await? {
+            Some(target) => self.ftp.open(target).await?,
+            None => {
+                let (_, plan) = self.planner.plan(host_id).await?;
+                self.ssh.sftp(plan, self.ctx.clone()).await?
+            }
+        };
         let home = fs.home().await?;
         let sftp_id = new_id();
         self.sessions.insert(sftp_id, fs);

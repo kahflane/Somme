@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart' show EmptyState, PageHeader;
@@ -45,7 +45,7 @@ class ComputersPage extends StatelessWidget {
             Expanded(
               child: !signedIn
                   ? EmptyState(
-                      icon: LucideIcons.laptop,
+                      icon: LucideIcons300.laptop,
                       title: 'Sign in to see your other computers',
                       text: 'Sign in with the same GitHub account and master password on each computer. Then they show here.',
                       actions: [WButton(label: 'Sign in with GitHub', primary: true, height: 28, onTap: () => core.openSettings('Account'))],
@@ -130,11 +130,12 @@ class _Computer extends StatelessWidget {
       label: 'Open a terminal on ${device.name}',
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0),
         padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
         child: Row(
           children: [
-            GlyphTile(icon: device.os == 'macos' ? LucideIcons.laptop : LucideIcons.monitor, size: 34, iconSize: 16),
+            GlyphTile(icon: device.os == 'macos' ? LucideIcons300.laptop : LucideIcons300.monitor, size: 34, iconSize: 16),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
@@ -150,7 +151,7 @@ class _Computer extends StatelessWidget {
                 ],
               ),
             ),
-            WButton(label: 'Open terminal', icon: LucideIcons.squareTerminal, primary: true, height: 28, onTap: open),
+            WButton(label: 'Open terminal', icon: LucideIcons300.squareTerminal, primary: true, height: 28, onTap: open),
           ],
         ),
       ),

@@ -26,6 +26,7 @@ import '../platform/native.dart';
 import '../platform/open_with.dart';
 import '../platform/open_with_ask.dart';
 import '../shell/ask_user.dart';
+import '../widgets/host_icon.dart' show HostProtocol;
 import '../src/rust/api/app.dart' as api;
 import '../src/rust/api/data.dart' as data;
 import '../src/rust/api/editor.dart' as ed;
@@ -425,6 +426,13 @@ class VaultModel extends ChangeNotifier {
 
 class Library extends ChangeNotifier {
   List<data.HostDto> hosts = const [];
+
+  /// The hosts with a shell: SSH, not FTP. Forwards, scripts and terminals
+  /// go to these.
+  List<data.HostDto> get sshHosts => [
+    for (final h in hosts)
+      if (h.protocol == 'ssh') h,
+  ];
   List<data.GroupDto> groups = const [];
   List<data.IdentityDto> identities = const [];
   List<data.KeyDto> keys = const [];
@@ -912,6 +920,11 @@ class Workspace extends ChangeNotifier {
   /// Connects to a host in a new tab. A host with no user name yet asks
   /// for one first: then nothing is opened now, and null comes back.
   TermTab? openHost(data.HostDto host) {
+    // An FTP server has files, not a terminal.
+    if (host.isFtp) {
+      openFiles(host);
+      return null;
+    }
     if (!_hasUser(host)) {
       unawaited(connect(host));
       return null;
@@ -922,6 +935,10 @@ class Workspace extends ChangeNotifier {
   /// Like [openHost], and waits for the user name when one is asked for.
   /// Null when the user backed out.
   Future<TermTab?> connect(data.HostDto host) async {
+    if (host.isFtp) {
+      openFiles(host);
+      return null;
+    }
     if (_hasUser(host)) return _host(host);
     final saved = await askUserName(host);
     if (saved == null) return null;
@@ -1196,7 +1213,7 @@ class Workspace extends ChangeNotifier {
     for (final hostId in waiting) {
       // Hosts deleted since are dropped. One with no user name is not asked for now.
       final host = core.library.host(hostId);
-      if (host != null && _hasUser(host)) _host(host)?.setPinned(true);
+      if (host != null && !host.isFtp && _hasUser(host)) _host(host)?.setPinned(true);
     }
     _sortPinned();
     active = front;

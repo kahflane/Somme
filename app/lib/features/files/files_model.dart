@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../../core/core.dart';
 import '../../src/rust/api/data.dart' as data;
 import '../../src/rust/api/files.dart' as fs;
+import 'trust_certificate.dart';
 
 enum PaneState { picker, connecting, open }
 
@@ -86,6 +87,18 @@ class FilePane extends ChangeNotifier {
       await go(home);
     } on Object catch (e) {
       if (round != _round) return;
+      // An FTPS server with a certificate of its own: asked about once, then
+      // opened again with it trusted.
+      if (untrustedCertificate(e) case final pin?) {
+        state = PaneState.picker;
+        notifyListeners();
+        final trusted = await askTrustCertificate(host, pin);
+        if (trusted != null && round == _round) return openHost(trusted);
+        if (round != _round) return;
+        error = 'Did not connect to ${host.label}: its certificate is not trusted.';
+        notifyListeners();
+        return;
+      }
       state = PaneState.picker;
       error = 'Could not connect to ${host.label}: ${sayError(e)}';
       notifyListeners();

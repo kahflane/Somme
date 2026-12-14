@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../src/rust/api/github.dart' as gh;
@@ -61,9 +61,9 @@ class GitHubPanel extends StatelessWidget {
                         ),
                       ),
                       if (ready == true) ...[
-                        WIconButton(icon: LucideIcons.refreshCw, label: 'Refresh', size: 26, iconSize: 13, onTap: model.refresh),
+                        WIconButton(icon: LucideIcons300.refreshCw, label: 'Refresh', size: 26, iconSize: 13, onTap: model.refresh),
                         WIconButton(
-                          icon: LucideIcons.building2,
+                          icon: LucideIcons300.building2,
                           label: 'Choose which organizations Somme can see',
                           size: 26,
                           iconSize: 13,
@@ -71,13 +71,13 @@ class GitHubPanel extends StatelessWidget {
                         ),
                       ],
                       WIconButton(
-                        icon: LucideIcons.externalLink,
+                        icon: LucideIcons300.externalLink,
                         label: 'Open on GitHub',
                         size: 26,
                         iconSize: 13,
                         onTap: () => launchUrl(Uri.parse(model.webUrl)),
                       ),
-                      WIconButton(icon: LucideIcons.x, label: 'Close', size: 26, iconSize: 14, onTap: onClose),
+                      WIconButton(icon: LucideIcons300.x, label: 'Close', size: 26, iconSize: 14, onTap: onClose),
                     ],
                   ),
                 ),
@@ -86,8 +86,8 @@ class GitHubPanel extends StatelessWidget {
               Expanded(
                 child: AnimatedSwitcher(
                   duration: Motion.medium,
-                  switchInCurve: Motion.easeOut,
-                  switchOutCurve: Motion.easeOut,
+                  switchInCurve: Motion.smooth,
+                  switchOutCurve: Motion.smooth,
                   layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, ?now]),
                   child: KeyedSubtree(key: ValueKey(body.key ?? body.runtimeType), child: body),
                 ),
@@ -236,11 +236,14 @@ class _ListState extends State<_List> {
                   fontSize: 12.5,
                   padding: const EdgeInsets.only(left: 9, right: 6),
                   hint: 'Filter, like label:bug or author:octocat',
-                  leading: Icon(LucideIcons.search, size: 13, color: t.t3),
+                  leading: Icon(LucideIcons300.search, size: 13, color: t.t3),
                   onSubmitted: model.setFilter,
                 ),
               ),
-              if (!pull) ...[const SizedBox(width: 8), WButton(label: 'New issue', icon: LucideIcons.plus, primary: true, height: 28, onTap: model.newIssue)],
+              if (!pull) ...[
+                const SizedBox(width: 8),
+                WButton(label: 'New issue', icon: LucideIcons300.plus, primary: true, height: 28, onTap: model.newIssue),
+              ],
             ],
           ),
         ),
@@ -260,9 +263,9 @@ class _ListState extends State<_List> {
           padding: const EdgeInsets.fromLTRB(9, 0, 12, 5),
           child: Row(
             children: [
-              toggle(pull ? LucideIcons.gitPullRequest : LucideIcons.circleDot, '${page?.open ?? ''} Open'.trim(), true),
+              toggle(pull ? LucideIcons300.gitPullRequest : LucideIcons300.circleDot, '${page?.open ?? ''} Open'.trim(), true),
               const SizedBox(width: 8),
-              toggle(LucideIcons.check, '${page?.closed ?? ''} Closed'.trim(), false),
+              toggle(LucideIcons300.check, '${page?.closed ?? ''} Closed'.trim(), false),
               const Spacer(),
               if (model.loading) const Busy(),
             ],
@@ -275,7 +278,7 @@ class _ListState extends State<_List> {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(pull ? LucideIcons.gitPullRequest : LucideIcons.circleDot, size: 22, color: t.t3),
+                      Icon(pull ? LucideIcons300.gitPullRequest : LucideIcons300.circleDot, size: 22, color: t.t3),
                       const SizedBox(height: 8),
                       Text('No ${model.open ? 'open' : 'closed'} $what match.', style: t.small),
                     ],
@@ -328,9 +331,9 @@ class _Row extends StatelessWidget {
             _ => null,
           };
     final checks = switch (item.checks) {
-      'SUCCESS' => (LucideIcons.check, toneColor(Tone.open, t)),
-      'FAILURE' || 'ERROR' => (LucideIcons.x, toneColor(Tone.closed, t)),
-      'PENDING' || 'EXPECTED' => (LucideIcons.dot, t.warn),
+      'SUCCESS' => (LucideIcons300.check, toneColor(Tone.open, t)),
+      'FAILURE' || 'ERROR' => (LucideIcons300.x, toneColor(Tone.closed, t)),
+      'PENDING' || 'EXPECTED' => (LucideIcons300.dot, t.warn),
       _ => null,
     };
     return Pressable(
@@ -338,6 +341,7 @@ class _Row extends StatelessWidget {
       radius: 8,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         margin: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
         padding: const EdgeInsets.fromLTRB(8, 7, 9, 8),
         decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(8)),
@@ -392,7 +396,7 @@ class _Row extends StatelessWidget {
               const SizedBox(width: 7),
               Padding(
                 padding: const EdgeInsets.only(top: 2),
-                child: Icon(LucideIcons.messageSquare, size: 12, color: t.t3),
+                child: Icon(LucideIcons300.messageSquare, size: 12, color: t.t3),
               ),
               const SizedBox(width: 3),
               Text('${item.comments}', style: t.caption.copyWith(color: t.t3)),
@@ -449,7 +453,7 @@ class _DraftState extends State<_Draft> {
         children: [
           Row(
             children: [
-              WIconButton(icon: LucideIcons.arrowLeft, label: 'Back to issues', size: 26, iconSize: 14, onTap: model.back),
+              WIconButton(icon: LucideIcons300.arrowLeft, label: 'Back to issues', size: 26, iconSize: 14, onTap: model.back),
               const SizedBox(width: 6),
               Text('New issue', style: t.title),
             ],

@@ -330,7 +330,7 @@ impl Services {
             automations: Arc::new(AutomationService::new(repo.clone(), vault.clone())),
             scripts: Arc::new(ScriptService::new(planner.clone(), ssh.clone(), repo.clone())),
             known_hosts: Arc::new(KnownHostService::new(repo)),
-            sftp: Arc::new(SftpService::new(planner, ssh, ctx)),
+            sftp: Arc::new(SftpService::new(planner, ssh, Arc::new(somme_infrastructure::ftp::FtpConnector), ctx)),
             vault,
             hosts,
             keys,

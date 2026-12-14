@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
@@ -295,6 +295,7 @@ class FlowCanvasState extends State<FlowCanvas> {
             if (label == null && !line.picked) {
               return AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 width: on ? 14 : 10,
                 height: on ? 14 : 10,
                 decoration: BoxDecoration(
@@ -306,6 +307,7 @@ class FlowCanvasState extends State<FlowCanvas> {
             }
             return AnimatedContainer(
               duration: Motion.fast,
+              curve: Motion.smooth,
               height: 18,
               padding: const EdgeInsets.symmetric(horizontal: 6),
               decoration: BoxDecoration(
@@ -317,7 +319,7 @@ class FlowCanvasState extends State<FlowCanvas> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(label ?? 'line', style: t.caption.copyWith(fontSize: 10.5, height: 1.1, color: line.picked ? t.tx : t.t2)),
-                  if (line.picked) ...[const SizedBox(width: 4), Icon(LucideIcons.x, size: 10, color: t.t2)],
+                  if (line.picked) ...[const SizedBox(width: 4), Icon(LucideIcons300.x, size: 10, color: t.t2)],
                 ],
               ),
             );
@@ -386,6 +388,7 @@ class FlowCanvasState extends State<FlowCanvas> {
         onTap: () {},
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           decoration: BoxDecoration(
             color: s.hovered && port != null ? t.accent : t.pop.withValues(alpha: 1),
             shape: BoxShape.circle,
@@ -434,7 +437,7 @@ class FlowCanvasState extends State<FlowCanvas> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          WIconButton(icon: LucideIcons.minus, label: 'Zoom out', size: 24, iconSize: 13, onTap: () => _zoomAt(_size.center(Offset.zero), 1 / 1.2)),
+          WIconButton(icon: LucideIcons300.minus, label: 'Zoom out', size: 24, iconSize: 13, onTap: () => _zoomAt(_size.center(Offset.zero), 1 / 1.2)),
           SizedBox(
             width: 40,
             child: Text(
@@ -443,8 +446,8 @@ class FlowCanvasState extends State<FlowCanvas> {
               style: t.caption.copyWith(color: t.t2),
             ),
           ),
-          WIconButton(icon: LucideIcons.plus, label: 'Zoom in', size: 24, iconSize: 13, onTap: () => _zoomAt(_size.center(Offset.zero), 1.2)),
-          WIconButton(icon: LucideIcons.maximize, label: 'Show every step', size: 24, iconSize: 13, onTap: () => setState(fit)),
+          WIconButton(icon: LucideIcons300.plus, label: 'Zoom in', size: 24, iconSize: 13, onTap: () => _zoomAt(_size.center(Offset.zero), 1.2)),
+          WIconButton(icon: LucideIcons300.maximize, label: 'Show every step', size: 24, iconSize: 13, onTap: () => setState(fit)),
         ],
       ),
     );
@@ -538,9 +541,9 @@ class StepCard extends StatelessWidget {
     final status = step?.status;
     final (Color rim, Widget? badge) = switch (status) {
       'running' => (t.accent, const Busy(size: 12)),
-      'done' => (t.ok.withValues(alpha: .7), Icon(LucideIcons.circleCheck, size: 14, color: t.ok)),
-      'failed' => (t.bad, Icon(LucideIcons.circleX, size: 14, color: t.bad)),
-      'skipped' => (t.cardRim, Icon(LucideIcons.circleMinus, size: 14, color: t.t3)),
+      'done' => (t.ok.withValues(alpha: .7), Icon(LucideIcons300.circleCheck, size: 14, color: t.ok)),
+      'failed' => (t.bad, Icon(LucideIcons300.circleX, size: 14, color: t.bad)),
+      'skipped' => (t.cardRim, Icon(LucideIcons300.circleMinus, size: 14, color: t.t3)),
       _ => (picked || target ? t.accent : t.cardRim, null),
     };
     final started = step?.started, ended = step?.ended;
@@ -549,9 +552,11 @@ class StepCard extends StatelessWidget {
     final strong = picked || target || status == 'running' || status == 'failed';
     return AnimatedOpacity(
       duration: Motion.fast,
+      curve: Motion.smooth,
       opacity: dim || status == 'skipped' ? .55 : 1,
       child: AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         width: stepWidth,
         height: stepHeight,
         decoration: BoxDecoration(
@@ -581,7 +586,7 @@ class StepCard extends StatelessWidget {
                       ),
                       if (time != null) ...[const SizedBox(width: 6), Text(time, style: t.caption.copyWith(height: 1.2))],
                       // An AI set it up and no one has read it yet.
-                      if (unread) ...[const SizedBox(width: 6), Icon(LucideIcons.sparkles, size: 12, color: t.warn)],
+                      if (unread) ...[const SizedBox(width: 6), Icon(LucideIcons300.sparkles, size: 12, color: t.warn)],
                       if (badge != null) ...[const SizedBox(width: 6), badge],
                     ],
                   ),
@@ -642,7 +647,7 @@ class _AddStep extends StatelessWidget {
       child: Builder(
         builder: (context) => WButton(
           label: 'Add a step',
-          icon: LucideIcons.plus,
+          icon: LucideIcons300.plus,
           height: 28,
           radius: 9,
           onTap: () {

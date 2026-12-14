@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -65,13 +65,13 @@ enum _Col {
 }
 
 (IconData, Color) _look(ag.RunOutcome outcome, Tokens t) => switch (outcome) {
-  ag.RunOutcome.running => (LucideIcons.loaderCircle, t.accentText),
-  ag.RunOutcome.unknown => (LucideIcons.circleQuestionMark, t.t3),
-  ag.RunOutcome.blocked => (LucideIcons.shieldX, t.bad),
-  ag.RunOutcome.failed => (LucideIcons.circleAlert, t.bad),
-  ag.RunOutcome.timedOut => (LucideIcons.clock, t.warn),
-  ag.RunOutcome.error => (LucideIcons.circleX, t.bad),
-  ag.RunOutcome.ok => (LucideIcons.circleCheck, t.ok),
+  ag.RunOutcome.running => (LucideIcons300.loaderCircle, t.accentText),
+  ag.RunOutcome.unknown => (LucideIcons300.circleQuestionMark, t.t3),
+  ag.RunOutcome.blocked => (LucideIcons300.shieldX, t.bad),
+  ag.RunOutcome.failed => (LucideIcons300.circleAlert, t.bad),
+  ag.RunOutcome.timedOut => (LucideIcons300.clock, t.warn),
+  ag.RunOutcome.error => (LucideIcons300.circleX, t.bad),
+  ag.RunOutcome.ok => (LucideIcons300.circleCheck, t.ok),
 };
 
 class _ScriptLog extends StatefulWidget {
@@ -156,7 +156,7 @@ class _ScriptLogState extends State<_ScriptLog> {
                     ),
                   ),
                   const SizedBox(width: 6),
-                  WIconButton(icon: LucideIcons.x, label: 'Close', onTap: () => Navigator.of(context).pop()),
+                  WIconButton(icon: LucideIcons300.x, label: 'Close', onTap: () => Navigator.of(context).pop()),
                 ],
               ),
             ),
@@ -229,7 +229,7 @@ class _Head extends StatelessWidget {
                 style: t.caption.copyWith(color: on || s.hovered ? t.tx : t.t2),
               ),
             ),
-            if (on) ...[const SizedBox(width: 3), Icon(down ? LucideIcons.chevronDown : LucideIcons.chevronUp, size: 11, color: t.tx)],
+            if (on) ...[const SizedBox(width: 3), Icon(down ? LucideIcons300.chevronDown : LucideIcons300.chevronUp, size: 11, color: t.tx)],
           ],
         ),
       );
@@ -281,6 +281,7 @@ class _RunRow extends StatelessWidget {
           onTap: onTap,
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             height: 32,
             padding: const EdgeInsets.symmetric(horizontal: 18),
             color: open ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)),
@@ -329,7 +330,7 @@ class _RunRow extends StatelessWidget {
         ),
         AnimatedSize(
           duration: Motion.rise,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.topCenter,
           child: open ? _RunDetails(run: run) : const SizedBox(width: double.infinity),
         ),
@@ -394,7 +395,7 @@ class _RunDetails extends StatelessWidget {
               Expanded(child: label('SCRIPT')),
               WButton(
                 label: 'Copy',
-                icon: LucideIcons.copy,
+                icon: LucideIcons300.copy,
                 height: 24,
                 outlined: true,
                 onTap: () {

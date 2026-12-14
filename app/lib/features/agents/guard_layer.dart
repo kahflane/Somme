@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../platform/platform_info.dart' as os;
 import '../../src/rust/api/agents.dart' as ag;
@@ -95,7 +95,7 @@ class _AskSheetState extends State<_AskSheet> {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(color: t.f2, borderRadius: BorderRadius.circular(9)),
-                                  child: Icon(LucideIcons.shieldQuestionMark, size: 17, color: t.warn),
+                                  child: Icon(LucideIcons300.shieldQuestionMark, size: 17, color: t.warn),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(

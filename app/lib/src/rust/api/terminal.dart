@@ -14,115 +14,60 @@ part 'terminal.freezed.dart';
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `changed`, `clipboard`, `event`
 
 /// Starts the user's shell on this computer, in `dir` or the home folder.
-int termOpenLocal({String? dir}) =>
-    RustLib.instance.api.crateApiTerminalTermOpenLocal(dir: dir);
+int termOpenLocal({String? dir}) => RustLib.instance.api.crateApiTerminalTermOpenLocal(dir: dir);
 
 /// Connects to a saved host. The connection is made in the background; the
 /// frame's status says how it goes.
-int termOpenSsh({required String hostId, required String label}) => RustLib
-    .instance
-    .api
-    .crateApiTerminalTermOpenSsh(hostId: hostId, label: label);
+int termOpenSsh({required String hostId, required String label}) => RustLib.instance.api.crateApiTerminalTermOpenSsh(hostId: hostId, label: label);
 
 /// Opens a shell on another of the user's computers. The other computer
 /// may ask its person first; the frame's status says how it goes.
-int termOpenDevice({required String deviceId, required String label}) => RustLib
-    .instance
-    .api
-    .crateApiTerminalTermOpenDevice(deviceId: deviceId, label: label);
+int termOpenDevice({required String deviceId, required String label}) => RustLib.instance.api.crateApiTerminalTermOpenDevice(deviceId: deviceId, label: label);
 
 /// Plays back a recorded session from its log file.
-int termOpenReplay({required String label, required String file}) => RustLib
-    .instance
-    .api
-    .crateApiTerminalTermOpenReplay(label: label, file: file);
+int termOpenReplay({required String label, required String file}) => RustLib.instance.api.crateApiTerminalTermOpenReplay(label: label, file: file);
 
-void termClose({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermClose(id: id);
+void termClose({required int id}) => RustLib.instance.api.crateApiTerminalTermClose(id: id);
 
 /// Connects again after the session closed or failed. The screen is kept.
-void termReconnect({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermReconnect(id: id);
+void termReconnect({required int id}) => RustLib.instance.api.crateApiTerminalTermReconnect(id: id);
 
 /// How the terminal is now, with its blocks from index `from_block` on.
-Frame? termFrame({required int id, required int fromBlock}) => RustLib
-    .instance
-    .api
-    .crateApiTerminalTermFrame(id: id, fromBlock: fromBlock);
+Frame? termFrame({required int id, required int fromBlock}) => RustLib.instance.api.crateApiTerminalTermFrame(id: id, fromBlock: fromBlock);
 
 /// Rows `first..first + count` of a block, or of the main screen.
-List<RowData> termRows({
-  required int id,
-  int? block,
-  required int first,
-  required int count,
-}) => RustLib.instance.api.crateApiTerminalTermRows(
-  id: id,
-  block: block,
-  first: first,
-  count: count,
-);
+List<RowData> termRows({required int id, int? block, required int first, required int count}) =>
+    RustLib.instance.api.crateApiTerminalTermRows(id: id, block: block, first: first, count: count);
 
 /// Every place `query` shows on the screen or in the command blocks, in any
 /// letter case, oldest first.
-List<FindHit> termFind({required int id, required String query}) =>
-    RustLib.instance.api.crateApiTerminalTermFind(id: id, query: query);
+List<FindHit> termFind({required int id, required String query}) => RustLib.instance.api.crateApiTerminalTermFind(id: id, query: query);
 
 /// Everything a command printed, as plain text.
-String? termBlockText({required int id, required int block}) =>
-    RustLib.instance.api.crateApiTerminalTermBlockText(id: id, block: block);
+String? termBlockText({required int id, required int block}) => RustLib.instance.api.crateApiTerminalTermBlockText(id: id, block: block);
 
 /// Text the user typed.
-void termText({required int id, required String text}) =>
-    RustLib.instance.api.crateApiTerminalTermText(id: id, text: text);
+void termText({required int id, required String text}) => RustLib.instance.api.crateApiTerminalTermText(id: id, text: text);
 
 /// Raw bytes for the program on the other side.
-void termSend({required int id, required List<int> bytes}) =>
-    RustLib.instance.api.crateApiTerminalTermSend(id: id, bytes: bytes);
+void termSend({required int id, required List<int> bytes}) => RustLib.instance.api.crateApiTerminalTermSend(id: id, bytes: bytes);
 
 /// A key that does not type plain text, like an arrow, Enter or Ctrl-C.
 /// `key` is the key's name in lowercase: `a`, `enter`, `up`, `f5`, `space`.
 /// False when the key types text, which should come through `term_text`.
-bool termKey({
-  required int id,
-  required String key,
-  required bool ctrl,
-  required bool alt,
-  required bool shift,
-  required bool meta,
-}) => RustLib.instance.api.crateApiTerminalTermKey(
-  id: id,
-  key: key,
-  ctrl: ctrl,
-  alt: alt,
-  shift: shift,
-  meta: meta,
-);
+bool termKey({required int id, required String key, required bool ctrl, required bool alt, required bool shift, required bool meta}) =>
+    RustLib.instance.api.crateApiTerminalTermKey(id: id, key: key, ctrl: ctrl, alt: alt, shift: shift, meta: meta);
 
-void termPaste({required int id, required String text}) =>
-    RustLib.instance.api.crateApiTerminalTermPaste(id: id, text: text);
+void termPaste({required int id, required String text}) => RustLib.instance.api.crateApiTerminalTermPaste(id: id, text: text);
 
 /// Runs a line. At a blocks prompt it becomes a new block.
-void termRun({required int id, required String text}) =>
-    RustLib.instance.api.crateApiTerminalTermRun(id: id, text: text);
+void termRun({required int id, required String text}) => RustLib.instance.api.crateApiTerminalTermRun(id: id, text: text);
 
-void termResize({
-  required int id,
-  required int columns,
-  required int lines,
-  required double cellWidth,
-  required double cellHeight,
-}) => RustLib.instance.api.crateApiTerminalTermResize(
-  id: id,
-  columns: columns,
-  lines: lines,
-  cellWidth: cellWidth,
-  cellHeight: cellHeight,
-);
+void termResize({required int id, required int columns, required int lines, required double cellWidth, required double cellHeight}) =>
+    RustLib.instance.api.crateApiTerminalTermResize(id: id, columns: columns, lines: lines, cellWidth: cellWidth, cellHeight: cellHeight);
 
 /// Removes finished blocks, or the scrollback of a classic screen.
-void termClear({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermClear(id: id);
+void termClear({required int id}) => RustLib.instance.api.crateApiTerminalTermClear(id: id);
 
 /// Tells the running program about the mouse. False when it did not ask to
 /// hear of it, so the app can use the mouse itself.
@@ -135,248 +80,125 @@ bool termMouse({
   required bool shift,
   required int column,
   required int line,
-}) => RustLib.instance.api.crateApiTerminalTermMouse(
-  id: id,
-  kind: kind,
-  button: button,
-  ctrl: ctrl,
-  alt: alt,
-  shift: shift,
-  column: column,
-  line: line,
-);
+}) => RustLib.instance.api.crateApiTerminalTermMouse(id: id, kind: kind, button: button, ctrl: ctrl, alt: alt, shift: shift, column: column, line: line);
 
 /// Starts a selection at a row and column of a block or of the main screen.
 /// `right_half` says the pointer is on the right half of the cell.
-void termSelectStart({
-  required int id,
-  int? block,
-  required int row,
-  required int col,
-  required bool rightHalf,
-  required SelectKind kind,
-}) => RustLib.instance.api.crateApiTerminalTermSelectStart(
-  id: id,
-  block: block,
-  row: row,
-  col: col,
-  rightHalf: rightHalf,
-  kind: kind,
-);
+void termSelectStart({required int id, int? block, required int row, required int col, required bool rightHalf, required SelectKind kind}) =>
+    RustLib.instance.api.crateApiTerminalTermSelectStart(id: id, block: block, row: row, col: col, rightHalf: rightHalf, kind: kind);
 
 /// Moves the end of the selection, on the screen it started on.
-void termSelectUpdate({
-  required int id,
-  required int row,
-  required int col,
-  required bool rightHalf,
-}) => RustLib.instance.api.crateApiTerminalTermSelectUpdate(
-  id: id,
-  row: row,
-  col: col,
-  rightHalf: rightHalf,
-);
+void termSelectUpdate({required int id, required int row, required int col, required bool rightHalf}) =>
+    RustLib.instance.api.crateApiTerminalTermSelectUpdate(id: id, row: row, col: col, rightHalf: rightHalf);
 
-void termSelectAll({required int id, int? block}) =>
-    RustLib.instance.api.crateApiTerminalTermSelectAll(id: id, block: block);
+void termSelectAll({required int id, int? block}) => RustLib.instance.api.crateApiTerminalTermSelectAll(id: id, block: block);
 
 /// Selects the output of every block.
-void termSelectAllBlocks({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermSelectAllBlocks(id: id);
+void termSelectAllBlocks({required int id}) => RustLib.instance.api.crateApiTerminalTermSelectAllBlocks(id: id);
 
-void termSelectClear({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermSelectClear(id: id);
+void termSelectClear({required int id}) => RustLib.instance.api.crateApiTerminalTermSelectClear(id: id);
 
-String? termSelectionText({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermSelectionText(id: id);
+String? termSelectionText({required int id}) => RustLib.instance.api.crateApiTerminalTermSelectionText(id: id);
 
 /// Commands run in this terminal, oldest first.
-List<String> termHistory({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermHistory(id: id);
+List<String> termHistory({required int id}) => RustLib.instance.api.crateApiTerminalTermHistory(id: id);
 
 /// Tab in the command box: command names, files and folders, read where the
 /// shell runs. None when nothing fits.
-Future<CompletionDto?> termComplete({
-  required int id,
-  required String line,
-  required int cursor,
-}) => RustLib.instance.api.crateApiTerminalTermComplete(
-  id: id,
-  line: line,
-  cursor: cursor,
-);
+Future<CompletionDto?> termComplete({required int id, required String line, required int cursor}) =>
+    RustLib.instance.api.crateApiTerminalTermComplete(id: id, line: line, cursor: cursor);
 
 /// Folders to go to while a `cd` is typed: the ones here first, then ones
 /// that past `cd` commands went to. `commands` are past commands, newest first.
-Future<CompletionDto?> termSuggestFolders({
-  required int id,
-  required String line,
-  required int cursor,
-  required List<String> commands,
-}) => RustLib.instance.api.crateApiTerminalTermSuggestFolders(
-  id: id,
-  line: line,
-  cursor: cursor,
-  commands: commands,
-);
+Future<CompletionDto?> termSuggestFolders({required int id, required String line, required int cursor, required List<String> commands}) =>
+    RustLib.instance.api.crateApiTerminalTermSuggestFolders(id: id, line: line, cursor: cursor, commands: commands);
 
 /// A command ran, so folders may have changed: forget the names kept for hints.
-void termForgetListings({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermForgetListings(id: id);
+void termForgetListings({required int id}) => RustLib.instance.api.crateApiTerminalTermForgetListings(id: id);
 
 /// Commands from the shell's own history file, oldest first: this computer's
 /// zsh history for a local shell, the server's for a remote one.
-Future<List<PastCommand>> termFileHistory({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermFileHistory(id: id);
+Future<List<PastCommand>> termFileHistory({required int id}) => RustLib.instance.api.crateApiTerminalTermFileHistory(id: id);
 
 /// The folder a live local shell is in now.
-String? termCurrentDir({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermCurrentDir(id: id);
+String? termCurrentDir({required int id}) => RustLib.instance.api.crateApiTerminalTermCurrentDir(id: id);
 
 /// Every color scheme Somme has.
-List<TermTheme> termThemes() =>
-    RustLib.instance.api.crateApiTerminalTermThemes();
+List<TermTheme> termThemes() => RustLib.instance.api.crateApiTerminalTermThemes();
 
 /// Tells terminals which app theme is on, and gives the colors they now use.
-TermTheme termUseAppTheme({
-  required String appTheme,
-  required bool appIsDark,
-}) => RustLib.instance.api.crateApiTerminalTermUseAppTheme(
-  appTheme: appTheme,
-  appIsDark: appIsDark,
-);
+TermTheme termUseAppTheme({required String appTheme, required bool appIsDark}) =>
+    RustLib.instance.api.crateApiTerminalTermUseAppTheme(appTheme: appTheme, appIsDark: appIsDark);
 
 /// Reads the list for a chip: the shell's folder, or its git branches. The
 /// rows come from [`term_pick_rows`]. None when the shell's folder is not
 /// known.
-Future<PickInfo?> termPickOpen({required int id, required PickKind kind}) =>
-    RustLib.instance.api.crateApiTerminalTermPickOpen(id: id, kind: kind);
+Future<PickInfo?> termPickOpen({required int id, required PickKind kind}) => RustLib.instance.api.crateApiTerminalTermPickOpen(id: id, kind: kind);
 
 /// The rows of the list read last, for what is typed in its box.
-List<PickRow> termPickRows({
-  required int id,
-  required String typed,
-  PickAsk? asking,
-}) => RustLib.instance.api.crateApiTerminalTermPickRows(
-  id: id,
-  typed: typed,
-  asking: asking,
-);
+List<PickRow> termPickRows({required int id, required String typed, PickAsk? asking}) =>
+    RustLib.instance.api.crateApiTerminalTermPickRows(id: id, typed: typed, asking: asking);
 
 /// Forgets the list read for a terminal.
-void termPickClose({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermPickClose(id: id);
+void termPickClose({required int id}) => RustLib.instance.api.crateApiTerminalTermPickClose(id: id);
 
 /// A file or folder name as the shell needs it typed, with spaces and signs
 /// made safe. None when it holds something that cannot be made safe.
-String? shellEscape({required String text}) =>
-    RustLib.instance.api.crateApiTerminalShellEscape(text: text);
+String? shellEscape({required String text}) => RustLib.instance.api.crateApiTerminalShellEscape(text: text);
 
 /// The column where the word under the mouse starts, when it may name a
 /// file or is a web address. Moving inside one word needs no new look.
-int? termLinkWord({
-  required int id,
-  required int block,
-  required int row,
-  required int col,
-}) => RustLib.instance.api.crateApiTerminalTermLinkWord(
-  id: id,
-  block: block,
-  row: row,
-  col: col,
-);
+int? termLinkWord({required int id, required int block, required int row, required int col}) =>
+    RustLib.instance.api.crateApiTerminalTermLinkWord(id: id, block: block, row: row, col: col);
 
 /// The file or folder named under the mouse, if the name is on the disk
 /// where the shell runs.
-Future<LinkDto?> termLinkAt({
-  required int id,
-  required int block,
-  required int row,
-  required int col,
-}) => RustLib.instance.api.crateApiTerminalTermLinkAt(
-  id: id,
-  block: block,
-  row: row,
-  col: col,
-);
+Future<LinkDto?> termLinkAt({required int id, required int block, required int row, required int col}) =>
+    RustLib.instance.api.crateApiTerminalTermLinkAt(id: id, block: block, row: row, col: col);
 
 /// The command that goes into a linked folder from where the shell is now.
-String termLinkCd({required int id, required String path}) =>
-    RustLib.instance.api.crateApiTerminalTermLinkCd(id: id, path: path);
+String termLinkCd({required int id, required String path}) => RustLib.instance.api.crateApiTerminalTermLinkCd(id: id, path: path);
 
 /// The disk the shell of a terminal runs on.
 /// The home folder where the shell runs, to show paths short. None until
 /// the shell has said it.
-String? termHome({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermHome(id: id);
+String? termHome({required int id}) => RustLib.instance.api.crateApiTerminalTermHome(id: id);
 
 /// Reads folders for the file tree, where the shell runs: this computer or
 /// the server. Nothing comes back when the shell is not connected.
-Future<List<TreeFolder>> termTreeRead({
-  required int id,
-  required List<String> dirs,
-}) => RustLib.instance.api.crateApiTerminalTermTreeRead(id: id, dirs: dirs);
+Future<List<TreeFolder>> termTreeRead({required int id, required List<String> dirs}) => RustLib.instance.api.crateApiTerminalTermTreeRead(id: id, dirs: dirs);
 
 /// Gives a file or folder a new name, beside where it is.
-Future<String> termTreeRename({
-  required int id,
-  required String from,
-  required String name,
-}) => RustLib.instance.api.crateApiTerminalTermTreeRename(
-  id: id,
-  from: from,
-  name: name,
-);
+Future<String> termTreeRename({required int id, required String from, required String name}) =>
+    RustLib.instance.api.crateApiTerminalTermTreeRename(id: id, from: from, name: name);
 
 /// Makes an empty file, or a folder, in `dir`.
-Future<String> termTreeCreate({
-  required int id,
-  required String dir,
-  required String name,
-  required bool folder,
-}) => RustLib.instance.api.crateApiTerminalTermTreeCreate(
-  id: id,
-  dir: dir,
-  name: name,
-  folder: folder,
-);
+Future<String> termTreeCreate({required int id, required String dir, required String name, required bool folder}) =>
+    RustLib.instance.api.crateApiTerminalTermTreeCreate(id: id, dir: dir, name: name, folder: folder);
 
 /// Deletes a file or folder. On this computer it goes to the Trash.
-Future<void> termTreeRemove({
-  required int id,
-  required String path,
-  required bool dir,
-}) => RustLib.instance.api.crateApiTerminalTermTreeRemove(
-  id: id,
-  path: path,
-  dir: dir,
-);
+Future<void> termTreeRemove({required int id, required String path, required bool dir}) =>
+    RustLib.instance.api.crateApiTerminalTermTreeRemove(id: id, path: path, dir: dir);
 
 /// Saves a copy of a server's file in Downloads. Returns where it is.
-Future<String> termTreeDownload({required int id, required String path}) =>
-    RustLib.instance.api.crateApiTerminalTermTreeDownload(id: id, path: path);
+Future<String> termTreeDownload({required int id, required String path}) => RustLib.instance.api.crateApiTerminalTermTreeDownload(id: id, path: path);
 
 /// Shows a file of this computer in Finder, Explorer or the file manager.
-Future<void> revealPath({required String path}) =>
-    RustLib.instance.api.crateApiTerminalRevealPath(path: path);
+Future<void> revealPath({required String path}) => RustLib.instance.api.crateApiTerminalRevealPath(path: path);
 
 /// Looks at what was dropped on a terminal of this computer.
-Future<List<DroppedItem>> termDropSort({required List<String> paths}) =>
-    RustLib.instance.api.crateApiTerminalTermDropSort(paths: paths);
+Future<List<DroppedItem>> termDropSort({required List<String> paths}) => RustLib.instance.api.crateApiTerminalTermDropSort(paths: paths);
 
 /// The command that makes the folder named by `word` the shell's folder.
-String termCdCommand({required String word}) =>
-    RustLib.instance.api.crateApiTerminalTermCdCommand(word: word);
+String termCdCommand({required String word}) => RustLib.instance.api.crateApiTerminalTermCdCommand(word: word);
 
 /// Whether the shell is at its prompt, not running a program. Without
 /// Somme's hooks that is a guess: no full-screen program is open.
-bool termShellWaits({required int id}) =>
-    RustLib.instance.api.crateApiTerminalTermShellWaits(id: id);
+bool termShellWaits({required int id}) => RustLib.instance.api.crateApiTerminalTermShellWaits(id: id);
 
 /// Copies files and folders from this computer into the shell's folder on
 /// the server, or its home folder when the shell doesn't say where it is.
-Future<Uploaded> termUpload({required int id, required List<String> paths}) =>
-    RustLib.instance.api.crateApiTerminalTermUpload(id: id, paths: paths);
+Future<Uploaded> termUpload({required int id, required List<String> paths}) => RustLib.instance.api.crateApiTerminalTermUpload(id: id, paths: paths);
 
 class BlockInfo {
   final int id;
@@ -448,26 +270,15 @@ class ChoiceDto {
   /// A folder from a past `cd`, not one in the folder being typed.
   final bool recent;
 
-  const ChoiceDto({
-    required this.label,
-    required this.insert,
-    required this.dir,
-    required this.recent,
-  });
+  const ChoiceDto({required this.label, required this.insert, required this.dir, required this.recent});
 
   @override
-  int get hashCode =>
-      label.hashCode ^ insert.hashCode ^ dir.hashCode ^ recent.hashCode;
+  int get hashCode => label.hashCode ^ insert.hashCode ^ dir.hashCode ^ recent.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is ChoiceDto &&
-          runtimeType == other.runtimeType &&
-          label == other.label &&
-          insert == other.insert &&
-          dir == other.dir &&
-          recent == other.recent;
+      other is ChoiceDto && runtimeType == other.runtimeType && label == other.label && insert == other.insert && dir == other.dir && recent == other.recent;
 }
 
 /// Ways to finish the word before the cursor. `start` and `end` say which
@@ -481,16 +292,10 @@ class CompletionDto {
   final String common;
   final List<ChoiceDto> choices;
 
-  const CompletionDto({
-    required this.start,
-    required this.end,
-    required this.common,
-    required this.choices,
-  });
+  const CompletionDto({required this.start, required this.end, required this.common, required this.choices});
 
   @override
-  int get hashCode =>
-      start.hashCode ^ end.hashCode ^ common.hashCode ^ choices.hashCode;
+  int get hashCode => start.hashCode ^ end.hashCode ^ common.hashCode ^ choices.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -514,25 +319,10 @@ class CursorView {
   final bool wide;
   final bool blinks;
 
-  const CursorView({
-    this.block,
-    required this.row,
-    required this.col,
-    required this.kind,
-    required this.text,
-    required this.wide,
-    required this.blinks,
-  });
+  const CursorView({this.block, required this.row, required this.col, required this.kind, required this.text, required this.wide, required this.blinks});
 
   @override
-  int get hashCode =>
-      block.hashCode ^
-      row.hashCode ^
-      col.hashCode ^
-      kind.hashCode ^
-      text.hashCode ^
-      wide.hashCode ^
-      blinks.hashCode;
+  int get hashCode => block.hashCode ^ row.hashCode ^ col.hashCode ^ kind.hashCode ^ text.hashCode ^ wide.hashCode ^ blinks.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -573,12 +363,7 @@ class DroppedItem {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DroppedItem &&
-          runtimeType == other.runtimeType &&
-          kind == other.kind &&
-          path == other.path &&
-          word == other.word;
+      identical(this, other) || other is DroppedItem && runtimeType == other.runtimeType && kind == other.kind && path == other.path && word == other.word;
 }
 
 class FindHit {
@@ -588,21 +373,10 @@ class FindHit {
   final int endRow;
   final int endCol;
 
-  const FindHit({
-    this.block,
-    required this.startRow,
-    required this.startCol,
-    required this.endRow,
-    required this.endCol,
-  });
+  const FindHit({this.block, required this.startRow, required this.startCol, required this.endRow, required this.endCol});
 
   @override
-  int get hashCode =>
-      block.hashCode ^
-      startRow.hashCode ^
-      startCol.hashCode ^
-      endRow.hashCode ^
-      endCol.hashCode;
+  int get hashCode => block.hashCode ^ startRow.hashCode ^ startCol.hashCode ^ endRow.hashCode ^ endCol.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -758,21 +532,10 @@ class GitView {
   final int added;
   final int removed;
 
-  const GitView({
-    required this.root,
-    required this.branch,
-    required this.files,
-    required this.added,
-    required this.removed,
-  });
+  const GitView({required this.root, required this.branch, required this.files, required this.added, required this.removed});
 
   @override
-  int get hashCode =>
-      root.hashCode ^
-      branch.hashCode ^
-      files.hashCode ^
-      added.hashCode ^
-      removed.hashCode;
+  int get hashCode => root.hashCode ^ branch.hashCode ^ files.hashCode ^ added.hashCode ^ removed.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -815,14 +578,7 @@ class LinkDto {
   });
 
   @override
-  int get hashCode =>
-      block.hashCode ^
-      row.hashCode ^
-      startCol.hashCode ^
-      endCol.hashCode ^
-      path.hashCode ^
-      dir.hashCode ^
-      url.hashCode;
+  int get hashCode => block.hashCode ^ row.hashCode ^ startCol.hashCode ^ endCol.hashCode ^ path.hashCode ^ dir.hashCode ^ url.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -856,11 +612,7 @@ class PastCommand {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PastCommand &&
-          runtimeType == other.runtimeType &&
-          command == other.command &&
-          time == other.time;
+      identical(this, other) || other is PastCommand && runtimeType == other.runtimeType && command == other.command && time == other.time;
 }
 
 @freezed
@@ -902,11 +654,7 @@ class PickInfo {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PickInfo &&
-          runtimeType == other.runtimeType &&
-          dir == other.dir &&
-          branch == other.branch;
+      identical(this, other) || other is PickInfo && runtimeType == other.runtimeType && dir == other.dir && branch == other.branch;
 }
 
 /// The list a chip above the command box opens.
@@ -950,12 +698,7 @@ class PickRow {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is PickRow &&
-          runtimeType == other.runtimeType &&
-          mark == other.mark &&
-          title == other.title &&
-          act == other.act;
+      identical(this, other) || other is PickRow && runtimeType == other.runtimeType && mark == other.mark && title == other.title && act == other.act;
 }
 
 class RowData {
@@ -968,12 +711,7 @@ class RowData {
   int get hashCode => hash.hashCode ^ runs.hashCode;
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is RowData &&
-          runtimeType == other.runtimeType &&
-          hash == other.hash &&
-          runs == other.runs;
+  bool operator ==(Object other) => identical(this, other) || other is RowData && runtimeType == other.runtimeType && hash == other.hash && runs == other.runs;
 }
 
 class Run {
@@ -984,23 +722,10 @@ class Run {
   final int bg;
   final int flags;
 
-  const Run({
-    required this.text,
-    required this.col,
-    required this.cells,
-    required this.fg,
-    required this.bg,
-    required this.flags,
-  });
+  const Run({required this.text, required this.col, required this.cells, required this.fg, required this.bg, required this.flags});
 
   @override
-  int get hashCode =>
-      text.hashCode ^
-      col.hashCode ^
-      cells.hashCode ^
-      fg.hashCode ^
-      bg.hashCode ^
-      flags.hashCode;
+  int get hashCode => text.hashCode ^ col.hashCode ^ cells.hashCode ^ fg.hashCode ^ bg.hashCode ^ flags.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1037,23 +762,10 @@ class SelectionView {
   final int endCol;
   final bool isBlock;
 
-  const SelectionView({
-    this.block,
-    required this.startRow,
-    required this.startCol,
-    required this.endRow,
-    required this.endCol,
-    required this.isBlock,
-  });
+  const SelectionView({this.block, required this.startRow, required this.startCol, required this.endRow, required this.endCol, required this.isBlock});
 
   @override
-  int get hashCode =>
-      block.hashCode ^
-      startRow.hashCode ^
-      startCol.hashCode ^
-      endRow.hashCode ^
-      endCol.hashCode ^
-      isBlock.hashCode;
+  int get hashCode => block.hashCode ^ startRow.hashCode ^ startCol.hashCode ^ endRow.hashCode ^ endCol.hashCode ^ isBlock.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1083,23 +795,10 @@ class TermTheme {
   /// The 16 ANSI colors.
   final Uint32List ansi;
 
-  const TermTheme({
-    required this.name,
-    required this.foreground,
-    required this.background,
-    required this.cursor,
-    required this.selection,
-    required this.ansi,
-  });
+  const TermTheme({required this.name, required this.foreground, required this.background, required this.cursor, required this.selection, required this.ansi});
 
   @override
-  int get hashCode =>
-      name.hashCode ^
-      foreground.hashCode ^
-      background.hashCode ^
-      cursor.hashCode ^
-      selection.hashCode ^
-      ansi.hashCode;
+  int get hashCode => name.hashCode ^ foreground.hashCode ^ background.hashCode ^ cursor.hashCode ^ selection.hashCode ^ ansi.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -1125,12 +824,7 @@ class TreeEntry {
   int get hashCode => name.hashCode ^ dir.hashCode;
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TreeEntry &&
-          runtimeType == other.runtimeType &&
-          name == other.name &&
-          dir == other.dir;
+  bool operator ==(Object other) => identical(this, other) || other is TreeEntry && runtimeType == other.runtimeType && name == other.name && dir == other.dir;
 }
 
 /// One folder as read. `entries` is None when it can't be read.
@@ -1145,11 +839,7 @@ class TreeFolder {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is TreeFolder &&
-          runtimeType == other.runtimeType &&
-          dir == other.dir &&
-          entries == other.entries;
+      identical(this, other) || other is TreeFolder && runtimeType == other.runtimeType && dir == other.dir && entries == other.entries;
 }
 
 /// What an upload did.
@@ -1165,10 +855,5 @@ class Uploaded {
   int get hashCode => files.hashCode ^ dir.hashCode;
 
   @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is Uploaded &&
-          runtimeType == other.runtimeType &&
-          files == other.files &&
-          dir == other.dir;
+  bool operator ==(Object other) => identical(this, other) || other is Uploaded && runtimeType == other.runtimeType && files == other.files && dir == other.dir;
 }

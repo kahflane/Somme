@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:re_highlight/re_highlight.dart';
 
 import '../../core/core.dart';
@@ -142,10 +142,10 @@ _FileColors? _colorFile(git.FileDiff file, Map<String, TextStyle> theme) {
 };
 
 IconData _statusIcon(git.FileStatus status) => switch (status) {
-  git.FileStatus.modified => LucideIcons.filePen,
-  git.FileStatus.added || git.FileStatus.untracked => LucideIcons.filePlus,
-  git.FileStatus.deleted => LucideIcons.fileMinus,
-  git.FileStatus.renamed => LucideIcons.arrowRightLeft,
+  git.FileStatus.modified => LucideIcons300.filePen,
+  git.FileStatus.added || git.FileStatus.untracked => LucideIcons300.filePlus,
+  git.FileStatus.deleted => LucideIcons300.fileMinus,
+  git.FileStatus.renamed => LucideIcons300.arrowRightLeft,
 };
 
 /// `src/ui/` and `main.rs` from `src/ui/main.rs`.
@@ -442,7 +442,7 @@ class DiffListState extends State<DiffList> {
     // The list is as long as its rows say only after it is laid out again.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_down.hasClients) return;
-      _down.animateTo(math.min(at * rowH, _down.position.maxScrollExtent), duration: Motion.medium, curve: Motion.easeOut);
+      _down.animateTo(math.min(at * rowH, _down.position.maxScrollExtent), duration: Motion.medium, curve: Motion.smooth);
     });
   }
 
@@ -502,7 +502,7 @@ class DiffListState extends State<DiffList> {
       if ((to - down.pixels).abs() <= rowH) {
         _down.jumpTo(to);
       } else {
-        _down.animateTo(to, duration: Motion.fast, curve: Motion.easeOut);
+        _down.animateTo(to, duration: Motion.fast, curve: Motion.smooth);
       }
       return KeyEventResult.handled;
     }
@@ -591,6 +591,7 @@ class DiffListState extends State<DiffList> {
           radius: 0,
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             decoration: BoxDecoration(
               color: s.hovered ? t.f2 : t.f1,
               border: Border(
@@ -604,8 +605,8 @@ class DiffListState extends State<DiffList> {
                 AnimatedRotation(
                   turns: folded ? 0 : .25,
                   duration: Motion.fast,
-                  curve: Motion.easeOut,
-                  child: Icon(LucideIcons.chevronRight, size: 13, color: t.t3),
+                  curve: Motion.smooth,
+                  child: Icon(LucideIcons300.chevronRight, size: 13, color: t.t3),
                 ),
                 const SizedBox(width: 7),
                 Icon(_statusIcon(file.status), size: 13, color: color),

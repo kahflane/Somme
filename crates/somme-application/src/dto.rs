@@ -66,6 +66,9 @@ pub struct HostView {
     pub color: Option<String>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// ssh, ftp, ftps or ftps-implicit.
+    pub protocol: String,
+    pub cert_pin: Option<String>,
 }
 
 impl From<Host> for HostView {
@@ -86,6 +89,8 @@ impl From<Host> for HostView {
             color: h.color,
             created_at: h.created_at,
             updated_at: h.updated_at,
+            protocol: h.protocol.as_str().to_owned(),
+            cert_pin: h.cert_pin,
         }
     }
 }
@@ -106,6 +111,11 @@ pub struct HostInput {
     pub startup_snippet_id: Option<Id>,
     pub tags: Vec<String>,
     pub color: Option<String>,
+    /// ssh, ftp, ftps or ftps-implicit. SSH when not given.
+    #[serde(default)]
+    pub protocol: String,
+    #[serde(default)]
+    pub cert_pin: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

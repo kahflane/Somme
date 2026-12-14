@@ -167,7 +167,7 @@ impl VaultRepository for SqlRepository {
 mod tests {
     use super::*;
     use crate::db::store::Backend;
-    use somme_domain::{Automation, Host, Snippet, new_id, now};
+    use somme_domain::{Automation, Host, Protocol, Snippet, new_id, now};
 
     async fn repo() -> (tempfile::TempDir, SqlRepository) {
         let dir = tempfile::tempdir().unwrap();
@@ -207,6 +207,32 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn hosts_from_before_ftp_come_back_as_ssh() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.db");
+        // A database as 0.4.0 made it: hosts with no protocol.
+        {
+            let db = turso::Builder::new_local(path.to_str().unwrap()).build().await.unwrap();
+            let conn = db.connect().unwrap();
+            conn.execute_batch(
+                "CREATE TABLE hosts (id TEXT PRIMARY KEY NOT NULL, label TEXT NOT NULL, address TEXT NOT NULL, port INTEGER NOT NULL, group_id TEXT, identity_id TEXT, username TEXT, password TEXT, key_id TEXT, jump_host_id TEXT, startup_snippet_id TEXT, tags TEXT NOT NULL, color TEXT, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+                 INSERT INTO hosts VALUES ('00000000-0000-0000-0000-000000000001', 'web', '10.0.0.1', 22, NULL, NULL, 'root', NULL, NULL, NULL, NULL, '[]', NULL, 1, 2);",
+            )
+            .await
+            .unwrap();
+        }
+        // Opened by this version: the columns are added, twice is fine.
+        let backend = Backend::open_local(&path).await.unwrap();
+        drop(backend);
+        let backend = Backend::open_local(&path).await.unwrap();
+        let repo = SqlRepository::new(Arc::new(Store::new(backend)));
+        let hosts: Vec<Host> = repo.list().await.unwrap();
+        assert_eq!(hosts.len(), 1);
+        assert_eq!(hosts[0].protocol, Protocol::Ssh);
+        assert_eq!(hosts[0].cert_pin, None);
+    }
+
+    #[tokio::test]
     async fn host_round_trip_with_nulls_and_tags() {
         let (_dir, repo) = repo().await;
         let host = Host {
@@ -225,6 +251,8 @@ mod tests {
             color: None,
             created_at: 1,
             updated_at: 2,
+            protocol: Protocol::Ftps,
+            cert_pin: Some("ab12".into()),
         };
         Repository::<Host>::save(&repo, &host).await.unwrap();
         let loaded: Option<Host> = repo.get(host.id).await.unwrap();

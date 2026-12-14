@@ -2,6 +2,7 @@ import 'dart:io' show Platform;
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 
 import '../platform/platform_info.dart' as os;
 import 'app_themes.dart';
@@ -218,13 +219,13 @@ class Tokens extends ThemeExtension<Tokens> {
 
   // Text styles. 13 body, 11 caption, 15 bold title.
   TextStyle get body => TextStyle(fontSize: _s(13), height: 1.4, color: tx, fontWeight: FontWeight.w400, letterSpacing: sfTracking(13));
-  TextStyle get bodyStrong => body.copyWith(fontWeight: FontWeight.w600);
+  TextStyle get bodyStrong => body.copyWith(fontWeight: FontWeight.w500);
   TextStyle get small => TextStyle(fontSize: _s(12), height: 1.35, color: t2, letterSpacing: sfTracking(12));
   TextStyle get caption =>
       TextStyle(fontSize: _s(11), height: 1.35, color: t2, letterSpacing: sfTracking(11), fontFeatures: const [FontFeature.tabularFigures()]);
-  TextStyle get captionStrong => caption.copyWith(fontWeight: FontWeight.w600);
-  TextStyle get title => TextStyle(fontSize: _s(15), height: 1.25, color: tx, fontWeight: FontWeight.w700, letterSpacing: sfTracking(15));
-  TextStyle get largeTitle => TextStyle(fontSize: _s(22), height: 1.2, color: tx, fontWeight: FontWeight.w700, letterSpacing: sfTracking(22));
+  TextStyle get captionStrong => caption.copyWith(fontWeight: FontWeight.w500);
+  TextStyle get title => TextStyle(fontSize: _s(14), height: 1.25, color: tx, fontWeight: FontWeight.w600, letterSpacing: sfTracking(14));
+  TextStyle get largeTitle => TextStyle(fontSize: _s(20), height: 1.2, color: tx, fontWeight: FontWeight.w600, letterSpacing: sfTracking(20));
   TextStyle get label => TextStyle(fontSize: _s(12), height: 1.2, color: tx, fontWeight: FontWeight.w500, letterSpacing: sfTracking(12));
 
   /// Fixed-width text, for paths, keys and codes.
@@ -248,18 +249,65 @@ extension TokensContext on BuildContext {
   Tokens get tk => Tokens.of(this);
 }
 
-/// Motion. One smooth curve and one springy one, used everywhere.
+/// Motion, as the Mac moves: springs, not ease curves. Apple's apps and
+/// SwiftUI move with springs set by how long they take and how much they
+/// bounce; these are the same three SwiftUI offers.
 abstract final class Motion {
-  static const easeOut = Cubic(.22, 1, .36, 1);
-  static const spring = Cubic(.34, 1.45, .64, 1);
+  /// No bounce: what nearly everything uses, as SwiftUI's `.smooth`. It
+  /// starts quick and comes to rest softly.
+  static const smooth = SpringCurve(bounce: 0);
 
-  /// A soft spring with no bounce past the end, for panels that slide.
-  static const glide = Cubic(.32, .72, 0, 1);
-  static const fast = Duration(milliseconds: 150);
-  static const medium = Duration(milliseconds: 260);
-  static const slide = Duration(milliseconds: 380);
-  static const rise = Duration(milliseconds: 500);
-  static const pop = Duration(milliseconds: 450);
+  /// A little bounce, as SwiftUI's `.snappy`: for presses, switches and
+  /// small things that pop. Not for fades: it goes a little past the end.
+  static const snappy = SpringCurve(bounce: .15);
+
+  /// More bounce, as SwiftUI's `.bouncy`, for a few playful moments.
+  static const bouncy = SpringCurve(bounce: .3);
+
+  /// How things leave: quickly from the start, then gone. A curve for the
+  /// way back, as a reverse or out curve.
+  static const exit = FlippedCurve(smooth);
+
+  // How long each move runs until it is at rest. A spring is most of the way
+  // there in the first third, so it looks quicker than these.
+
+  /// Whether the Mac's "Reduce motion" is on: things then fade, and do
+  /// not slide or grow.
+  static bool reduce = false;
+
+  /// Whether things may slide and grow, here.
+  static bool moves(BuildContext context) => !reduce && !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+
+  static const fast = Duration(milliseconds: 200);
+  static const medium = Duration(milliseconds: 340);
+  static const slide = Duration(milliseconds: 460);
+  static const rise = Duration(milliseconds: 560);
+  static const pop = Duration(milliseconds: 500);
+}
+
+/// A spring as a curve, so the animated widgets can move with it. It is
+/// SwiftUI's spring(duration:bounce:), run until it is at rest; the
+/// animation's own duration says how long that takes.
+class SpringCurve extends Curve {
+  const SpringCurve({this.bounce = 0});
+
+  /// From 0, none, to under 1. Above 0 it goes a little past the end and
+  /// comes back.
+  final double bounce;
+
+  /// How long the spring with a duration of 1 takes to be at rest, within a
+  /// thousandth.
+  double get _settle {
+    const omega = 2 * math.pi;
+    if (bounce <= 0) return 9.23 / omega;
+    return math.log(1000) / ((1 - bounce) * omega);
+  }
+
+  @override
+  double transformInternal(double t) {
+    final spring = SpringDescription.withDurationAndBounce(duration: const Duration(seconds: 1), bounce: bounce);
+    return SpringSimulation(spring, 0, 1, 0).x(t * _settle);
+  }
 }
 
 /// The Mac system font is drawn a little tighter or looser at each size.

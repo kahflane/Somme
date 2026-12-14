@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -433,30 +433,30 @@ class _FileTreeState extends State<FileTree> {
       width: 216,
       items: [
         if (line.dir) ...[
-          MenuEntry('New File', icon: LucideIcons.filePlus, onTap: () => _startNew(path, folder: false)),
-          MenuEntry('New Folder', icon: LucideIcons.folderPlus, onTap: () => _startNew(path, folder: true)),
+          MenuEntry('New File', icon: LucideIcons300.filePlus, onTap: () => _startNew(path, folder: false)),
+          MenuEntry('New Folder', icon: LucideIcons300.folderPlus, onTap: () => _startNew(path, folder: true)),
           MenuEntry.divider,
-          MenuEntry('cd to Folder', icon: LucideIcons.squareTerminal, onTap: () => _cd(path)),
-          MenuEntry('Open in New Tab', icon: LucideIcons.plus, onTap: () => core.work.openAt(_term, path)),
+          MenuEntry('cd to Folder', icon: LucideIcons300.squareTerminal, onTap: () => _cd(path)),
+          MenuEntry('Open in New Tab', icon: LucideIcons300.plus, onTap: () => core.work.openAt(_term, path)),
         ] else ...[
-          MenuEntry('Open in Pane', icon: LucideIcons.panelRight, onTap: () => core.work.openFile(_term, path)),
-          MenuEntry('Open in New Tab', icon: LucideIcons.plus, onTap: () => core.work.openFileInTab(_term, path)),
+          MenuEntry('Open in Pane', icon: LucideIcons300.panelRight, onTap: () => core.work.openFile(_term, path)),
+          MenuEntry('Open in New Tab', icon: LucideIcons300.plus, onTap: () => core.work.openFileInTab(_term, path)),
         ],
         // A server's folder is not saved here as one file.
-        if (_local || !line.dir) MenuEntry(revealLabel, icon: _local ? LucideIcons.folderSearch : LucideIcons.download, onTap: () => _reveal(path)),
+        if (_local || !line.dir) MenuEntry(revealLabel, icon: _local ? LucideIcons300.folderSearch : LucideIcons300.download, onTap: () => _reveal(path)),
         if (!top) ...[
           MenuEntry.divider,
-          MenuEntry('Rename', icon: LucideIcons.pencil, hint: 'F2', onTap: () => _startRename(path)),
-          MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _delete(path)),
+          MenuEntry('Rename', icon: LucideIcons300.pencil, hint: 'F2', onTap: () => _startRename(path)),
+          MenuEntry('Delete', icon: LucideIcons300.trash2, danger: true, onTap: () => _delete(path)),
         ],
         // A file goes to an AI chat as words, so a folder can't.
         if (!line.dir && (core.settings['ai'] as Map?)?['on'] == true) ...[
           MenuEntry.divider,
-          MenuEntry('Attach as Context', icon: LucideIcons.sparkles, onTap: () => _attach(path, line.name)),
+          MenuEntry('Attach as Context', icon: LucideIcons300.sparkles, onTap: () => _attach(path, line.name)),
         ],
         MenuEntry.divider,
-        MenuEntry('Copy Path', icon: LucideIcons.copy, onTap: () => _copy(path, 'Copied the path')),
-        MenuEntry('Copy Relative Path', icon: LucideIcons.copy, onTap: () => _copy(relative, 'Copied the path')),
+        MenuEntry('Copy Path', icon: LucideIcons300.copy, onTap: () => _copy(path, 'Copied the path')),
+        MenuEntry('Copy Relative Path', icon: LucideIcons300.copy, onTap: () => _copy(relative, 'Copied the path')),
       ],
     );
   }
@@ -537,9 +537,10 @@ class _FileTreeState extends State<FileTree> {
     final edit = _edit;
     final typing = line.fresh || (edit != null && edit.rename == line.path);
     final selected = !line.fresh && _selected == line.path;
-    final icon = line.dir ? (line.open ? LucideIcons.folderOpen : LucideIcons.folder) : LucideIcons.file;
+    final icon = line.dir ? (line.open ? LucideIcons300.folderOpen : LucideIcons300.folder) : LucideIcons300.file;
     Widget body(bool hovered) => AnimatedContainer(
       duration: Motion.fast,
+      curve: Motion.smooth,
       height: _rowH,
       margin: const EdgeInsets.symmetric(horizontal: 4),
       padding: EdgeInsets.only(left: 4 + _indent * line.depth, right: 6),
@@ -555,8 +556,8 @@ class _FileTreeState extends State<FileTree> {
                 ? AnimatedRotation(
                     turns: line.open ? .25 : 0,
                     duration: Motion.fast,
-                    curve: Motion.easeOut,
-                    child: Icon(LucideIcons.chevronRight, size: 13, color: t.t3),
+                    curve: Motion.smooth,
+                    child: Icon(LucideIcons300.chevronRight, size: 13, color: t.t3),
                   )
                 : null,
           ),
@@ -661,7 +662,7 @@ class _FileTreeState extends State<FileTree> {
                 padding: const EdgeInsets.fromLTRB(11, 7, 6, 7),
                 child: Row(
                   children: [
-                    Icon(LucideIcons.folderTree, size: 14, color: t.t2),
+                    Icon(LucideIcons300.folderTree, size: 14, color: t.t2),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Tooltip(
@@ -670,9 +671,9 @@ class _FileTreeState extends State<FileTree> {
                         child: Text(root == null ? 'Files' : _nameOf(root), maxLines: 1, overflow: TextOverflow.ellipsis, style: t.bodyStrong),
                       ),
                     ),
-                    WIconButton(icon: LucideIcons.refreshCw, label: 'Refresh', size: 26, iconSize: 13, onTap: _refresh),
-                    WIconButton(icon: LucideIcons.chevronsDownUp, label: 'Collapse folders', size: 26, iconSize: 13, onTap: _collapse),
-                    WIconButton(icon: LucideIcons.x, label: 'Close files', size: 26, iconSize: 13, onTap: _close),
+                    WIconButton(icon: LucideIcons300.refreshCw, label: 'Refresh', size: 26, iconSize: 13, onTap: _refresh),
+                    WIconButton(icon: LucideIcons300.chevronsDownUp, label: 'Collapse folders', size: 26, iconSize: 13, onTap: _collapse),
+                    WIconButton(icon: LucideIcons300.x, label: 'Close files', size: 26, iconSize: 13, onTap: _close),
                   ],
                 ),
               ),

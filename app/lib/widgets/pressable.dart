@@ -54,7 +54,7 @@ class _PressableState extends State<Pressable> {
           child: AnimatedScale(
             scale: state.pressed ? widget.pressScale : 1,
             duration: const Duration(milliseconds: 120),
-            curve: Motion.easeOut,
+            curve: Motion.smooth,
             child: DecoratedBox(
               position: DecorationPosition.foreground,
               decoration: BoxDecoration(

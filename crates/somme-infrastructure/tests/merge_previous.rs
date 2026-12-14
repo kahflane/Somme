@@ -7,7 +7,7 @@ use somme_application::ports::{
     MasterKey, SecretStore, SessionStore, SyncCredentials, SyncState,
 };
 use somme_application::services::{SyncService, VaultService};
-use somme_domain::{Host, Id, Repository, Snippet, SshKey, new_id, now};
+use somme_domain::{Host, Id, Protocol, Repository, Snippet, SshKey, new_id, now};
 use somme_infrastructure::crypto::XChaChaVaultCrypto;
 use somme_infrastructure::db::{Backend, DataPaths, SqlRepository, StaticToken, Store, SyncConfig, TursoSync};
 
@@ -124,6 +124,8 @@ async fn old_device(path: &Path, password: &str) -> (Host, SshKey, Snippet) {
         color: None,
         created_at: now(),
         updated_at: now(),
+        protocol: Protocol::Ssh,
+        cert_pin: None,
     };
     let key = SshKey {
         id: new_id(),

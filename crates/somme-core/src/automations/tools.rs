@@ -230,6 +230,8 @@ impl Tools for AppTools {
         let hosts = self.services.hosts.list().await.map_err(|err| format!("Could not read the saved servers: {err}"))?;
         Ok(hosts
             .into_iter()
+            // An FTP server has files, not a shell to run steps in.
+            .filter(|host| host.protocol == "ssh")
             .map(|host| HostRef { id: host.id.to_string(), name: host.label, address: host.address, tags: host.tags })
             .collect())
     }

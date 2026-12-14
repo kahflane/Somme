@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use somme_domain::{DEFAULT_SSH_PORT, Host, new_id, now};
+use somme_domain::{DEFAULT_SSH_PORT, Host, Protocol, new_id, now};
 
 use crate::dto::KeyImportInput;
 use crate::error::AppResult;
@@ -61,6 +61,8 @@ impl ImportService {
                 color: None,
                 created_at: stamp,
                 updated_at: stamp,
+                protocol: Protocol::Ssh,
+                cert_pin: None,
             };
             match self.hosts.create(host).await {
                 Ok(_) => imported += 1,

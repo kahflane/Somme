@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart' show confirm;
@@ -43,20 +43,20 @@ class PickedLine extends Picked {
 }
 
 IconData kindIcon(String? type) => switch (type) {
-  'command' => LucideIcons.server,
-  'local' => LucideIcons.laptop,
-  'if' => LucideIcons.split,
-  'wait' => LucideIcons.timer,
-  'notify' => LucideIcons.bell,
-  'decide' => LucideIcons.circleQuestionMark,
-  'write' => LucideIcons.filePen,
-  'copy' => LucideIcons.arrowUpDown,
-  'ask' => LucideIcons.hand,
-  'http' => LucideIcons.globe,
-  'tls' => LucideIcons.shieldCheck,
-  'dns' => LucideIcons.network,
-  'agent' => LucideIcons.bot,
-  _ => LucideIcons.circle,
+  'command' => LucideIcons300.server,
+  'local' => LucideIcons300.laptop,
+  'if' => LucideIcons300.split,
+  'wait' => LucideIcons300.timer,
+  'notify' => LucideIcons300.bell,
+  'decide' => LucideIcons300.circleQuestionMark,
+  'write' => LucideIcons300.filePen,
+  'copy' => LucideIcons300.arrowUpDown,
+  'ask' => LucideIcons300.hand,
+  'http' => LucideIcons300.globe,
+  'tls' => LucideIcons300.shieldCheck,
+  'dns' => LucideIcons300.network,
+  'agent' => LucideIcons300.bot,
+  _ => LucideIcons300.circle,
 };
 
 String _text(Object? value) => value is String ? value : '';

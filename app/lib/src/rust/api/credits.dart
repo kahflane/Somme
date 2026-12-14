@@ -22,21 +22,10 @@ class CreditDto {
   final String link;
   final CreditKind kind;
 
-  const CreditDto({
-    required this.name,
-    required this.versions,
-    this.license,
-    required this.link,
-    required this.kind,
-  });
+  const CreditDto({required this.name, required this.versions, this.license, required this.link, required this.kind});
 
   @override
-  int get hashCode =>
-      name.hashCode ^
-      versions.hashCode ^
-      license.hashCode ^
-      link.hashCode ^
-      kind.hashCode;
+  int get hashCode => name.hashCode ^ versions.hashCode ^ license.hashCode ^ link.hashCode ^ kind.hashCode;
 
   @override
   bool operator ==(Object other) =>

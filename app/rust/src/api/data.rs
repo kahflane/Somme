@@ -91,6 +91,10 @@ pub struct HostDto {
     pub system_color: Option<u32>,
     pub created_at: i64,
     pub updated_at: i64,
+    /// ssh, ftp, ftps (TLS asked for) or ftps-implicit (TLS from the start).
+    pub protocol: String,
+    /// For FTPS: the SHA-256 of a certificate the user said to trust.
+    pub cert_pin: Option<String>,
 }
 
 impl From<HostView> for HostDto {
@@ -114,6 +118,8 @@ impl From<HostView> for HostDto {
             color: h.color,
             created_at: h.created_at,
             updated_at: h.updated_at,
+            protocol: h.protocol,
+            cert_pin: h.cert_pin,
         }
     }
 }
@@ -133,6 +139,11 @@ pub struct HostDraft {
     pub startup_snippet_id: Option<String>,
     pub tags: Vec<String>,
     pub color: Option<String>,
+    /// ssh, ftp, ftps or ftps-implicit. None keeps what the host has; a new
+    /// host is SSH.
+    pub protocol: Option<String>,
+    /// None keeps the trusted certificate; empty forgets it.
+    pub cert_pin: Option<String>,
 }
 
 pub async fn hosts_list() -> Result<Vec<HostDto>, ApiError> {
@@ -156,8 +167,18 @@ pub async fn host_save(draft: HostDraft) -> Result<HostDto, ApiError> {
         startup_snippet_id: parse_opt_id(draft.startup_snippet_id)?,
         tags: draft.tags,
         color: draft.color,
+        protocol: draft.protocol.unwrap_or_default(),
+        cert_pin: draft.cert_pin,
     };
     Ok(changed(run(async move { hosts.save(input).await }).await?.into()))
+}
+
+/// Trusts an FTPS server's certificate, by its SHA-256, for this host. None
+/// forgets the one trusted before.
+pub async fn host_pin_certificate(id: String, pin: Option<String>) -> Result<HostDto, ApiError> {
+    let hosts = state::app()?.services.hosts.clone();
+    let id = parse_id(&id)?;
+    Ok(changed(run(async move { hosts.pin_certificate(id, pin).await }).await?.into()))
 }
 
 /// Where typed text like `user@host:2222` or `ssh -p 2222 user@host` points.
@@ -197,6 +218,8 @@ pub async fn host_quick_save(text: String, group_id: Option<String>) -> Result<H
         startup_snippet_id: None,
         tags: Vec::new(),
         color: None,
+        protocol: String::new(),
+        cert_pin: None,
     };
     Ok(changed(run(async move { hosts.save(input).await }).await?.into()))
 }

@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
 import 'board_formula.dart';
@@ -209,7 +209,7 @@ class ItemView extends StatelessWidget {
       child: bytes == null
           ? ColoredBox(
               color: look.faint,
-              child: Center(child: Icon(LucideIcons.imageOff, size: 28, color: look.ink.withValues(alpha: .4))),
+              child: Center(child: Icon(LucideIcons300.imageOff, size: 28, color: look.ink.withValues(alpha: .4))),
             )
           : Image.memory(
               bytes,
@@ -218,7 +218,7 @@ class ItemView extends StatelessWidget {
               filterQuality: FilterQuality.medium,
               errorBuilder: (context, error, stack) => ColoredBox(
                 color: look.faint,
-                child: Center(child: Icon(LucideIcons.imageOff, size: 28, color: look.ink.withValues(alpha: .4))),
+                child: Center(child: Icon(LucideIcons300.imageOff, size: 28, color: look.ink.withValues(alpha: .4))),
               ),
             ),
     );
@@ -580,18 +580,18 @@ class WireItem extends StatelessWidget {
   final Widget? editor;
 
   static const kinds = [
-    ('button', 'Button', LucideIcons.squareMousePointer),
-    ('input', 'Text field', LucideIcons.textCursorInput),
-    ('search', 'Search', LucideIcons.search),
-    ('checkbox', 'Checkbox', LucideIcons.squareCheck),
-    ('toggle', 'Switch', LucideIcons.toggleRight),
-    ('nav', 'Top bar', LucideIcons.panelTop),
-    ('tabs', 'Tabs', LucideIcons.columns3),
-    ('list', 'List', LucideIcons.list),
-    ('card', 'Card', LucideIcons.creditCard),
-    ('image', 'Image', LucideIcons.image),
-    ('avatar', 'Avatar', LucideIcons.circleUser),
-    ('text', 'Paragraph', LucideIcons.alignLeft),
+    ('button', 'Button', LucideIcons300.squareMousePointer),
+    ('input', 'Text field', LucideIcons300.textCursorInput),
+    ('search', 'Search', LucideIcons300.search),
+    ('checkbox', 'Checkbox', LucideIcons300.squareCheck),
+    ('toggle', 'Switch', LucideIcons300.toggleRight),
+    ('nav', 'Top bar', LucideIcons300.panelTop),
+    ('tabs', 'Tabs', LucideIcons300.columns3),
+    ('list', 'List', LucideIcons300.list),
+    ('card', 'Card', LucideIcons300.creditCard),
+    ('image', 'Image', LucideIcons300.image),
+    ('avatar', 'Avatar', LucideIcons300.circleUser),
+    ('text', 'Paragraph', LucideIcons300.alignLeft),
   ];
 
   static Size sizeOf(String widget) => switch (widget) {
@@ -662,7 +662,7 @@ class WireItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              if (item.widget == 'search') ...[Icon(LucideIcons.search, size: 16, color: grey), const SizedBox(width: 8)],
+              if (item.widget == 'search') ...[Icon(LucideIcons300.search, size: 16, color: grey), const SizedBox(width: 8)],
               Expanded(child: label(words, color: ink.withValues(alpha: .45))),
             ],
           ),
@@ -705,7 +705,7 @@ class WireItem extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Row(
             children: [
-              Icon(LucideIcons.chevronLeft, size: 20, color: ink.withValues(alpha: .7)),
+              Icon(LucideIcons300.chevronLeft, size: 20, color: ink.withValues(alpha: .7)),
               Expanded(
                 child:
                     editor ??
@@ -716,7 +716,7 @@ class WireItem extends StatelessWidget {
                       style: style.copyWith(fontWeight: FontWeight.w600),
                     ),
               ),
-              Icon(LucideIcons.ellipsis, size: 20, color: ink.withValues(alpha: .7)),
+              Icon(LucideIcons300.ellipsis, size: 20, color: ink.withValues(alpha: .7)),
             ],
           ),
         );
@@ -767,7 +767,7 @@ class WireItem extends StatelessWidget {
                           children: [bar(item.w * .45, h: 9), const SizedBox(height: 7), bar(item.w * .3, h: 7)],
                         ),
                       ),
-                      Icon(LucideIcons.chevronRight, size: 16, color: grey),
+                      Icon(LucideIcons300.chevronRight, size: 16, color: grey),
                     ],
                   ),
                 ),
@@ -790,7 +790,7 @@ class WireItem extends StatelessWidget {
                 child: Container(
                   color: soft,
                   alignment: Alignment.center,
-                  child: Icon(LucideIcons.image, size: 28, color: grey),
+                  child: Icon(LucideIcons300.image, size: 28, color: grey),
                 ),
               ),
               Expanded(
@@ -812,7 +812,7 @@ class WireItem extends StatelessWidget {
           child: CustomPaint(
             painter: _Cross(grey),
             child: Center(
-              child: Icon(LucideIcons.image, size: math.min(item.w, item.h) * .25, color: grey),
+              child: Icon(LucideIcons300.image, size: math.min(item.w, item.h) * .25, color: grey),
             ),
           ),
         );
@@ -820,7 +820,7 @@ class WireItem extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(color: fill ?? soft, shape: BoxShape.circle),
           alignment: Alignment.center,
-          child: Icon(LucideIcons.user, size: math.min(item.w, item.h) * .5, color: grey),
+          child: Icon(LucideIcons300.user, size: math.min(item.w, item.h) * .5, color: grey),
         );
       default:
         if (item.text.isNotEmpty || editor != null) {

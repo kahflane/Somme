@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/settings.dart' as rs;
@@ -61,7 +61,7 @@ class Dim extends StatelessWidget {
     ignoring: off,
     child: ExcludeFocus(
       excluding: off,
-      child: AnimatedOpacity(opacity: off ? .45 : 1, duration: Motion.fast, child: child),
+      child: AnimatedOpacity(opacity: off ? .45 : 1, duration: Motion.fast, curve: Motion.smooth, child: child),
     ),
   );
 }
@@ -78,6 +78,7 @@ class SetButton extends StatelessWidget {
   Widget build(BuildContext context) => AnimatedOpacity(
     opacity: onTap == null ? .45 : 1,
     duration: Motion.fast,
+    curve: Motion.smooth,
     child: WButton(label: label, icon: icon, onTap: onTap, primary: primary, outlined: quiet, danger: danger, height: 28),
   );
 }
@@ -368,6 +369,7 @@ class _NumberFieldState extends State<NumberField> {
       label: label,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         width: 28,
         height: 24,
         decoration: BoxDecoration(color: s.pressed ? t.f3 : (s.hovered ? t.f2 : t.f2.withValues(alpha: 0)), borderRadius: BorderRadius.circular(6)),
@@ -377,6 +379,7 @@ class _NumberFieldState extends State<NumberField> {
     final focused = _focus.hasFocus;
     return AnimatedContainer(
       duration: Motion.fast,
+      curve: Motion.smooth,
       height: 28,
       padding: const EdgeInsets.all(2),
       decoration: BoxDecoration(
@@ -387,7 +390,7 @@ class _NumberFieldState extends State<NumberField> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          side(LucideIcons.minus, 'Less', widget.value > widget.min ? () => _step(-1) : null),
+          side(LucideIcons300.minus, 'Less', widget.value > widget.min ? () => _step(-1) : null),
           SizedBox(
             width: widget.width,
             child: TextField(
@@ -403,7 +406,7 @@ class _NumberFieldState extends State<NumberField> {
               decoration: const InputDecoration(isCollapsed: true, border: InputBorder.none),
             ),
           ),
-          side(LucideIcons.plus, 'More', widget.value < widget.max ? () => _step(1) : null),
+          side(LucideIcons300.plus, 'More', widget.value < widget.max ? () => _step(1) : null),
         ],
       ),
     );

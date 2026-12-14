@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:file_selector/file_selector.dart' as picker;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../core/core.dart';
 import '../core/work_tab.dart';
@@ -423,7 +423,7 @@ class _PaletteState extends State<_Palette> {
         title: text.isEmpty ? name : text,
         detail: '${_show(hit.path, base: base, home: home)} · line $line',
         kind: 'Text',
-        icon: LucideIcons.fileText,
+        icon: LucideIcons300.fileText,
         code: text.isNotEmpty,
         run: () => _open(hit, onHere),
       );
@@ -432,7 +432,7 @@ class _PaletteState extends State<_Palette> {
       title: name,
       detail: _show(_parentOf(hit.path), base: base, home: home),
       kind: hit.folder ? 'Folder' : 'File',
-      icon: hit.folder ? LucideIcons.folder : LucideIcons.file,
+      icon: hit.folder ? LucideIcons300.folder : LucideIcons300.file,
       run: () => _open(hit, onHere),
     );
   }
@@ -492,10 +492,10 @@ class _PaletteState extends State<_Palette> {
     return [
       // In a file editor its text tools come first.
       if (file != null) ...[
-        _Entry(title: formatLabel, kind: 'Editor', icon: LucideIcons.wandSparkles, run: () => formatDocument(file)),
+        _Entry(title: formatLabel, kind: 'Editor', icon: LucideIcons300.wandSparkles, run: () => formatDocument(file)),
         for (final (tool, label) in textTools) _Entry(title: label, kind: 'Editor', icon: _toolIcon(tool), run: () => runTool(file, tool, label)),
         if (file.help?.doc != null)
-          _Entry(title: 'Go to Definition', detail: 'F12', kind: 'Editor', icon: LucideIcons.cornerDownRight, run: () => goToDefinition(file)),
+          _Entry(title: 'Go to Definition', detail: 'F12', kind: 'Editor', icon: LucideIcons300.cornerDownRight, run: () => goToDefinition(file)),
       ],
       for (final h in hosts)
         _Entry(
@@ -506,16 +506,16 @@ class _PaletteState extends State<_Palette> {
           text: [h.label, h.address, h.username ?? '', ...h.tags].join(' '),
           run: () => work.openHost(h),
         ),
-      _Entry(title: 'Search Files and Folders…', kind: 'Search', icon: LucideIcons.folderSearch, stay: true, run: () => _enter(sr.FindKind.names)),
-      _Entry(title: 'Search Text in Files…', kind: 'Search', icon: LucideIcons.textSearch, stay: true, run: () => _enter(sr.FindKind.text)),
+      _Entry(title: 'Search Files and Folders…', kind: 'Search', icon: LucideIcons300.folderSearch, stay: true, run: () => _enter(sr.FindKind.names)),
+      _Entry(title: 'Search Text in Files…', kind: 'Search', icon: LucideIcons300.textSearch, stay: true, run: () => _enter(sr.FindKind.text)),
       // Each command shows its keys, so they can be learned from here.
-      _Entry(title: 'New Local Terminal', detail: os.appShortcutLabel('T'), kind: 'Command', icon: LucideIcons.squareTerminal, run: work.openLocal),
-      _Entry(title: 'New Text Editor', detail: os.appShortcutLabel('N'), kind: 'Command', icon: LucideIcons.filePen, run: work.newEditor),
+      _Entry(title: 'New Local Terminal', detail: os.appShortcutLabel('T'), kind: 'Command', icon: LucideIcons300.squareTerminal, run: work.openLocal),
+      _Entry(title: 'New Text Editor', detail: os.appShortcutLabel('N'), kind: 'Command', icon: LucideIcons300.filePen, run: work.newEditor),
       _Entry(
         title: 'New Board',
         detail: os.appShortcutMoreLabel('N'),
         kind: 'Command',
-        icon: LucideIcons.presentation,
+        icon: LucideIcons300.presentation,
         text: 'New Board whiteboard mind map',
         run: work.newBoard,
       ),
@@ -523,18 +523,18 @@ class _PaletteState extends State<_Palette> {
         title: 'Show or Hide Sidebar',
         detail: os.isMac ? '⌃⌘S' : os.appShortcutLabel('B'),
         kind: 'Command',
-        icon: LucideIcons.panelLeft,
+        icon: LucideIcons300.panelLeft,
         run: toggleSideList,
       ),
       for (final s in Section.values) _Entry(title: 'Go to ${s.label}', detail: _goKeys(s), kind: 'Command', icon: s.icon, run: () => work.go(s)),
       if (core.vault.unlocked)
-        _Entry(title: 'Lock Saved Servers and Keys', detail: os.appShortcutLabel('L', shift: true), kind: 'Command', icon: LucideIcons.lock, run: lockVault),
+        _Entry(title: 'Lock Saved Servers and Keys', detail: os.appShortcutLabel('L', shift: true), kind: 'Command', icon: LucideIcons300.lock, run: lockVault),
       for (final s in lib.snippets)
         _Entry(
           title: s.label,
           detail: s.script.split('\n').firstWhere((line) => line.trim().isNotEmpty, orElse: () => '').trim(),
           kind: 'Snippet',
-          icon: LucideIcons.squareCode,
+          icon: LucideIcons300.squareCode,
           text: '${s.label} ${s.script}',
           run: () => work.runInLast(s.script),
         ),
@@ -542,10 +542,10 @@ class _PaletteState extends State<_Palette> {
   }
 
   static IconData _toolIcon(ed.TextTool tool) => switch (tool) {
-    ed.TextTool.formatJson => LucideIcons.braces,
-    ed.TextTool.minifyJson => LucideIcons.minimize2,
-    ed.TextTool.base64Encode || ed.TextTool.base64Decode => LucideIcons.binary,
-    ed.TextTool.urlEncode || ed.TextTool.urlDecode => LucideIcons.link,
+    ed.TextTool.formatJson => LucideIcons300.braces,
+    ed.TextTool.minifyJson => LucideIcons300.minimize2,
+    ed.TextTool.base64Encode || ed.TextTool.base64Decode => LucideIcons300.binary,
+    ed.TextTool.urlEncode || ed.TextTool.urlDecode => LucideIcons300.link,
   };
 
   static String _where(data.HostDto h) {
@@ -568,7 +568,7 @@ class _PaletteState extends State<_Palette> {
         (h) => h.address.toLowerCase() == target.address.toLowerCase() && h.port == target.port && (target.user == null || h.username == target.user),
       );
       if (!saved) {
-        rows.insert(0, _Entry(title: 'Connect to $query', detail: 'Saves it as a new host', kind: 'SSH', icon: LucideIcons.zap, run: () => _connect(query)));
+        rows.insert(0, _Entry(title: 'Connect to $query', detail: 'Saves it as a new host', kind: 'SSH', icon: LucideIcons300.zap, run: () => _connect(query)));
       }
     }
     return rows;
@@ -659,11 +659,11 @@ class _PaletteState extends State<_Palette> {
               on: scope == _scope,
               onTap: () => _setScope(scope),
               icon: switch (scope) {
-                _Scope.here => here?.server != null ? LucideIcons.server : LucideIcons.folder,
-                _Scope.server => LucideIcons.hardDrive,
-                _Scope.home => LucideIcons.house,
-                _Scope.computer => LucideIcons.monitor,
-                _Scope.folder => LucideIcons.folderOpen,
+                _Scope.here => here?.server != null ? LucideIcons300.server : LucideIcons300.folder,
+                _Scope.server => LucideIcons300.hardDrive,
+                _Scope.home => LucideIcons300.house,
+                _Scope.computer => LucideIcons300.monitor,
+                _Scope.folder => LucideIcons300.folderOpen,
               },
               label: switch (scope) {
                 _Scope.here =>
@@ -674,7 +674,7 @@ class _PaletteState extends State<_Palette> {
                 _Scope.folder => _nameOf(_folder ?? ''),
               },
             ),
-          _ScopeChip(on: false, onTap: _chooseFolder, icon: LucideIcons.folderSearch, label: 'Choose…'),
+          _ScopeChip(on: false, onTap: _chooseFolder, icon: LucideIcons300.folderSearch, label: 'Choose…'),
         ],
       ),
     );
@@ -712,9 +712,9 @@ class _PaletteState extends State<_Palette> {
                             const SizedBox(width: 15),
                             Icon(
                               switch (_mode) {
-                                null => LucideIcons.search,
-                                sr.FindKind.names => LucideIcons.folderSearch,
-                                sr.FindKind.text => LucideIcons.textSearch,
+                                null => LucideIcons300.search,
+                                sr.FindKind.names => LucideIcons300.folderSearch,
+                                sr.FindKind.text => LucideIcons300.textSearch,
                               },
                               size: 16,
                               color: _mode == null ? t.t2 : t.accentText,
@@ -844,6 +844,7 @@ class _ScopeChip extends StatelessWidget {
       selected: on,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         height: 24,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(color: on ? t.f3 : (s.hovered ? t.f2 : t.f1), borderRadius: BorderRadius.circular(6)),

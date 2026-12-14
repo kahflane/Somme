@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../platform/platform_info.dart' as os;
 import '../../src/rust/api/github.dart' as gh;
@@ -40,26 +40,26 @@ Color toneColor(Tone tone, Tokens t) => Color(switch ((tone, t.dark)) {
 
 /// The icon a list row starts with.
 (IconData, Tone) itemState(gh.GhItem item, bool pull) => switch ((pull, item.state)) {
-  (true, 'MERGED') => (LucideIcons.gitMerge, Tone.merged),
-  (true, 'CLOSED') => (LucideIcons.gitPullRequestClosed, Tone.closed),
-  (true, _) when item.draft => (LucideIcons.gitPullRequestDraft, Tone.muted),
-  (true, _) => (LucideIcons.gitPullRequest, Tone.open),
-  (false, 'CLOSED') when item.stateReason == 'NOT_PLANNED' => (LucideIcons.circleSlash, Tone.muted),
-  (false, 'CLOSED') => (LucideIcons.circleCheck, Tone.merged),
-  (false, _) => (LucideIcons.circleDot, Tone.open),
+  (true, 'MERGED') => (LucideIcons300.gitMerge, Tone.merged),
+  (true, 'CLOSED') => (LucideIcons300.gitPullRequestClosed, Tone.closed),
+  (true, _) when item.draft => (LucideIcons300.gitPullRequestDraft, Tone.muted),
+  (true, _) => (LucideIcons300.gitPullRequest, Tone.open),
+  (false, 'CLOSED') when item.stateReason == 'NOT_PLANNED' => (LucideIcons300.circleSlash, Tone.muted),
+  (false, 'CLOSED') => (LucideIcons300.circleCheck, Tone.merged),
+  (false, _) => (LucideIcons300.circleDot, Tone.open),
 };
 
 /// The icon, word and color for the mark under a title.
 (IconData, String, Tone) detailState(gh.GhDetail detail) {
   final pull = detail.head != null, open = detail.state == 'open';
   return switch ((pull, open)) {
-    (true, _) when detail.merged => (LucideIcons.gitMerge, 'Merged', Tone.merged),
-    (true, false) => (LucideIcons.gitPullRequestClosed, 'Closed', Tone.closed),
-    (true, true) when detail.draft => (LucideIcons.gitPullRequestDraft, 'Draft', Tone.muted),
-    (true, true) => (LucideIcons.gitPullRequest, 'Open', Tone.open),
-    (false, true) => (LucideIcons.circleDot, 'Open', Tone.open),
-    (false, false) when detail.stateReason == 'not_planned' => (LucideIcons.circleSlash, 'Closed', Tone.muted),
-    (false, false) => (LucideIcons.circleCheck, 'Closed', Tone.merged),
+    (true, _) when detail.merged => (LucideIcons300.gitMerge, 'Merged', Tone.merged),
+    (true, false) => (LucideIcons300.gitPullRequestClosed, 'Closed', Tone.closed),
+    (true, true) when detail.draft => (LucideIcons300.gitPullRequestDraft, 'Draft', Tone.muted),
+    (true, true) => (LucideIcons300.gitPullRequest, 'Open', Tone.open),
+    (false, true) => (LucideIcons300.circleDot, 'Open', Tone.open),
+    (false, false) when detail.stateReason == 'not_planned' => (LucideIcons300.circleSlash, 'Closed', Tone.muted),
+    (false, false) => (LucideIcons300.circleCheck, 'Closed', Tone.merged),
   };
 }
 
@@ -161,7 +161,7 @@ class GhAvatar extends StatelessWidget {
       height: size,
       decoration: BoxDecoration(color: t.f2, shape: BoxShape.circle),
       alignment: Alignment.center,
-      child: Icon(LucideIcons.user, size: size * .58, color: t.t3),
+      child: Icon(LucideIcons300.user, size: size * .58, color: t.t3),
     );
     final from = url;
     if (from == null || from.isEmpty) return blank;
@@ -191,7 +191,7 @@ class ErrorLine extends StatelessWidget {
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
-          child: Icon(LucideIcons.circleAlert, size: 13, color: t.bad),
+          child: Icon(LucideIcons300.circleAlert, size: 13, color: t.bad),
         ),
         const SizedBox(width: 6),
         Expanded(
@@ -368,6 +368,7 @@ class _CommentFieldState extends State<CommentField> {
           onKeyEvent: _key,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
+            curve: Motion.smooth,
             padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
             decoration: BoxDecoration(
               color: t.f1,

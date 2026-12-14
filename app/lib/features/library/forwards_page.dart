@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart';
@@ -72,19 +72,21 @@ class _ForwardsPageState extends State<ForwardsPage> {
               title: 'Port Forwarding',
               // How many are running now.
               note: running > 0 ? '$running on' : null,
-              actions: [WButton(label: 'New forward', icon: LucideIcons.plus, primary: true, height: 28, onTap: lib.hosts.isEmpty ? null : () => edit(null))],
+              actions: [
+                WButton(label: 'New forward', icon: LucideIcons300.plus, primary: true, height: 28, onTap: lib.sshHosts.isEmpty ? null : () => edit(null)),
+              ],
             ),
             Expanded(
               child: !lib.loaded
                   ? const SizedBox.shrink()
                   : lib.forwards.isEmpty
                   ? EmptyState(
-                      icon: LucideIcons.arrowLeftRight,
+                      icon: LucideIcons300.arrowLeftRight,
                       title: 'No port forwards yet',
-                      text: lib.hosts.isEmpty
+                      text: lib.sshHosts.isEmpty
                           ? 'Add a host first. Then open a port on this computer that leads to a port on the server\'s side.'
                           : 'Open a port on this computer that leads to a port on the server\'s side, like a database only the server can reach.',
-                      actions: [if (lib.hosts.isNotEmpty) WButton(label: 'New forward', primary: true, height: 28, onTap: () => edit(null))],
+                      actions: [if (lib.sshHosts.isNotEmpty) WButton(label: 'New forward', primary: true, height: 28, onTap: () => edit(null))],
                     )
                   : ColumnList(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
@@ -95,14 +97,14 @@ class _ForwardsPageState extends State<ForwardsPage> {
                             for (final f in lib.forwards)
                               ItemRow(
                                 key: ValueKey(f.id),
-                                icon: LucideIcons.arrowLeftRight,
+                                icon: LucideIcons300.arrowLeftRight,
                                 title: '${f.label}  ·  ${lib.host(f.hostId)?.label ?? 'a removed host'}',
                                 text: _route(f),
                                 mono: true,
                                 onTap: () => edit(f),
                                 actions: [
-                                  WIconButton(icon: LucideIcons.pencil, label: 'Edit', size: 26, iconSize: 14, onTap: () => edit(f)),
-                                  WIconButton(icon: LucideIcons.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _delete(f)),
+                                  WIconButton(icon: LucideIcons300.pencil, label: 'Edit', size: 26, iconSize: 14, onTap: () => edit(f)),
+                                  WIconButton(icon: LucideIcons300.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _delete(f)),
                                 ],
                                 trailing: Opacity(
                                   opacity: _busy.contains(f.id) ? .5 : 1,
@@ -142,7 +144,7 @@ class _ForwardSheetState extends State<_ForwardSheet> with SheetWork {
   late final _bindPort = TextEditingController(text: '${widget.forward?.bindPort ?? ''}');
   late final _targetHost = TextEditingController(text: widget.forward?.targetHost ?? 'localhost');
   late final _targetPort = TextEditingController(text: '${widget.forward?.targetPort ?? ''}');
-  late String? _hostId = widget.forward?.hostId ?? core.library.hosts.firstOrNull?.id;
+  late String? _hostId = widget.forward?.hostId ?? core.library.sshHosts.firstOrNull?.id;
   late int _kind = _kinds.indexOf(widget.forward?.kind ?? 'local').clamp(0, 2);
 
   @override
@@ -213,7 +215,7 @@ class _ForwardSheetState extends State<_ForwardSheet> with SheetWork {
           child: WSelect<String?>(
             value: _hostId,
             hint: 'Pick a host',
-            choices: [for (final h in core.library.hosts) Choice(h.id, h.label)],
+            choices: [for (final h in core.library.sshHosts) Choice(h.id, h.label)],
             onChanged: (v) => setState(() => _hostId = v),
           ),
         ),
@@ -230,7 +232,7 @@ class _ForwardSheetState extends State<_ForwardSheet> with SheetWork {
         ),
         AnimatedSize(
           duration: Motion.medium,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.topCenter,
           child: kind == 'dynamic'
               ? const SizedBox(width: double.infinity)

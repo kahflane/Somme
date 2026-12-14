@@ -93,6 +93,7 @@ class WPick<T> extends StatelessWidget {
           if (bare) {
             return AnimatedContainer(
               duration: Motion.fast,
+              curve: Motion.smooth,
               height: 24,
               padding: const EdgeInsets.only(left: 7, right: 4),
               decoration: BoxDecoration(
@@ -111,6 +112,7 @@ class WPick<T> extends StatelessWidget {
           }
           return AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             height: height,
             padding: const EdgeInsets.only(left: 10, right: 7),
             decoration: BoxDecoration(
@@ -153,13 +155,13 @@ class _PickRoute<T> extends PopupRoute<Pick<T>> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
-    final curved = CurvedAnimation(parent: animation, curve: Motion.easeOut, reverseCurve: Curves.easeIn);
+    final curved = CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit);
     return CustomSingleChildLayout(
       delegate: _PickLayout(anchor),
       child: FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween(begin: .96, end: 1.0).animate(curved),
+          scale: Tween(begin: Motion.reduce ? 1.0 : .96, end: 1.0).animate(curved),
           alignment: Alignment.topLeft,
           child: SizedBox(
             width: width,
@@ -286,7 +288,7 @@ class _PickListState<T> extends State<_PickList<T>> {
     if (top + _rowHeight > now + view) to = top + _rowHeight - view;
     to = to.clamp(0.0, _scroll.position.maxScrollExtent);
     if (to == now) return;
-    jump ? _scroll.jumpTo(to) : _scroll.animateTo(to, duration: Motion.fast, curve: Motion.easeOut);
+    jump ? _scroll.jumpTo(to) : _scroll.animateTo(to, duration: Motion.fast, curve: Motion.smooth);
   }
 
   void _step(int by) {

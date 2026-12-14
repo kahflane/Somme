@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart';
@@ -76,12 +76,12 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                   ? const SizedBox.shrink()
                   : lib.knownHosts.isEmpty
                   ? const EmptyState(
-                      icon: LucideIcons.fingerprint,
+                      icon: LucideIcons300.fingerprint,
                       title: 'No known hosts yet',
                       text: 'The first time you connect to a server, Somme shows its key and asks if you trust it. Trusted servers are listed here.',
                     )
                   : shown.isEmpty
-                  ? const EmptyState(icon: LucideIcons.search, title: 'Nothing matches', text: 'Try a different search.')
+                  ? const EmptyState(icon: LucideIcons300.search, title: 'Nothing matches', text: 'Try a different search.')
                   : ColumnList(
                       padding: const EdgeInsets.fromLTRB(4, 0, 4, 16),
                       children: [
@@ -91,14 +91,14 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                             for (final k in shown)
                               ItemRow(
                                 key: ValueKey(k.id),
-                                icon: LucideIcons.fingerprint,
+                                icon: LucideIcons300.fingerprint,
                                 title: _address(k),
                                 text: '${k.keyType}  ${k.fingerprint}',
                                 mono: true,
                                 trailing: Text('added ${agoText(k.createdAt)}', style: context.tk.caption),
                                 actions: [
                                   WIconButton(
-                                    icon: LucideIcons.copy,
+                                    icon: LucideIcons300.copy,
                                     label: 'Copy fingerprint',
                                     size: 26,
                                     iconSize: 14,
@@ -107,7 +107,7 @@ class _KnownHostsPageState extends State<KnownHostsPage> {
                                       core.notes.show('Fingerprint copied');
                                     },
                                   ),
-                                  WIconButton(icon: LucideIcons.trash2, label: 'Forget', size: 26, iconSize: 14, onTap: () => _delete(context, k)),
+                                  WIconButton(icon: LucideIcons300.trash2, label: 'Forget', size: 26, iconSize: 14, onTap: () => _delete(context, k)),
                                 ],
                               ),
                           ],

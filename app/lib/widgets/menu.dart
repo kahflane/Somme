@@ -59,13 +59,13 @@ class _MenuRoute extends PopupRoute<void> {
 
   @override
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
-    final curved = CurvedAnimation(parent: animation, curve: Motion.easeOut, reverseCurve: Curves.easeIn);
+    final curved = CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit);
     return CustomSingleChildLayout(
       delegate: _MenuLayout(at: at, anchor: anchor, alignRight: alignRight),
       child: FadeTransition(
         opacity: curved,
         child: ScaleTransition(
-          scale: Tween(begin: .95, end: 1.0).animate(curved),
+          scale: Tween(begin: Motion.reduce ? 1.0 : .95, end: 1.0).animate(curved),
           alignment: alignRight ? Alignment.topRight : Alignment.topLeft,
           child: SizedBox(
             width: width,
@@ -208,15 +208,15 @@ class _SheetRoute<T> extends PopupRoute<T> {
   Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
     final fade = CurvedAnimation(
       parent: animation,
-      curve: const Interval(0, .5, curve: Curves.easeOut),
-      reverseCurve: Curves.easeIn,
+      curve: const Interval(0, .5, curve: Motion.smooth),
+      reverseCurve: Motion.exit,
     );
-    final spring = CurvedAnimation(parent: animation, curve: Motion.spring, reverseCurve: Curves.easeIn);
+    final spring = CurvedAnimation(parent: animation, curve: Motion.snappy, reverseCurve: Motion.exit);
     return Center(
       child: FadeTransition(
         opacity: fade,
         child: ScaleTransition(
-          scale: Tween(begin: .94, end: 1.0).animate(spring),
+          scale: Tween(begin: Motion.reduce ? 1.0 : .94, end: 1.0).animate(spring),
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: width, maxHeight: MediaQuery.sizeOf(context).height - 80),
             child: Material(

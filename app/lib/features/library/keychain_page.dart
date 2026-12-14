@@ -3,7 +3,7 @@ import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart';
@@ -102,7 +102,7 @@ class _KeychainPageState extends State<KeychainPage> {
                 ),
                 WButton(
                   label: 'New key',
-                  icon: LucideIcons.plus,
+                  icon: LucideIcons300.plus,
                   primary: true,
                   height: 28,
                   onTap: () => showSheet<void>(context, builder: (_) => const _NewKeySheet()),
@@ -116,7 +116,7 @@ class _KeychainPageState extends State<KeychainPage> {
                   ? const SizedBox.shrink()
                   : empty
                   ? EmptyState(
-                      icon: LucideIcons.keyRound,
+                      icon: LucideIcons300.keyRound,
                       title: 'No keys yet',
                       text: 'Make a new SSH key here, or bring in one you already use. Keys are locked with your master password.',
                       actions: [
@@ -146,21 +146,21 @@ class _KeychainPageState extends State<KeychainPage> {
                               for (final k in keys)
                                 ItemRow(
                                   key: ValueKey(k.id),
-                                  icon: LucideIcons.keyRound,
+                                  icon: LucideIcons300.keyRound,
                                   title: k.label,
                                   text: '${k.algorithm}  ${k.fingerprint}',
                                   mono: true,
                                   onTap: () => _copyPublic(k),
                                   actions: [
-                                    WIconButton(icon: LucideIcons.copy, label: 'Copy public key', size: 26, iconSize: 14, onTap: () => _copyPublic(k)),
+                                    WIconButton(icon: LucideIcons300.copy, label: 'Copy public key', size: 26, iconSize: 14, onTap: () => _copyPublic(k)),
                                     WIconButton(
-                                      icon: LucideIcons.pencil,
+                                      icon: LucideIcons300.pencil,
                                       label: 'Rename',
                                       size: 26,
                                       iconSize: 14,
                                       onTap: () => showSheet<void>(context, builder: (_) => _RenameKeySheet(k)),
                                     ),
-                                    WIconButton(icon: LucideIcons.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _deleteKey(context, k)),
+                                    WIconButton(icon: LucideIcons300.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _deleteKey(context, k)),
                                   ],
                                 ),
                             ],
@@ -174,7 +174,7 @@ class _KeychainPageState extends State<KeychainPage> {
                               for (final i in identities)
                                 ItemRow(
                                   key: ValueKey(i.id),
-                                  icon: LucideIcons.circleUser,
+                                  icon: LucideIcons300.circleUser,
                                   title: i.label,
                                   text: [
                                     i.username,
@@ -184,13 +184,13 @@ class _KeychainPageState extends State<KeychainPage> {
                                   onTap: () => showSheet<void>(context, builder: (_) => _IdentitySheet(i)),
                                   actions: [
                                     WIconButton(
-                                      icon: LucideIcons.pencil,
+                                      icon: LucideIcons300.pencil,
                                       label: 'Edit',
                                       size: 26,
                                       iconSize: 14,
                                       onTap: () => showSheet<void>(context, builder: (_) => _IdentitySheet(i)),
                                     ),
-                                    WIconButton(icon: LucideIcons.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _deleteIdentity(context, i)),
+                                    WIconButton(icon: LucideIcons300.trash2, label: 'Delete', size: 26, iconSize: 14, onTap: () => _deleteIdentity(context, i)),
                                   ],
                                 ),
                             ],
@@ -319,7 +319,7 @@ class _ImportKeySheetState extends State<_ImportKeySheet> with SheetWork {
         const SizedBox(height: 8),
         Align(
           alignment: Alignment.centerLeft,
-          child: WButton(label: 'Choose file…', icon: LucideIcons.folderOpen, onTap: _pick),
+          child: WButton(label: 'Choose file…', icon: LucideIcons300.folderOpen, onTap: _pick),
         ),
         const SizedBox(height: 12),
         FieldLabel(

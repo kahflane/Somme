@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../platform/platform_info.dart' as os;
 import '../theme/tokens.dart';
@@ -53,6 +53,7 @@ class WButton extends StatelessWidget {
         final fg = primary ? t.onAccent : (danger ? t.bad : t.tx);
         return AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: height,
           padding: EdgeInsets.symmetric(horizontal: big ? 14 : 11),
           decoration: BoxDecoration(
@@ -107,6 +108,7 @@ class WIconButton extends StatelessWidget {
         label: label,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           width: size,
           height: size,
           decoration: BoxDecoration(
@@ -146,7 +148,7 @@ class Segmented extends StatelessWidget {
             children: [
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 320),
-                curve: Motion.spring,
+                curve: Motion.snappy,
                 left: w * index,
                 top: 0,
                 bottom: 0,
@@ -170,6 +172,7 @@ class Segmented extends StatelessWidget {
                         builder: (context, s) => Center(
                           child: AnimatedDefaultTextStyle(
                             duration: Motion.fast,
+                            curve: Motion.smooth,
                             style: TextStyle(
                               fontSize: 12,
                               height: 1.2,
@@ -209,13 +212,14 @@ class WSwitch extends StatelessWidget {
       label: label,
       builder: (context, s) => AnimatedContainer(
         duration: const Duration(milliseconds: 200),
+        curve: Motion.smooth,
         width: 36,
         height: 22,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(color: value ? t.accent : t.f4, borderRadius: BorderRadius.circular(11)),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 260),
-          curve: Motion.spring,
+          curve: Motion.snappy,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
             width: 18,
@@ -349,7 +353,7 @@ class _WFieldState extends State<WField> {
         ...widget.trailing,
         if (widget.obscure)
           WIconButton(
-            icon: _shown ? LucideIcons.eyeOff : LucideIcons.eye,
+            icon: _shown ? LucideIcons300.eyeOff : LucideIcons300.eye,
             label: _shown ? 'Hide' : 'Show',
             size: (widget.height - 8).clamp(20.0, 28.0),
             iconSize: 14,
@@ -360,6 +364,7 @@ class _WFieldState extends State<WField> {
     if (widget.bare) return SizedBox(height: widget.height, child: row);
     return AnimatedContainer(
       duration: const Duration(milliseconds: 200),
+      curve: Motion.smooth,
       height: many ? null : widget.height,
       padding: many ? widget.padding.copyWith(top: 8, bottom: 8) : widget.padding,
       decoration: BoxDecoration(
@@ -487,6 +492,7 @@ class WSelect<T> extends StatelessWidget {
         ),
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: height,
           padding: const EdgeInsets.only(left: 10, right: 7),
           decoration: BoxDecoration(
@@ -528,6 +534,7 @@ class NumberStepper extends StatelessWidget {
       label: label,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         width: 28,
         height: 24,
         decoration: BoxDecoration(color: s.pressed ? t.f3 : (s.hovered ? t.f2 : t.f2.withValues(alpha: 0)), borderRadius: BorderRadius.circular(6)),
@@ -545,7 +552,7 @@ class NumberStepper extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          side(LucideIcons.minus, 'Less', onLess),
+          side(LucideIcons300.minus, 'Less', onLess),
           SizedBox(
             width: 40,
             child: Swap(
@@ -557,7 +564,7 @@ class NumberStepper extends StatelessWidget {
               ),
             ),
           ),
-          side(LucideIcons.plus, 'More', onMore),
+          side(LucideIcons300.plus, 'More', onMore),
         ],
       ),
     );

@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/git.dart' as git;
@@ -178,7 +178,7 @@ class GraphPanel extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 13, right: 6),
                   child: Row(
                     children: [
-                      Icon(LucideIcons.gitGraph, size: 15, color: t.accentText),
+                      Icon(LucideIcons300.gitGraph, size: 15, color: t.accentText),
                       const SizedBox(width: 9),
                       Text('Graph', style: t.body.copyWith(fontWeight: FontWeight.w600, height: 1.2)),
                       const SizedBox(width: 9),
@@ -192,16 +192,22 @@ class GraphPanel extends StatelessWidget {
                       ),
                       _Spin(
                         on: model.reading,
-                        child: WIconButton(icon: LucideIcons.refreshCw, label: 'Refresh', size: 26, iconSize: 13, onTap: model.reading ? null : model.reload),
+                        child: WIconButton(
+                          icon: LucideIcons300.refreshCw,
+                          label: 'Refresh',
+                          size: 26,
+                          iconSize: 13,
+                          onTap: model.reading ? null : model.reload,
+                        ),
                       ),
-                      WIconButton(icon: LucideIcons.x, label: 'Close graph', size: 26, iconSize: 14, onTap: onClose),
+                      WIconButton(icon: LucideIcons300.x, label: 'Close graph', size: 26, iconSize: 14, onTap: onClose),
                     ],
                   ),
                 ),
               ),
               Container(height: 1, color: t.line),
               Expanded(child: body),
-              AnimatedSize(duration: Motion.medium, curve: Motion.easeOut, alignment: Alignment.topCenter, child: _picked(t, graph)),
+              AnimatedSize(duration: Motion.medium, curve: Motion.smooth, alignment: Alignment.topCenter, child: _picked(t, graph)),
             ],
           );
         },
@@ -234,6 +240,7 @@ class GraphPanel extends StatelessWidget {
           selected: on,
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             color: on ? t.f3 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)),
             padding: const EdgeInsets.only(right: 8),
             child: Row(
@@ -315,6 +322,7 @@ class GraphPanel extends StatelessWidget {
               radius: 5,
               builder: (context, s) => AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 height: 21,
                 padding: const EdgeInsets.symmetric(horizontal: 5),
                 decoration: BoxDecoration(color: s.hovered ? t.f2 : t.f2.withValues(alpha: 0), borderRadius: BorderRadius.circular(5)),
@@ -364,7 +372,7 @@ class GraphPanel extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    WButton(label: 'Open changes', icon: LucideIcons.fileDiff, onTap: () => onOpen(model.root, commit.sha)),
+                    WButton(label: 'Open changes', icon: LucideIcons300.fileDiff, onTap: () => onOpen(model.root, commit.sha)),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -467,10 +475,10 @@ class _RefMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tk;
     final (icon, tint) = switch (found.kind) {
-      git.RefKind.head => (LucideIcons.circleDot, lane),
-      git.RefKind.branch => (LucideIcons.gitBranch, lane),
-      git.RefKind.remote => (LucideIcons.cloud, t.t3),
-      git.RefKind.tag => (LucideIcons.tag, t.warn),
+      git.RefKind.head => (LucideIcons300.circleDot, lane),
+      git.RefKind.branch => (LucideIcons300.gitBranch, lane),
+      git.RefKind.remote => (LucideIcons300.cloud, t.t3),
+      git.RefKind.tag => (LucideIcons300.tag, t.warn),
     };
     final head = found.kind == git.RefKind.head;
     return Padding(

@@ -97,12 +97,12 @@ class _PresentState extends State<Present> {
                         )
                       : AnimatedSwitcher(
                           duration: Motion.slide,
-                          switchInCurve: Motion.easeOut,
-                          switchOutCurve: Curves.easeIn,
+                          switchInCurve: Motion.smooth,
+                          switchOutCurve: Motion.exit,
                           transitionBuilder: (child, a) => FadeTransition(
                             opacity: a,
                             child: SlideTransition(
-                              position: Tween(begin: Offset(_forward ? .04 : -.04, 0), end: Offset.zero).animate(a),
+                              position: Tween(begin: Motion.reduce ? Offset.zero : Offset(_forward ? .04 : -.04, 0), end: Offset.zero).animate(a),
                               child: child,
                             ),
                           ),

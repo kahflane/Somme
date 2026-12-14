@@ -3,10 +3,12 @@ import 'dart:io' show Platform, exit;
 import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_animate/flutter_animate.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'core/core.dart';
 import 'features/agents/guard_layer.dart';
+import 'platform/native.dart';
 import 'platform/open_with.dart';
 import 'platform/platform_info.dart' show initWindowChrome;
 import 'platform/window_buttons.dart';
@@ -39,6 +41,10 @@ Future<void> main(List<String> args) async {
       await windowManager.focus();
     });
   }
+  // Every animation moves on Apple's smooth spring unless it says otherwise,
+  // and follows the Mac's Reduce motion.
+  Animate.defaultCurve = Motion.smooth;
+  unawaited(Native.watchMotion());
   runApp(const SommeApp());
   unawaited(OpenWith.instance.start(args));
 }
@@ -169,8 +175,8 @@ class _Root extends StatelessWidget {
                 children: [
                   AnimatedSwitcher(
                     duration: const Duration(milliseconds: 420),
-                    switchInCurve: Motion.easeOut,
-                    switchOutCurve: Curves.easeIn,
+                    switchInCurve: Motion.smooth,
+                    switchOutCurve: Motion.exit,
                     transitionBuilder: (child, animation) => FadeTransition(
                       opacity: animation,
                       child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(animation), child: child),

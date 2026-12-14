@@ -110,14 +110,15 @@ class _SidebarRowState extends State<SidebarRow> {
             label: w.label,
             builder: (context, s) => AnimatedContainer(
               duration: Motion.fast,
-              height: 36,
+              curve: Motion.smooth,
+              height: 34,
               width: double.infinity,
               decoration: BoxDecoration(color: w.selected ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(7)),
               child: Stack(
                 alignment: Alignment.center,
                 clipBehavior: Clip.none,
                 children: [
-                  w.leading ?? Icon(w.icon, size: 18, color: w.color ?? t.accentText),
+                  w.leading ?? Icon(w.icon, size: 17, color: w.color ?? (w.selected ? t.tx : t.t2)),
                   if (w.badge != null) Positioned(top: 5, right: 5, child: w.badge!),
                 ],
               ),

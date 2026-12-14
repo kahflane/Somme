@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:re_editor/re_editor.dart';
 
 import '../../platform/platform_info.dart' as os;
@@ -384,13 +384,13 @@ class _SuggestRow extends StatelessWidget {
   /// A small picture for what kind of thing a suggestion names, by the
   /// protocol's numbers.
   static IconData _icon(int kind) => switch (kind) {
-    2 || 3 || 4 => LucideIcons.parentheses,
-    5 || 6 || 10 || 12 || 20 || 21 => LucideIcons.variable,
-    7 || 8 || 13 || 22 || 25 => LucideIcons.box,
-    9 || 17 || 19 => LucideIcons.package,
-    14 || 24 => LucideIcons.type,
-    15 => LucideIcons.textCursorInput,
-    _ => LucideIcons.circleSmall,
+    2 || 3 || 4 => LucideIcons300.parentheses,
+    5 || 6 || 10 || 12 || 20 || 21 => LucideIcons300.variable,
+    7 || 8 || 13 || 22 || 25 => LucideIcons300.box,
+    9 || 17 || 19 => LucideIcons300.package,
+    14 || 24 => LucideIcons300.type,
+    15 => LucideIcons300.textCursorInput,
+    _ => LucideIcons300.circleSmall,
   };
 
   @override
@@ -513,9 +513,9 @@ class _ProblemLine extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tk;
     final (icon, color) = switch (problem.severity) {
-      1 => (LucideIcons.circleX, t.bad),
-      2 => (LucideIcons.triangleAlert, t.warn),
-      _ => (LucideIcons.info, t.t3),
+      1 => (LucideIcons300.circleX, t.bad),
+      2 => (LucideIcons300.triangleAlert, t.warn),
+      _ => (LucideIcons300.info, t.t3),
     };
     final source = problem.source;
     return Row(
@@ -678,7 +678,7 @@ class ProblemCount extends StatelessWidget {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(LucideIcons.triangleAlert, size: 12, color: color),
+                Icon(LucideIcons300.triangleAlert, size: 12, color: color),
                 const SizedBox(width: 4),
                 Text('$count', style: t.caption.copyWith(color: color)),
               ],
@@ -786,6 +786,7 @@ class _StatusButton extends StatelessWidget {
       onTap: onTap,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         height: 18,
         alignment: Alignment.center,
         padding: const EdgeInsets.symmetric(horizontal: 7),

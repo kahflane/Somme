@@ -10,7 +10,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:path/path.dart' as p;
 
 import '../../core/core.dart';
@@ -1217,7 +1217,10 @@ class BoardViewState extends State<BoardView> {
           opaque: true,
           transitionDuration: Motion.medium,
           pageBuilder: (context, a, b) => Present(board: board),
-          transitionsBuilder: (context, a, b, child) => FadeTransition(opacity: a, child: child),
+          transitionsBuilder: (context, a, b, child) => FadeTransition(
+            opacity: CurvedAnimation(parent: a, curve: Motion.smooth, reverseCurve: Motion.exit),
+            child: child,
+          ),
         ),
       ),
     );
@@ -1240,25 +1243,25 @@ class BoardViewState extends State<BoardView> {
         items: [
           MenuEntry(
             any ? 'Ask AI about this…' : 'Draw with AI here…',
-            icon: LucideIcons.sparkles,
+            icon: LucideIcons300.sparkles,
             hint: os.shortcutLabel('J'),
             onTap: () => any ? openAi() : openAi(at: at),
           ),
           MenuEntry.divider,
           if (any) ...[
-            MenuEntry('Copy', icon: LucideIcons.copy, hint: os.shortcutLabel('C'), onTap: () => unawaited(copy())),
-            MenuEntry('Duplicate', icon: LucideIcons.copyPlus, hint: os.shortcutLabel('D'), onTap: board.duplicatePicked),
-            MenuEntry('Bring to Front', icon: LucideIcons.bringToFront, hint: os.shortcutLabel(']'), onTap: () => board.reorder(front: true)),
-            MenuEntry('Send to Back', icon: LucideIcons.sendToBack, hint: os.shortcutLabel('['), onTap: () => board.reorder(front: false)),
+            MenuEntry('Copy', icon: LucideIcons300.copy, hint: os.shortcutLabel('C'), onTap: () => unawaited(copy())),
+            MenuEntry('Duplicate', icon: LucideIcons300.copyPlus, hint: os.shortcutLabel('D'), onTap: board.duplicatePicked),
+            MenuEntry('Bring to Front', icon: LucideIcons300.bringToFront, hint: os.shortcutLabel(']'), onTap: () => board.reorder(front: true)),
+            MenuEntry('Send to Back', icon: LucideIcons300.sendToBack, hint: os.shortcutLabel('['), onTap: () => board.reorder(front: false)),
             MenuEntry.divider,
-            MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, hint: '⌫', onTap: board.removePicked),
+            MenuEntry('Delete', icon: LucideIcons300.trash2, danger: true, hint: '⌫', onTap: board.removePicked),
           ] else ...[
-            MenuEntry('Paste', icon: LucideIcons.clipboard, hint: os.shortcutLabel('V'), onTap: () => unawaited(paste())),
-            MenuEntry('Sticky Note', icon: LucideIcons.stickyNote, hint: 'N', onTap: () => _create(BoardTool.sticky, at, null)),
-            MenuEntry('Mind Map', icon: LucideIcons.network, hint: 'M', onTap: () => _create(BoardTool.mind, at, null)),
-            MenuEntry('Table', icon: LucideIcons.table, hint: 'G', onTap: () => _create(BoardTool.table, at, null)),
+            MenuEntry('Paste', icon: LucideIcons300.clipboard, hint: os.shortcutLabel('V'), onTap: () => unawaited(paste())),
+            MenuEntry('Sticky Note', icon: LucideIcons300.stickyNote, hint: 'N', onTap: () => _create(BoardTool.sticky, at, null)),
+            MenuEntry('Mind Map', icon: LucideIcons300.network, hint: 'M', onTap: () => _create(BoardTool.mind, at, null)),
+            MenuEntry('Table', icon: LucideIcons300.table, hint: 'G', onTap: () => _create(BoardTool.table, at, null)),
             MenuEntry.divider,
-            MenuEntry('Fit Everything', icon: LucideIcons.scan, hint: '⇧1', onTap: fit),
+            MenuEntry('Fit Everything', icon: LucideIcons300.scan, hint: '⇧1', onTap: fit),
           ],
         ],
       ),
@@ -1384,6 +1387,8 @@ class BoardViewState extends State<BoardView> {
                     children: [
                       AnimatedSwitcher(
                         duration: Motion.fast,
+                        switchInCurve: Motion.smooth,
+                        switchOutCurve: Motion.exit,
                         transitionBuilder: (child, a) => FadeTransition(
                           opacity: a,
                           child: SlideTransition(
@@ -1412,10 +1417,10 @@ class BoardViewState extends State<BoardView> {
                   child: TweenAnimationBuilder<double>(
                     tween: Tween(begin: 0, end: 1),
                     duration: Motion.medium,
-                    curve: Motion.easeOut,
+                    curve: Motion.smooth,
                     builder: (context, v, c) => Opacity(
                       opacity: v,
-                      child: Transform.translate(offset: Offset(0, 6 * (1 - v)), child: c),
+                      child: Transform.translate(offset: Offset(0, Motion.reduce ? 0 : 6 * (1 - v)), child: c),
                     ),
                     child: MiniMap(
                       board: board,
@@ -1475,10 +1480,10 @@ class BoardViewState extends State<BoardView> {
         key: ValueKey('in-${item.id}'),
         tween: Tween(begin: 0, end: 1),
         duration: Motion.medium,
-        curve: Motion.easeOut,
+        curve: Motion.smooth,
         builder: (context, v, c) => Opacity(
           opacity: v,
-          child: Transform.scale(scale: .92 + .08 * v, child: c),
+          child: Transform.scale(scale: Motion.reduce ? 1 : .92 + .08 * v, child: c),
         ),
         child: child,
       );
@@ -1534,10 +1539,10 @@ class BoardViewState extends State<BoardView> {
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: Motion.medium,
-        curve: Motion.easeOut,
+        curve: Motion.smooth,
         builder: (context, v, c) => Opacity(
           opacity: v,
-          child: Transform.translate(offset: Offset(0, 6 * (1 - v)), child: c),
+          child: Transform.translate(offset: Offset(0, Motion.reduce ? 0 : 6 * (1 - v)), child: c),
         ),
         child: AiBox(
           board: board,
@@ -1598,7 +1603,7 @@ class BoardViewState extends State<BoardView> {
       buttons
         ..add(
           BarButton(
-            icon: LucideIcons.aArrowDown,
+            icon: LucideIcons300.aArrowDown,
             label: 'Smaller text',
             size: 30,
             iconSize: 15,
@@ -1607,7 +1612,7 @@ class BoardViewState extends State<BoardView> {
         )
         ..add(
           BarButton(
-            icon: LucideIcons.aArrowUp,
+            icon: LucideIcons300.aArrowUp,
             label: 'Bigger text',
             size: 30,
             iconSize: 15,
@@ -1616,7 +1621,7 @@ class BoardViewState extends State<BoardView> {
         )
         ..add(
           BarButton(
-            icon: LucideIcons.bold,
+            icon: LucideIcons300.bold,
             label: 'Bold',
             size: 30,
             iconSize: 15,
@@ -1631,7 +1636,7 @@ class BoardViewState extends State<BoardView> {
         final align = items.first.align;
         buttons.add(
           BarButton(
-            icon: align == 'left' ? LucideIcons.textAlignStart : (align == 'right' ? LucideIcons.textAlignEnd : LucideIcons.textAlignCenter),
+            icon: align == 'left' ? LucideIcons300.textAlignStart : (align == 'right' ? LucideIcons300.textAlignEnd : LucideIcons300.textAlignCenter),
             label: 'Line up the text',
             size: 30,
             iconSize: 15,
@@ -1669,7 +1674,7 @@ class BoardViewState extends State<BoardView> {
       buttons
         ..add(
           BarButton(
-            icon: a.line == 'curve' ? LucideIcons.spline : (a.line == 'elbow' ? LucideIcons.cornerDownRight : LucideIcons.moveRight),
+            icon: a.line == 'curve' ? LucideIcons300.spline : (a.line == 'elbow' ? LucideIcons300.cornerDownRight : LucideIcons300.moveRight),
             label: 'Line: ${a.line}',
             size: 30,
             iconSize: 15,
@@ -1678,22 +1683,22 @@ class BoardViewState extends State<BoardView> {
         )
         ..add(
           BarButton(
-            icon: a.head == 'arrow' ? LucideIcons.arrowRight : (a.head == 'dot' ? LucideIcons.circleDot : LucideIcons.minus),
+            icon: a.head == 'arrow' ? LucideIcons300.arrowRight : (a.head == 'dot' ? LucideIcons300.circleDot : LucideIcons300.minus),
             label: 'Tip: ${a.head}',
             size: 30,
             iconSize: 15,
             onTap: () => _each((i) => i.head = i.head == 'arrow' ? 'dot' : (i.head == 'dot' ? 'none' : 'arrow')),
           ),
         )
-        ..add(BarButton(icon: LucideIcons.ellipsis, label: 'Dashed', on: a.dashed, size: 30, iconSize: 15, onTap: () => _each((i) => i.dashed = !i.dashed)))
-        ..add(BarButton(icon: LucideIcons.textCursor, label: 'Label', size: 30, iconSize: 15, onTap: () => _labelArrow(a)));
+        ..add(BarButton(icon: LucideIcons300.ellipsis, label: 'Dashed', on: a.dashed, size: 30, iconSize: 15, onTap: () => _each((i) => i.dashed = !i.dashed)))
+        ..add(BarButton(icon: LucideIcons300.textCursor, label: 'Label', size: 30, iconSize: 15, onTap: () => _labelArrow(a)));
     }
     if (one?.kind == ItemKind.mind) {
       gap();
       buttons
         ..add(
           BarButton(
-            icon: LucideIcons.cornerDownRight,
+            icon: LucideIcons300.cornerDownRight,
             label: 'Add an idea under it  (Tab)',
             size: 30,
             iconSize: 15,
@@ -1706,7 +1711,7 @@ class BoardViewState extends State<BoardView> {
         )
         ..add(
           BarButton(
-            icon: LucideIcons.layoutList,
+            icon: LucideIcons300.layoutList,
             label: 'Tidy the map',
             size: 30,
             iconSize: 15,
@@ -1720,20 +1725,27 @@ class BoardViewState extends State<BoardView> {
     if (one?.kind == ItemKind.table) {
       gap();
       buttons
-        ..add(BarButton(icon: LucideIcons.rows3, label: 'Add a row', size: 30, iconSize: 15, onTap: () => _tableAdd(one!, column: false)))
-        ..add(BarButton(icon: LucideIcons.columns3, label: 'Add a column', size: 30, iconSize: 15, onTap: () => _tableAdd(one!, column: true)))
+        ..add(BarButton(icon: LucideIcons300.rows3, label: 'Add a row', size: 30, iconSize: 15, onTap: () => _tableAdd(one!, column: false)))
+        ..add(BarButton(icon: LucideIcons300.columns3, label: 'Add a column', size: 30, iconSize: 15, onTap: () => _tableAdd(one!, column: true)))
         ..add(
-          BarButton(icon: LucideIcons.heading, label: 'Header row', on: one!.header, size: 30, iconSize: 15, onTap: () => _each((i) => i.header = !i.header)),
+          BarButton(
+            icon: LucideIcons300.heading,
+            label: 'Header row',
+            on: one!.header,
+            size: 30,
+            iconSize: 15,
+            onTap: () => _each((i) => i.header = !i.header),
+          ),
         )
-        ..add(BarButton(icon: LucideIcons.chartColumn, label: 'Chart this table', size: 30, iconSize: 15, onTap: () => _chartFrom(one)));
+        ..add(BarButton(icon: LucideIcons300.chartColumn, label: 'Chart this table', size: 30, iconSize: 15, onTap: () => _chartFrom(one)));
     }
     if (one?.kind == ItemKind.chart) {
       gap();
       for (final (kind, icon) in const [
-        ('bar', LucideIcons.chartColumn),
-        ('line', LucideIcons.chartLine),
-        ('area', LucideIcons.chartArea),
-        ('pie', LucideIcons.chartPie),
+        ('bar', LucideIcons300.chartColumn),
+        ('line', LucideIcons300.chartLine),
+        ('area', LucideIcons300.chartArea),
+        ('pie', LucideIcons300.chartPie),
       ]) {
         buttons.add(
           BarButton(
@@ -1750,24 +1762,36 @@ class BoardViewState extends State<BoardView> {
     if (one?.kind == ItemKind.frame) {
       gap();
       buttons
-        ..add(BarButton(icon: LucideIcons.pencil, label: 'Rename', size: 30, iconSize: 15, onTap: () => _renameFrame(one!)))
-        ..add(BarButton(icon: LucideIcons.play, label: 'Present  (${os.isMac ? '⌥⌘P' : 'Ctrl+Alt+P'})', size: 30, iconSize: 15, onTap: present));
+        ..add(BarButton(icon: LucideIcons300.pencil, label: 'Rename', size: 30, iconSize: 15, onTap: () => _renameFrame(one!)))
+        ..add(BarButton(icon: LucideIcons300.play, label: 'Present  (${os.isMac ? '⌥⌘P' : 'Ctrl+Alt+P'})', size: 30, iconSize: 15, onTap: present));
     }
     if (one?.kind == ItemKind.image) {
       gap();
-      buttons.add(BarButton(icon: LucideIcons.penLine, label: 'Draw on it  (P)', size: 30, iconSize: 15, onTap: markUp));
+      buttons.add(BarButton(icon: LucideIcons300.penLine, label: 'Draw on it  (P)', size: 30, iconSize: 15, onTap: markUp));
     }
     if (kinds.length == 1 && kinds.first == ItemKind.pen) {
       buttons
         ..add(
-          BarButton(icon: LucideIcons.minus, label: 'Thinner', size: 30, iconSize: 15, onTap: () => _each((i) => i.lineWidth = math.max(1, i.lineWidth - 1))),
-        )
-        ..add(
-          BarButton(icon: LucideIcons.plus, label: 'Thicker', size: 30, iconSize: 15, onTap: () => _each((i) => i.lineWidth = math.min(40, i.lineWidth + 1))),
+          BarButton(
+            icon: LucideIcons300.minus,
+            label: 'Thinner',
+            size: 30,
+            iconSize: 15,
+            onTap: () => _each((i) => i.lineWidth = math.max(1, i.lineWidth - 1)),
+          ),
         )
         ..add(
           BarButton(
-            icon: LucideIcons.highlighter,
+            icon: LucideIcons300.plus,
+            label: 'Thicker',
+            size: 30,
+            iconSize: 15,
+            onTap: () => _each((i) => i.lineWidth = math.min(40, i.lineWidth + 1)),
+          ),
+        )
+        ..add(
+          BarButton(
+            icon: LucideIcons300.highlighter,
             label: 'Highlighter',
             on: items.every((i) => i.pen == 'marker'),
             size: 30,
@@ -1804,7 +1828,7 @@ class BoardViewState extends State<BoardView> {
     buttons
       ..add(
         BarButton(
-          icon: LucideIcons.sparkles,
+          icon: LucideIcons300.sparkles,
           label: 'Ask AI about this  (${os.shortcutLabel('J')})',
           size: 30,
           iconSize: 15,
@@ -1812,8 +1836,8 @@ class BoardViewState extends State<BoardView> {
           onTap: openAi,
         ),
       )
-      ..add(BarButton(icon: LucideIcons.copyPlus, label: 'Duplicate  (${os.shortcutLabel('D')})', size: 30, iconSize: 15, onTap: board.duplicatePicked))
-      ..add(BarButton(icon: LucideIcons.trash2, label: 'Delete  (⌫)', size: 30, iconSize: 15, onTap: board.removePicked));
+      ..add(BarButton(icon: LucideIcons300.copyPlus, label: 'Duplicate  (${os.shortcutLabel('D')})', size: 30, iconSize: 15, onTap: board.duplicatePicked))
+      ..add(BarButton(icon: LucideIcons300.trash2, label: 'Delete  (⌫)', size: 30, iconSize: 15, onTap: board.removePicked));
 
     final width = buttons.length * 31.0 + 12;
     final left = (r.center.dx - width / 2).clamp(8.0, math.max(8.0, _size.width - width - 8)).toDouble();
@@ -2095,7 +2119,7 @@ class _Empty extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(LucideIcons.sparkles, size: 26, color: t.accentText),
+          Icon(LucideIcons300.sparkles, size: 26, color: t.accentText),
           const SizedBox(height: 12),
           Text('An empty board', style: t.title),
           const SizedBox(height: 6),

@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart' show EmptyState, PageHeader, confirm, sideList;
@@ -135,20 +135,21 @@ class _AutomationsPageState extends State<AutomationsPage> {
           note: edit.statusWords,
           actions: [
             // Delete, Tidy, Run: the main action last, at the edge.
-            WIconButton(icon: LucideIcons.trash2, label: 'Delete this automation', iconSize: 15, onTap: _delete),
+            WIconButton(icon: LucideIcons300.trash2, label: 'Delete this automation', iconSize: 15, onTap: _delete),
             Tooltip(
               message: 'Line the steps up',
               waitDuration: const Duration(milliseconds: 600),
               child: AnimatedOpacity(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 opacity: edit.draft.nodes.isEmpty ? .45 : 1,
-                child: WButton(label: 'Tidy', icon: LucideIcons.layoutGrid, height: 28, onTap: edit.draft.nodes.isEmpty ? null : edit.tidy),
+                child: WButton(label: 'Tidy', icon: LucideIcons300.layoutGrid, height: 28, onTap: edit.draft.nodes.isEmpty ? null : edit.tidy),
               ),
             ),
             if (edit.running)
-              WButton(label: 'Stop', icon: LucideIcons.square, outlined: true, height: 28, onTap: edit.stop)
+              WButton(label: 'Stop', icon: LucideIcons300.square, outlined: true, height: 28, onTap: edit.stop)
             else
-              WButton(label: 'Run', icon: LucideIcons.play, primary: true, height: 28, onTap: edit.start),
+              WButton(label: 'Run', icon: LucideIcons300.play, primary: true, height: 28, onTap: edit.start),
           ],
         ),
       ),
@@ -161,7 +162,7 @@ class _AutomationsPageState extends State<AutomationsPage> {
           listenable: sideList,
           builder: (context, _) => AnimatedSize(
             duration: Motion.medium,
-            curve: Motion.easeOut,
+            curve: Motion.smooth,
             alignment: Alignment.centerLeft,
             child: !sideList.value
                 ? const SizedBox(height: double.infinity)
@@ -195,12 +196,12 @@ class _AutomationsPageState extends State<AutomationsPage> {
                             ? const SizedBox.expand()
                             : edit == null
                             ? EmptyState(
-                                icon: LucideIcons.workflow,
+                                icon: LucideIcons300.workflow,
                                 title: 'Automate the jobs you repeat',
                                 text: 'Run commands on your servers or this computer, check what they say, and get told when something is wrong.',
                                 actions: [
                                   WButton(label: 'Start from a template', height: 28, onTap: () => setState(() => _shown = _Shown.templates)),
-                                  WButton(label: 'New automation', icon: LucideIcons.plus, primary: true, height: 28, onTap: _new),
+                                  WButton(label: 'New automation', icon: LucideIcons300.plus, primary: true, height: 28, onTap: _new),
                                 ],
                               )
                             : FlowEditor(edit: edit),
@@ -223,7 +224,7 @@ class _AutomationsPageState extends State<AutomationsPage> {
     actions: actions,
     listTitle: 'Automations',
     listWidth: _listWidth,
-    listActions: [WIconButton(icon: LucideIcons.plus, label: 'New automation', onTap: _new)],
+    listActions: [WIconButton(icon: LucideIcons300.plus, label: 'New automation', onTap: _new)],
   );
 }
 
@@ -275,8 +276,8 @@ class _List extends StatelessWidget {
               ),
             const Padding(padding: EdgeInsets.only(left: 2), child: Hairline()),
             const SizedBox(height: 6),
-            _Link(icon: LucideIcons.layoutTemplate, label: 'Templates', on: shown == _Shown.templates, onTap: () => onShow(_Shown.templates)),
-            _Link(icon: LucideIcons.keyRound, label: 'Vault values', on: shown == _Shown.vault, onTap: () => onShow(_Shown.vault)),
+            _Link(icon: LucideIcons300.layoutTemplate, label: 'Templates', on: shown == _Shown.templates, onTap: () => onShow(_Shown.templates)),
+            _Link(icon: LucideIcons300.keyRound, label: 'Vault values', on: shown == _Shown.vault, onTap: () => onShow(_Shown.vault)),
           ],
         );
       },
@@ -313,6 +314,7 @@ class _Row extends StatelessWidget {
         onTap: onTap,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: 46,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(color: on ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(9)),
@@ -372,6 +374,7 @@ class _Link extends StatelessWidget {
         onTap: onTap,
         builder: (context, s) => AnimatedContainer(
           duration: Motion.fast,
+          curve: Motion.smooth,
           height: 30,
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(color: on ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(8)),
@@ -456,6 +459,7 @@ class _Templates extends StatelessWidget {
                       onTap: () => onPick(FlowDoc.parse(template.document)),
                       builder: (context, s) => AnimatedContainer(
                         duration: Motion.fast,
+                        curve: Motion.smooth,
                         height: 118,
                         padding: const EdgeInsets.fromLTRB(13, 11, 13, 11),
                         decoration: BoxDecoration(
@@ -585,7 +589,7 @@ class _VaultValuesState extends State<VaultValues> {
                             ),
                           ),
                           WIconButton(
-                            icon: LucideIcons.trash2,
+                            icon: LucideIcons300.trash2,
                             label: 'Remove',
                             size: 26,
                             iconSize: 14,
@@ -610,8 +614,9 @@ class _VaultValuesState extends State<VaultValues> {
                       const SizedBox(width: 8),
                       AnimatedOpacity(
                         duration: Motion.fast,
+                        curve: Motion.smooth,
                         opacity: _busy ? .45 : 1,
-                        child: WButton(label: 'Add', icon: LucideIcons.plus, primary: true, height: 30, onTap: _busy ? null : _add),
+                        child: WButton(label: 'Add', icon: LucideIcons300.plus, primary: true, height: 30, onTap: _busy ? null : _add),
                       ),
                     ],
                   ),

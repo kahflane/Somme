@@ -7,14 +7,18 @@ import '../theme/tokens.dart';
 
 extension SommeAnimate on Widget {
   /// Parts of a screen come in one after the other: fade and rise 9px.
-  Widget rise([int step = 0]) => animate(
-    delay: Duration(milliseconds: 30 * step),
-  ).fadeIn(duration: Motion.rise, curve: Motion.easeOut).moveY(begin: 9, end: 0, duration: Motion.rise, curve: Motion.easeOut);
+  /// With the Mac's Reduce motion on, they only fade.
+  Widget rise([int step = 0]) {
+    final a = animate(delay: Duration(milliseconds: 30 * step)).fadeIn(duration: Motion.rise, curve: Motion.smooth);
+    return Motion.reduce ? a : a.moveY(begin: 9, end: 0, duration: Motion.rise, curve: Motion.smooth);
+  }
 
-  /// Springy pop, used for bubbles and small marks.
-  Widget pop({int delayMs = 0, Alignment origin = Alignment.bottomLeft}) => animate(delay: Duration(milliseconds: delayMs))
-      .fadeIn(duration: const Duration(milliseconds: 180))
-      .scale(begin: const Offset(.82, .82), end: const Offset(1, 1), duration: Motion.pop, curve: Motion.spring, alignment: origin);
+  /// Springy pop, used for bubbles and small marks. A fade only with the
+  /// Mac's Reduce motion on.
+  Widget pop({int delayMs = 0, Alignment origin = Alignment.bottomLeft}) {
+    final a = animate(delay: Duration(milliseconds: delayMs)).fadeIn(duration: const Duration(milliseconds: 180), curve: Motion.smooth);
+    return Motion.reduce ? a : a.scale(begin: const Offset(.82, .82), end: const Offset(1, 1), duration: Motion.pop, curve: Motion.snappy, alignment: origin);
+  }
 }
 
 /// Fades from one child to the next when the child's key changes.
@@ -24,7 +28,7 @@ extension SommeAnimate on Widget {
 /// still fading out gives two with one name: Flutter takes them for the same
 /// child and the old one stays on screen for good.
 class Swap extends StatelessWidget {
-  const Swap({super.key, required this.child, this.duration = Motion.fast, this.curve = Curves.linear});
+  const Swap({super.key, required this.child, this.duration = Motion.fast, this.curve = Motion.smooth});
   final Widget child;
   final Duration duration;
 
@@ -34,7 +38,8 @@ class Swap extends StatelessWidget {
   static Widget _fade(Widget child, Animation<double> animation) => FadeTransition(opacity: animation, child: child);
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(duration: duration, switchInCurve: curve, transitionBuilder: _fade, child: child);
+  Widget build(BuildContext context) =>
+      AnimatedSwitcher(duration: duration, switchInCurve: curve, switchOutCurve: Motion.exit, transitionBuilder: _fade, child: child);
 }
 
 /// Remembers what had the keyboard when a sheet opened over the app, to

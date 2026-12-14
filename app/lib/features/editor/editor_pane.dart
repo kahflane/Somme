@@ -5,7 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:re_highlight/languages/json.dart';
 
@@ -107,7 +107,7 @@ class _EditorPaneState extends State<EditorPane> {
       final start = viewport.getOffsetToReveal(box, 0).offset, end = viewport.getOffsetToReveal(box, 1).offset;
       final at = position.pixels;
       final to = (at > start ? start : (at < end ? end : at)).clamp(position.minScrollExtent, position.maxScrollExtent);
-      if (to != at) position.animateTo(to, duration: Motion.fast, curve: Motion.easeOut);
+      if (to != at) position.animateTo(to, duration: Motion.fast, curve: Motion.smooth);
     });
   }
 
@@ -139,7 +139,7 @@ class _EditorPaneState extends State<EditorPane> {
       at: at,
       width: 216,
       items: [
-        MenuEntry('Close', icon: LucideIcons.x, hint: os.appShortcutLabel('W'), onTap: () => _close(file)),
+        MenuEntry('Close', icon: LucideIcons300.x, hint: os.appShortcutLabel('W'), onTap: () => _close(file)),
         item('Close Others', files.where((f) => f != file)),
         item('Close to the Left', files.take(ix)),
         item('Close to the Right', files.skip(ix + 1)),
@@ -151,7 +151,7 @@ class _EditorPaneState extends State<EditorPane> {
           MenuEntry.divider,
           MenuEntry(
             'Copy Path',
-            icon: LucideIcons.copy,
+            icon: LucideIcons300.copy,
             onTap: () {
               Clipboard.setData(ClipboardData(text: file.path));
               core.notes.show('Copied the path');
@@ -203,10 +203,10 @@ class _EditorPaneState extends State<EditorPane> {
                       ),
                     ),
                     if (widget.onMinimize != null)
-                      WIconButton(icon: LucideIcons.minus, label: 'Minimize editor', size: 26, iconSize: 13, onTap: widget.onMinimize),
+                      WIconButton(icon: LucideIcons300.minus, label: 'Minimize editor', size: 26, iconSize: 13, onTap: widget.onMinimize),
                     if (widget.onMaximize != null)
                       WIconButton(
-                        icon: widget.maximized ? LucideIcons.minimize2 : LucideIcons.maximize2,
+                        icon: widget.maximized ? LucideIcons300.minimize2 : LucideIcons300.maximize2,
                         label: widget.maximized ? 'Restore editor' : 'Maximize editor',
                         size: 26,
                         iconSize: 12,
@@ -275,13 +275,14 @@ class _FileTab extends StatelessWidget {
                 final unsaved = file.dirty && !file.scratch;
                 return AnimatedContainer(
                   duration: Motion.fast,
+                  curve: Motion.smooth,
                   height: 26,
                   padding: const EdgeInsets.only(left: 9, right: 4),
                   decoration: BoxDecoration(color: active ? t.f2 : (s.hovered ? t.f1 : t.f1.withValues(alpha: 0)), borderRadius: BorderRadius.circular(7)),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(file.scratch ? LucideIcons.filePen : LucideIcons.fileCode, size: 13, color: active ? t.accentText : t.t3),
+                      Icon(file.scratch ? LucideIcons300.filePen : LucideIcons300.fileCode, size: 13, color: active ? t.accentText : t.t3),
                       const SizedBox(width: 6),
                       ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 180),
@@ -310,14 +311,16 @@ class _FileTab extends StatelessWidget {
                             : AnimatedOpacity(
                                 opacity: active || s.hovered ? 1 : 0,
                                 duration: Motion.fast,
+                                curve: Motion.smooth,
                                 child: Pressable(
                                   onTap: onClose,
                                   radius: 5,
                                   label: 'Close file',
                                   builder: (context, c) => AnimatedContainer(
                                     duration: Motion.fast,
+                                    curve: Motion.smooth,
                                     decoration: BoxDecoration(color: c.hovered ? t.f3 : t.f3.withValues(alpha: 0), borderRadius: BorderRadius.circular(5)),
-                                    child: Icon(LucideIcons.x, size: 11, color: c.hovered ? t.tx : t.t3),
+                                    child: Icon(LucideIcons300.x, size: 11, color: c.hovered ? t.tx : t.t3),
                                   ),
                                 ),
                               ),
@@ -426,7 +429,7 @@ class _JqResults extends StatelessWidget {
               padding: const EdgeInsets.only(left: 11, right: 6),
               child: Row(
                 children: [
-                  Icon(LucideIcons.braces, size: 12, color: t.t3),
+                  Icon(LucideIcons300.braces, size: 12, color: t.t3),
                   const SizedBox(width: 7),
                   Text('jq results', style: t.label),
                   const SizedBox(width: 10),
@@ -443,7 +446,7 @@ class _JqResults extends StatelessWidget {
                   if (outcome != null)
                     WButton(
                       label: 'Copy',
-                      icon: LucideIcons.copy,
+                      icon: LucideIcons300.copy,
                       height: 22,
                       onTap: () {
                         Clipboard.setData(ClipboardData(text: jq.results.text));
@@ -962,7 +965,7 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
                                   ?modes,
                                   if (!readOnly)
                                     WIconButton(
-                                      icon: value.replaceMode ? LucideIcons.chevronDown : LucideIcons.chevronRight,
+                                      icon: value.replaceMode ? LucideIcons300.chevronDown : LucideIcons300.chevronRight,
                                       label: value.replaceMode ? 'Hide replace' : 'Replace',
                                       size: 24,
                                       iconSize: 13,
@@ -980,23 +983,23 @@ class _FindBar extends StatelessWidget implements PreferredSizeWidget {
                                     width: 62,
                                     child: Text(count, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.caption),
                                   ),
-                                  toggle(LucideIcons.caseSensitive, 'Match case', value.option.caseSensitive, controller.toggleCaseSensitive),
-                                  toggle(LucideIcons.regex, 'Regular expression', value.option.regex, controller.toggleRegex),
+                                  toggle(LucideIcons300.caseSensitive, 'Match case', value.option.caseSensitive, controller.toggleCaseSensitive),
+                                  toggle(LucideIcons300.regex, 'Regular expression', value.option.regex, controller.toggleRegex),
                                   WIconButton(
-                                    icon: LucideIcons.arrowUp,
+                                    icon: LucideIcons300.arrowUp,
                                     label: 'Previous',
                                     size: 24,
                                     iconSize: 13,
                                     onTap: result == null ? null : controller.previousMatch,
                                   ),
                                   WIconButton(
-                                    icon: LucideIcons.arrowDown,
+                                    icon: LucideIcons300.arrowDown,
                                     label: 'Next',
                                     size: 24,
                                     iconSize: 13,
                                     onTap: result == null ? null : controller.nextMatch,
                                   ),
-                                  WIconButton(icon: LucideIcons.x, label: 'Close find', size: 24, iconSize: 13, onTap: close),
+                                  WIconButton(icon: LucideIcons300.x, label: 'Close find', size: 24, iconSize: 13, onTap: close),
                                 ],
                               ),
                             ),
@@ -1117,6 +1120,7 @@ class _JqRowState extends State<JqRow> {
                         selected: jq.slurp,
                         builder: (context, s) => AnimatedContainer(
                           duration: Motion.fast,
+                          curve: Motion.smooth,
                           height: 24,
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                           alignment: Alignment.center,
@@ -1129,9 +1133,9 @@ class _JqRowState extends State<JqRow> {
                       ),
                     )
                   else
-                    WIconButton(icon: LucideIcons.brackets, label: _slurpTip, size: 24, iconSize: 13, active: jq.slurp, onTap: slurp),
+                    WIconButton(icon: LucideIcons300.brackets, label: _slurpTip, size: 24, iconSize: 13, active: jq.slurp, onTap: slurp),
                   const SizedBox(width: 2),
-                  WIconButton(icon: LucideIcons.x, label: 'Close find', size: 24, iconSize: 13, onTap: widget.onClose),
+                  WIconButton(icon: LucideIcons300.x, label: 'Close find', size: 24, iconSize: 13, onTap: widget.onClose),
                 ],
               );
             },
@@ -1214,7 +1218,7 @@ class _Status extends StatelessWidget {
                       if (file.canBlame) ...[
                         const SizedBox(width: 4),
                         WIconButton(
-                          icon: LucideIcons.gitCommitHorizontal,
+                          icon: LucideIcons300.gitCommitHorizontal,
                           label: blameOn ? 'Hide who changed each line' : 'Show who changed each line',
                           size: 20,
                           iconSize: 12,
@@ -1237,9 +1241,9 @@ class _Status extends StatelessWidget {
                       if (file.isMarkdown) ...[
                         const SizedBox(width: 8),
                         for (final (view, icon, label) in const [
-                          (MdView.source, LucideIcons.code, 'Markdown'),
-                          (MdView.split, LucideIcons.columns2, 'Side by side'),
-                          (MdView.preview, LucideIcons.eye, 'Preview, which you can edit'),
+                          (MdView.source, LucideIcons300.code, 'Markdown'),
+                          (MdView.split, LucideIcons300.columns2, 'Side by side'),
+                          (MdView.preview, LucideIcons300.eye, 'Preview, which you can edit'),
                         ])
                           WIconButton(icon: icon, label: label, size: 20, iconSize: 12, active: file.view == view, onTap: () => file.view = view),
                       ],

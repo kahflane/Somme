@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/data.dart' as data;
@@ -71,6 +71,30 @@ class _HostEditorState extends State<HostEditor> {
   bool _busy = false;
   String? _error;
 
+  /// ssh, ftp, ftps or ftps-implicit.
+  late String _protocol = _from?.protocol ?? 'ssh';
+
+  /// The FTPS certificate the user trusted, and whether to forget it.
+  late final String? _pin = _from?.certPin;
+  bool _forgetPin = false;
+
+  bool get _ftp => _protocol != 'ssh';
+
+  static int _portOf(String protocol) => switch (protocol) {
+    'ftp' || 'ftps' => 21,
+    'ftps-implicit' => 990,
+    _ => 22,
+  };
+
+  /// Switches what the host is reached with. A port that was the old one's
+  /// usual port follows to the new one's.
+  void _pick(String protocol) {
+    if (protocol == _protocol) return;
+    final port = int.tryParse(_port.text.trim());
+    if (port == null || port == _portOf(_protocol)) _port.text = '${_portOf(protocol)}';
+    setState(() => _protocol = protocol);
+  }
+
   bool get _hasSaved => widget.edit.host?.hasPassword ?? false;
 
   @override
@@ -110,9 +134,12 @@ class _HostEditorState extends State<HostEditor> {
           password: _password.text.isNotEmpty
               ? data.SecretChange.set_(value: _password.text)
               : (_clearPassword ? const data.SecretChange.clear() : const data.SecretChange.keep()),
-          keyId: _keyId,
-          jumpHostId: _jumpId,
-          startupSnippetId: _snippetId,
+          // An FTP server takes no key, jump host or startup script.
+          keyId: _ftp ? null : _keyId,
+          jumpHostId: _ftp ? null : _jumpId,
+          startupSnippetId: _ftp ? null : _snippetId,
+          protocol: _protocol,
+          certPin: _forgetPin ? '' : null,
           tags: [
             for (final tag in _tags.text.split(','))
               if (tag.trim().isNotEmpty) tag.trim(),
@@ -163,7 +190,7 @@ class _HostEditorState extends State<HostEditor> {
                 child: Row(
                   children: [
                     Expanded(child: Text(widget.edit.host == null ? 'New host' : 'Edit host', style: t.title)),
-                    WIconButton(icon: LucideIcons.x, label: 'Close', size: 26, iconSize: 15, onTap: widget.onClose),
+                    WIconButton(icon: LucideIcons300.x, label: 'Close', size: 26, iconSize: 15, onTap: widget.onClose),
                   ],
                 ),
               ),
@@ -184,6 +211,57 @@ class _HostEditorState extends State<HostEditor> {
                       ),
                     ),
                     gap,
+                    FieldLabel(
+                      'Connect with',
+                      note: switch (_protocol) {
+                        'ftp' => 'Plain FTP sends the password and files as they are. Use FTPS or SSH where the server has them.',
+                        'ftps' || 'ftps-implicit' => 'FTP inside TLS: files only, encrypted. It opens in Files.',
+                        _ => 'A terminal, and files over SFTP.',
+                      },
+                      child: Segmented(
+                        items: const ['SSH', 'FTP', 'FTPS'],
+                        index: switch (_protocol) {
+                          'ftp' => 1,
+                          'ftps' || 'ftps-implicit' => 2,
+                          _ => 0,
+                        },
+                        onChanged: (i) => _pick(const ['ssh', 'ftp', 'ftps'][i]),
+                      ),
+                    ),
+                    if (_protocol == 'ftps' || _protocol == 'ftps-implicit') ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text('Encrypted from the start, on port 990', style: t.small.copyWith(color: t.tx)),
+                          ),
+                          WSwitch(
+                            value: _protocol == 'ftps-implicit',
+                            label: 'Encrypted from the start',
+                            onChanged: (on) => _pick(on ? 'ftps-implicit' : 'ftps'),
+                          ),
+                        ],
+                      ),
+                    ],
+                    if (_ftp && _pin != null && !_forgetPin) ...[
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          Icon(LucideIcons300.shieldCheck, size: 14, color: t.ok),
+                          const SizedBox(width: 6),
+                          Expanded(
+                            child: Text(
+                              'Its own certificate is trusted: ${_pin.substring(0, _pin.length.clamp(0, 16)).toUpperCase()}…',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: t.small,
+                            ),
+                          ),
+                          WButton(label: 'Forget', height: 26, radius: 7, onTap: () => setState(() => _forgetPin = true)),
+                        ],
+                      ),
+                    ],
+                    gap,
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -201,14 +279,16 @@ class _HostEditorState extends State<HostEditor> {
                       ],
                     ),
                     gap,
-                    FieldLabel('User', child: field(_user, hint: 'root')),
+                    FieldLabel('User', child: field(_user, hint: _ftp ? 'Empty for anonymous' : 'root')),
                     gap,
                     FieldLabel(
                       'Password',
                       note: _hasSaved && !_clearPassword ? 'A password is saved. Type a new one to change it.' : null,
                       child: Row(
                         children: [
-                          Expanded(child: field(_password, obscure: true, hint: _hasSaved && !_clearPassword ? 'Saved' : 'Asked when you connect')),
+                          Expanded(
+                            child: field(_password, obscure: true, hint: _hasSaved && !_clearPassword ? 'Saved' : (_ftp ? 'None' : 'Asked when you connect')),
+                          ),
                           if (_hasSaved && !_clearPassword) ...[
                             const SizedBox(width: 6),
                             WButton(label: 'Remove', height: 30, radius: 8, onTap: () => setState(() => _clearPassword = true)),
@@ -216,15 +296,17 @@ class _HostEditorState extends State<HostEditor> {
                         ],
                       ),
                     ),
-                    gap,
-                    FieldLabel(
-                      'Key',
-                      child: WSelect<String?>(
-                        value: _keyId,
-                        choices: [const Choice(null, 'None'), for (final k in lib.keys) Choice(k.id, '${k.label} (${k.algorithm})')],
-                        onChanged: (v) => setState(() => _keyId = v),
+                    if (!_ftp) ...[
+                      gap,
+                      FieldLabel(
+                        'Key',
+                        child: WSelect<String?>(
+                          value: _keyId,
+                          choices: [const Choice(null, 'None'), for (final k in lib.keys) Choice(k.id, '${k.label} (${k.algorithm})')],
+                          onChanged: (v) => setState(() => _keyId = v),
+                        ),
                       ),
-                    ),
+                    ],
                     if (lib.identities.isNotEmpty) ...[
                       gap,
                       FieldLabel(
@@ -252,7 +334,7 @@ class _HostEditorState extends State<HostEditor> {
                     ),
                     AnimatedSize(
                       duration: Motion.medium,
-                      curve: Motion.easeOut,
+                      curve: Motion.smooth,
                       alignment: Alignment.topCenter,
                       child: _groupId == _newGroup
                           ? Padding(
@@ -274,7 +356,7 @@ class _HostEditorState extends State<HostEditor> {
                         ],
                       ),
                     ),
-                    if (lib.hosts.any((h) => h.id != self)) ...[
+                    if (!_ftp && lib.hosts.any((h) => h.id != self && !h.isFtp)) ...[
                       gap,
                       FieldLabel(
                         'Connect through',
@@ -284,13 +366,13 @@ class _HostEditorState extends State<HostEditor> {
                           choices: [
                             const Choice(null, 'Directly'),
                             for (final h in lib.hosts)
-                              if (h.id != self) Choice(h.id, h.label),
+                              if (h.id != self && !h.isFtp) Choice(h.id, h.label),
                           ],
                           onChanged: (v) => setState(() => _jumpId = v),
                         ),
                       ),
                     ],
-                    if (lib.snippets.isNotEmpty) ...[
+                    if (!_ftp && lib.snippets.isNotEmpty) ...[
                       gap,
                       FieldLabel(
                         'Run when connected',
@@ -306,7 +388,7 @@ class _HostEditorState extends State<HostEditor> {
               ),
               AnimatedSize(
                 duration: Motion.medium,
-                curve: Motion.easeOut,
+                curve: Motion.smooth,
                 child: _error == null
                     ? const SizedBox(width: double.infinity)
                     : Padding(
@@ -359,6 +441,7 @@ class _Swatch extends StatelessWidget {
           selected: on,
           builder: (context, s) => AnimatedContainer(
             duration: Motion.fast,
+            curve: Motion.smooth,
             width: 24,
             height: 24,
             padding: const EdgeInsets.all(3),

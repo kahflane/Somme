@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart';
@@ -63,7 +63,7 @@ class _SnippetsPageState extends State<SnippetsPage> {
         for (final tab in work.termTabs)
           MenuEntry(
             tab.title,
-            icon: tab.pane.local ? LucideIcons.terminal : LucideIcons.server,
+            icon: tab.pane.local ? LucideIcons300.terminal : LucideIcons300.server,
             onTap: () {
               tab.pane.run(s.script);
               work.show(tab);
@@ -72,7 +72,7 @@ class _SnippetsPageState extends State<SnippetsPage> {
         if (work.termTabs.isNotEmpty) MenuEntry.divider,
         MenuEntry(
           'New terminal',
-          icon: LucideIcons.plus,
+          icon: LucideIcons300.plus,
           onTap: () {
             final made = work.openLocal()?.pane;
             // Give the new shell a moment to reach its prompt.
@@ -105,16 +105,16 @@ class _SnippetsPageState extends State<SnippetsPage> {
     alignRight: true,
     width: 216,
     items: [
-      MenuEntry('Run in terminal', icon: LucideIcons.play, onTap: () => core.work.runInLast(s.script)),
-      MenuEntry('Paste into terminal', icon: LucideIcons.clipboardPaste, onTap: () => _paste(s)),
+      MenuEntry('Run in terminal', icon: LucideIcons300.play, onTap: () => core.work.runInLast(s.script)),
+      MenuEntry('Paste into terminal', icon: LucideIcons300.clipboardPaste, onTap: () => _paste(s)),
       MenuEntry(
         'Run on hosts…',
-        icon: LucideIcons.server,
+        icon: LucideIcons300.server,
         onTap: () => showSheet<void>(context, width: 460, builder: (_) => _HostPicker(s)),
       ),
-      MenuEntry('Copy', icon: LucideIcons.copy, onTap: () => _copy(s)),
+      MenuEntry('Copy', icon: LucideIcons300.copy, onTap: () => _copy(s)),
       MenuEntry.divider,
-      MenuEntry('Delete', icon: LucideIcons.trash2, danger: true, onTap: () => _delete(s)),
+      MenuEntry('Delete', icon: LucideIcons300.trash2, danger: true, onTap: () => _delete(s)),
     ],
   );
 
@@ -136,7 +136,7 @@ class _SnippetsPageState extends State<SnippetsPage> {
             PageHeader(
               title: 'Snippets',
               actions: [
-                WButton(label: 'New snippet', icon: LucideIcons.plus, primary: true, height: 28, onTap: () => edit(null)),
+                WButton(label: 'New snippet', icon: LucideIcons300.plus, primary: true, height: 28, onTap: () => edit(null)),
                 PageSearch(controller: _search, hint: 'Search snippets'),
               ],
             ),
@@ -145,7 +145,7 @@ class _SnippetsPageState extends State<SnippetsPage> {
                   ? const SizedBox.shrink()
                   : lib.snippets.isEmpty
                   ? EmptyState(
-                      icon: LucideIcons.squareTerminal,
+                      icon: LucideIcons300.squareTerminal,
                       title: 'No snippets yet',
                       text: 'Save commands you type often. Run them in a terminal, on many hosts at once, or every time you connect to a host.',
                       actions: [WButton(label: 'New snippet', primary: true, height: 28, onTap: () => edit(null))],
@@ -161,19 +161,24 @@ class _SnippetsPageState extends State<SnippetsPage> {
                             for (final s in shown)
                               ItemRow(
                                 key: ValueKey(s.id),
-                                icon: LucideIcons.squareTerminal,
+                                icon: LucideIcons300.squareTerminal,
                                 title: s.label,
                                 text: s.script.trim().split('\n').first,
                                 mono: true,
                                 onTap: () => edit(s),
                                 actions: [
                                   Builder(
-                                    builder: (context) =>
-                                        WIconButton(icon: LucideIcons.play, label: 'Run in a terminal', size: 26, iconSize: 14, onTap: () => _run(context, s)),
+                                    builder: (context) => WIconButton(
+                                      icon: LucideIcons300.play,
+                                      label: 'Run in a terminal',
+                                      size: 26,
+                                      iconSize: 14,
+                                      onTap: () => _run(context, s),
+                                    ),
                                   ),
                                   Builder(
                                     builder: (context) =>
-                                        WIconButton(icon: LucideIcons.ellipsis, label: 'More', size: 26, iconSize: 14, onTap: () => _more(context, s)),
+                                        WIconButton(icon: LucideIcons300.ellipsis, label: 'More', size: 26, iconSize: 14, onTap: () => _more(context, s)),
                                   ),
                                 ],
                               ),
@@ -218,7 +223,7 @@ class _HostPickerState extends State<_HostPicker> {
     // The order of the saved hosts, so the tabs open in an order that
     // makes sense.
     final hosts = [
-      for (final h in core.library.hosts)
+      for (final h in core.library.sshHosts)
         if (_chosen.contains(h.id)) h,
     ];
     if (hosts.isEmpty) return;
@@ -236,7 +241,7 @@ class _HostPickerState extends State<_HostPicker> {
     final t = context.tk;
     final q = _search.text.trim();
     final hosts = [
-      for (final h in core.library.hosts)
+      for (final h in core.library.sshHosts)
         if (q.isEmpty || hostMatches(h, q)) h,
     ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
     final count = _chosen.length;
@@ -252,7 +257,7 @@ class _HostPickerState extends State<_HostPicker> {
           height: 30,
           radius: 8,
           padding: const EdgeInsets.only(left: 9, right: 6),
-          leading: Icon(LucideIcons.search, size: 14, color: t.t2),
+          leading: Icon(LucideIcons300.search, size: 14, color: t.t2),
         ),
         const SizedBox(height: 10),
         if (hosts.isEmpty)
@@ -307,6 +312,7 @@ class _PickRow extends StatelessWidget {
       label: host.label,
       builder: (context, s) => AnimatedContainer(
         duration: Motion.fast,
+        curve: Motion.smooth,
         height: 34,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(color: s.hovered ? t.f1 : t.f1.withValues(alpha: 0), borderRadius: BorderRadius.circular(7)),
@@ -314,6 +320,7 @@ class _PickRow extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: Motion.fast,
+              curve: Motion.smooth,
               width: 16,
               height: 16,
               decoration: BoxDecoration(
@@ -321,7 +328,7 @@ class _PickRow extends StatelessWidget {
                 borderRadius: BorderRadius.circular(4.5),
                 border: Border.all(color: on ? t.accent : t.line2, width: on ? 0 : 1),
               ),
-              child: on ? Icon(LucideIcons.check, size: 12, color: t.onAccent) : null,
+              child: on ? Icon(LucideIcons300.check, size: 12, color: t.onAccent) : null,
             ),
             const SizedBox(width: 10),
             HostGlyph(host, size: 14),

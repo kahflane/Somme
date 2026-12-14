@@ -4,7 +4,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../src/rust/api/board.dart' as bd;
 import '../../theme/tokens.dart';
@@ -439,7 +439,7 @@ class _AiBoxState extends State<AiBox> {
         children: [
           Row(
             children: [
-              Icon(LucideIcons.sparkles, size: 15, color: t.accentText),
+              Icon(LucideIcons300.sparkles, size: 15, color: t.accentText),
               const SizedBox(width: 7),
               Text(widget.about.isEmpty ? 'Draw with AI' : 'Ask AI about ${_aboutWords(widget.about.length)}', style: t.bodyStrong),
               const Spacer(),
@@ -450,7 +450,7 @@ class _AiBoxState extends State<AiBox> {
                 onTap: widget.onClose,
                 builder: (context, s) => Padding(
                   padding: const EdgeInsets.all(4),
-                  child: Icon(LucideIcons.x, size: 14, color: s.hovered ? t.tx : t.t2),
+                  child: Icon(LucideIcons300.x, size: 14, color: s.hovered ? t.tx : t.t2),
                 ),
               ),
             ],
@@ -485,10 +485,11 @@ class _AiBoxState extends State<AiBox> {
                   onTap: busy ? run.stop : _go,
                   builder: (context, s) => AnimatedContainer(
                     duration: Motion.fast,
+                    curve: Motion.smooth,
                     width: 28,
                     height: 28,
                     decoration: BoxDecoration(color: busy ? t.f2 : t.accent, borderRadius: BorderRadius.circular(7)),
-                    child: Icon(busy ? LucideIcons.square : LucideIcons.arrowUp, size: 15, color: busy ? t.tx : t.onAccent),
+                    child: Icon(busy ? LucideIcons300.square : LucideIcons300.arrowUp, size: 15, color: busy ? t.tx : t.onAccent),
                   ),
                 ),
               ],
@@ -497,7 +498,7 @@ class _AiBoxState extends State<AiBox> {
           const SizedBox(height: 8),
           AnimatedSize(
             duration: Motion.medium,
-            curve: Motion.easeOut,
+            curve: Motion.smooth,
             alignment: Alignment.topCenter,
             child: run == null
                 ? Wrap(
@@ -517,6 +518,7 @@ class _AiBoxState extends State<AiBox> {
                               : _go(idea),
                           builder: (context, s) => AnimatedContainer(
                             duration: Motion.fast,
+                            curve: Motion.smooth,
                             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                             decoration: BoxDecoration(color: s.hovered ? t.f2 : t.f1, borderRadius: BorderRadius.circular(7)),
                             child: Text(idea.trim(), style: t.small.copyWith(color: t.tx)),
@@ -529,7 +531,7 @@ class _AiBoxState extends State<AiBox> {
                       if (busy)
                         SizedBox(width: 13, height: 13, child: CircularProgressIndicator(strokeWidth: 1.6, color: t.accentText))
                       else
-                        Icon(run.error == null ? LucideIcons.check : LucideIcons.triangleAlert, size: 14, color: run.error == null ? t.ok : t.bad),
+                        Icon(run.error == null ? LucideIcons300.check : LucideIcons300.triangleAlert, size: 14, color: run.error == null ? t.ok : t.bad),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(

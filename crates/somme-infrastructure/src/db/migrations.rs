@@ -86,7 +86,9 @@ CREATE TABLE IF NOT EXISTS hosts (
     tags TEXT NOT NULL,
     color TEXT,
     created_at INTEGER NOT NULL,
-    updated_at INTEGER NOT NULL
+    updated_at INTEGER NOT NULL,
+    protocol TEXT NOT NULL DEFAULT 'ssh',
+    cert_pin TEXT
 );
 CREATE TABLE IF NOT EXISTS port_forwards (
     id TEXT PRIMARY KEY NOT NULL,
@@ -117,7 +119,26 @@ CREATE TABLE IF NOT EXISTS preferences (
 ";
 
 pub async fn migrate(conn: &Connection) -> turso::Result<()> {
-    conn.execute_batch(SCHEMA).await
+    conn.execute_batch(SCHEMA).await?;
+    // Hosts made before FTP came are SSH hosts.
+    add_column(conn, "hosts", "protocol", "TEXT NOT NULL DEFAULT 'ssh'").await?;
+    add_column(conn, "hosts", "cert_pin", "TEXT").await?;
+    Ok(())
+}
+
+/// Adds a column to a table that does not have it yet.
+async fn add_column(conn: &Connection, table: &str, column: &str, kind: &str) -> turso::Result<()> {
+    let mut rows = conn.query(format!("PRAGMA table_info({table})"), ()).await?;
+    while let Some(row) = rows.next().await? {
+        if let Ok(turso::Value::Text(name)) = row.get_value(1)
+            && name == column
+        {
+            return Ok(());
+        }
+    }
+    drop(rows);
+    conn.execute(format!("ALTER TABLE {table} ADD COLUMN {column} {kind}"), ()).await?;
+    Ok(())
 }
 
 pub async fn holds_vault_items(conn: &Connection) -> turso::Result<bool> {

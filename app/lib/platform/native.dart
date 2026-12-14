@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 
 import '../core/core.dart';
+import '../theme/tokens.dart';
 
 /// What only the system can do for the app: notes in its notification
 /// center, and the bar over every app while an agent uses the screen.
@@ -20,6 +21,7 @@ class Native {
     _started = true;
     _channel.setMethodCallHandler((call) async {
       if (call.method == 'stopScreen') onStopScreen?.call();
+      if (call.method == 'reduceMotion') Motion.reduce = call.arguments == true;
     });
   }
 
@@ -30,6 +32,17 @@ class Native {
     if (Platform.isLinux) return _linuxNote(title, body);
     if (Platform.isWindows) return _windowsNote(title, body);
     return _send('notify', {'title': title, 'body': body});
+  }
+
+  /// Reads the Mac's "Reduce motion", and follows it when it changes.
+  static Future<void> watchMotion() async {
+    if (!Platform.isMacOS) return;
+    _start();
+    try {
+      Motion.reduce = await _channel.invokeMethod<bool>('reduceMotion') ?? false;
+    } on Object {
+      // An older system side: motion as usual.
+    }
   }
 
   /// The picture on the clipboard, or null. Only the Mac says so far.

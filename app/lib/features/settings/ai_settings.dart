@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/core.dart';
@@ -217,7 +217,7 @@ class _MemoryState extends State<_Memory> {
                 Expanded(child: Text(fact, style: t.body.copyWith(height: 1.45))),
                 const SizedBox(width: 8),
                 WIconButton(
-                  icon: LucideIcons.x,
+                  icon: LucideIcons300.x,
                   label: 'Forget this',
                   size: 26,
                   iconSize: 14,
@@ -306,7 +306,7 @@ class _ProvidersState extends State<_Providers> {
                 padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
                 child: Row(
                   children: [
-                    Icon(p.ready ? LucideIcons.circleCheck : LucideIcons.circleDashed, size: 16, color: p.ready ? t.ok : t.t3),
+                    Icon(p.ready ? LucideIcons300.circleCheck : LucideIcons300.circleDashed, size: 16, color: p.ready ? t.ok : t.t3),
                     const SizedBox(width: 11),
                     Expanded(
                       child: Column(
@@ -365,14 +365,14 @@ class _ProvidersState extends State<_Providers> {
                         }),
                       ),
                       const SizedBox(width: 4),
-                      WIconButton(icon: LucideIcons.trash2, label: 'Remove', size: 28, iconSize: 14, onTap: () => setState(() => _removing = p.id)),
+                      WIconButton(icon: LucideIcons300.trash2, label: 'Remove', size: 28, iconSize: 14, onTap: () => setState(() => _removing = p.id)),
                     ],
                   ],
                 ),
               ),
               AnimatedSize(
                 duration: Motion.rise,
-                curve: Motion.easeOut,
+                curve: Motion.smooth,
                 alignment: Alignment.topCenter,
                 child: _editing == p.id ? _ProviderForm(key: ValueKey('form-${p.id}'), id: p.id) : const SizedBox(width: double.infinity),
               ),
@@ -382,7 +382,7 @@ class _ProvidersState extends State<_Providers> {
           padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
           child: Row(
             children: [
-              SetButton('Add provider', icon: LucideIcons.plus, primary: providers.isEmpty, onTap: _add),
+              SetButton('Add provider', icon: LucideIcons300.plus, primary: providers.isEmpty, onTap: _add),
               if (providers.isEmpty) ...[const SizedBox(width: 12), Expanded(child: Text('No LLM yet. Add one to use AI.', style: t.caption))],
             ],
           ),
@@ -620,7 +620,7 @@ class _ProviderFormState extends State<_ProviderForm> {
               SetButton('Save', primary: true, onTap: _busy ? null : () => _run(_Then.save)),
               SetButton('Find models', onTap: _busy ? null : () => _run(_Then.models)),
               SetButton('Test', onTap: _busy ? null : () => _run(_Then.test)),
-              if (hasKey) SetButton('Remove key', icon: LucideIcons.trash2, quiet: true, onTap: _busy ? null : () => _run(_Then.removeKey)),
+              if (hasKey) SetButton('Remove key', icon: LucideIcons300.trash2, quiet: true, onTap: _busy ? null : () => _run(_Then.removeKey)),
             ],
           ),
         ],
@@ -698,7 +698,7 @@ class _JevFormState extends State<_JevForm> {
             buttons: [
               SetButton('Save', primary: true, onTap: _busy ? null : _run),
               SetButton('Test', onTap: _busy ? null : () => _run(test: true)),
-              if (hasKey) SetButton('Remove key', icon: LucideIcons.trash2, quiet: true, onTap: _busy ? null : () => _run(remove: true)),
+              if (hasKey) SetButton('Remove key', icon: LucideIcons300.trash2, quiet: true, onTap: _busy ? null : () => _run(remove: true)),
             ],
           ),
         ],
@@ -807,7 +807,8 @@ class _SearchFormState extends State<_SearchForm> {
               buttons: [
                 SetButton('Save', primary: true, onTap: _busy ? null : _run),
                 SetButton('Test', onTap: _busy ? null : () => _run(test: true)),
-                if (hasKey && picked.needsKey) SetButton('Remove key', icon: LucideIcons.trash2, quiet: true, onTap: _busy ? null : () => _run(remove: true)),
+                if (hasKey && picked.needsKey)
+                  SetButton('Remove key', icon: LucideIcons300.trash2, quiet: true, onTap: _busy ? null : () => _run(remove: true)),
               ],
             ),
           ],
@@ -941,7 +942,7 @@ class _ToolServersState extends State<_ToolServers> {
                   ),
                 ),
                 WIconButton(
-                  icon: LucideIcons.x,
+                  icon: LucideIcons300.x,
                   label: 'Remove this server',
                   size: 26,
                   iconSize: 14,
@@ -1116,7 +1117,7 @@ class _ScreenAccessState extends State<_ScreenAccess> with WidgetsBindingObserve
         padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
         child: Row(
           children: [
-            Icon(_screen.ready ? LucideIcons.circleCheck : LucideIcons.circleAlert, size: 15, color: _screen.ready ? t.ok : t.warn),
+            Icon(_screen.ready ? LucideIcons300.circleCheck : LucideIcons300.circleAlert, size: 15, color: _screen.ready ? t.ok : t.warn),
             const SizedBox(width: 9),
             Expanded(child: Text(_screen.said, style: t.caption.copyWith(height: 1.4))),
             if (_screen.canAsk) ...[
@@ -1291,7 +1292,7 @@ class _SkillsState extends State<_Skills> {
             padding: const EdgeInsets.fromLTRB(12, 8, 6, 8),
             child: Row(
               children: [
-                Icon(LucideIcons.bookOpen, size: 15, color: t.t2),
+                Icon(LucideIcons300.bookOpen, size: 15, color: t.t2),
                 const SizedBox(width: 11),
                 Expanded(
                   child: Column(
@@ -1304,7 +1305,7 @@ class _SkillsState extends State<_Skills> {
                     ],
                   ),
                 ),
-                WIconButton(icon: LucideIcons.x, label: 'Move to the trash', size: 26, iconSize: 14, onTap: () => _remove(skill.name)),
+                WIconButton(icon: LucideIcons300.x, label: 'Move to the trash', size: 26, iconSize: 14, onTap: () => _remove(skill.name)),
               ],
             ),
           ),

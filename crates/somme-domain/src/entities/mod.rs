@@ -10,7 +10,7 @@ mod vault;
 
 pub use automation::Automation;
 pub use group::Group;
-pub use host::Host;
+pub use host::{Host, Protocol};
 pub use identity::Identity;
 pub use known_host::KnownHost;
 pub use port_forward::{ForwardKind, PortForward};

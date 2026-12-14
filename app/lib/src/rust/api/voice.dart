@@ -15,24 +15,19 @@ VoiceDto? voiceState() => RustLib.instance.api.crateApiVoiceVoiceState();
 double voiceLevel() => RustLib.instance.api.crateApiVoiceVoiceLevel();
 
 /// The languages offered, with "Detect from speech" first.
-List<VoiceLanguage> voiceLanguages() =>
-    RustLib.instance.api.crateApiVoiceVoiceLanguages();
+List<VoiceLanguage> voiceLanguages() => RustLib.instance.api.crateApiVoiceVoiceLanguages();
 
 /// Downloads a speech model, `best` or `small`, and the small file that
 /// finds speech. The state says how far it is.
-void voiceDownload({required String name}) =>
-    RustLib.instance.api.crateApiVoiceVoiceDownload(name: name);
+void voiceDownload({required String name}) => RustLib.instance.api.crateApiVoiceVoiceDownload(name: name);
 
-void voiceCancelDownload() =>
-    RustLib.instance.api.crateApiVoiceVoiceCancelDownload();
+void voiceCancelDownload() => RustLib.instance.api.crateApiVoiceVoiceCancelDownload();
 
 /// Deletes a speech model, `best` or `small`, from disk.
-void voiceDelete({required String name}) =>
-    RustLib.instance.api.crateApiVoiceVoiceDelete(name: name);
+void voiceDelete({required String name}) => RustLib.instance.api.crateApiVoiceVoiceDelete(name: name);
 
 /// Starts recording for the terminal `owner`.
-Future<void> voiceListen({required int owner}) =>
-    RustLib.instance.api.crateApiVoiceVoiceListen(owner: owner);
+Future<void> voiceListen({required int owner}) => RustLib.instance.api.crateApiVoiceVoiceListen(owner: owner);
 
 /// Stops recording and gives the words spoken.
 Future<String> voiceFinish() => RustLib.instance.api.crateApiVoiceVoiceFinish();
@@ -41,13 +36,11 @@ Future<String> voiceFinish() => RustLib.instance.api.crateApiVoiceVoiceFinish();
 void voiceCancel() => RustLib.instance.api.crateApiVoiceVoiceCancel();
 
 /// Stops recording for `owner`, a terminal that has closed.
-void voiceRelease({required int owner}) =>
-    RustLib.instance.api.crateApiVoiceVoiceRelease(owner: owner);
+void voiceRelease({required int owner}) => RustLib.instance.api.crateApiVoiceVoiceRelease(owner: owner);
 
 /// With words given, nothing real is used: the model counts as downloaded,
 /// no microphone opens, and every recording turns into these words. Tests only.
-void voicePretend({String? words}) =>
-    RustLib.instance.api.crateApiVoiceVoicePretend(words: words);
+void voicePretend({String? words}) => RustLib.instance.api.crateApiVoiceVoicePretend(words: words);
 
 class VoiceDownloadDto {
   final int done;
@@ -60,11 +53,7 @@ class VoiceDownloadDto {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is VoiceDownloadDto &&
-          runtimeType == other.runtimeType &&
-          done == other.done &&
-          total == other.total;
+      identical(this, other) || other is VoiceDownloadDto && runtimeType == other.runtimeType && done == other.done && total == other.total;
 }
 
 class VoiceDto {
@@ -84,25 +73,10 @@ class VoiceDto {
   /// What went wrong with the last download.
   final String? downloadError;
 
-  const VoiceDto({
-    required this.phase,
-    this.owner,
-    required this.ready,
-    required this.bestSize,
-    required this.smallSize,
-    this.download,
-    this.downloadError,
-  });
+  const VoiceDto({required this.phase, this.owner, required this.ready, required this.bestSize, required this.smallSize, this.download, this.downloadError});
 
   @override
-  int get hashCode =>
-      phase.hashCode ^
-      owner.hashCode ^
-      ready.hashCode ^
-      bestSize.hashCode ^
-      smallSize.hashCode ^
-      download.hashCode ^
-      downloadError.hashCode;
+  int get hashCode => phase.hashCode ^ owner.hashCode ^ ready.hashCode ^ bestSize.hashCode ^ smallSize.hashCode ^ download.hashCode ^ downloadError.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -130,11 +104,7 @@ class VoiceLanguage {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is VoiceLanguage &&
-          runtimeType == other.runtimeType &&
-          code == other.code &&
-          name == other.name;
+      identical(this, other) || other is VoiceLanguage && runtimeType == other.runtimeType && code == other.code && name == other.name;
 }
 
 enum VoicePhase {

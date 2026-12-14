@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
@@ -137,7 +137,7 @@ class _SetUpAi extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(12, 10, 10, 10),
       child: Row(
         children: [
-          Icon(LucideIcons.sparkles, size: 16, color: t.t2),
+          Icon(LucideIcons300.sparkles, size: 16, color: t.t2),
           const SizedBox(width: 11),
           Expanded(
             child: Column(
@@ -213,6 +213,7 @@ class _AgentSetup extends StatelessWidget {
             children: [
               AnimatedContainer(
                 duration: Motion.fast,
+                curve: Motion.smooth,
                 width: 8,
                 height: 8,
                 decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
@@ -232,7 +233,7 @@ class _AgentSetup extends StatelessWidget {
             children: [
               Expanded(child: Text(summary, style: t.caption)),
               const SizedBox(width: 12),
-              SetButton('Logs', icon: LucideIcons.scrollText, onTap: () => showScriptLog(context)),
+              SetButton('Logs', icon: LucideIcons300.scrollText, onTap: () => showScriptLog(context)),
             ],
           ),
           heading('Connect Claude Code'),
@@ -273,7 +274,7 @@ class _CodeBox extends StatelessWidget {
           ),
           const SizedBox(width: 6),
           WIconButton(
-            icon: LucideIcons.copy,
+            icon: LucideIcons300.copy,
             label: 'Copy',
             size: 26,
             iconSize: 13,
@@ -481,9 +482,9 @@ class _GuardSetupState extends State<_GuardSetup> {
             child: Row(
               children: [
                 const SizedBox(width: 4),
-                WIconButton(icon: LucideIcons.plus, label: 'Add a rule', size: 24, iconSize: 14, onTap: () => _startEdit(_saved.length)),
+                WIconButton(icon: LucideIcons300.plus, label: 'Add a rule', size: 24, iconSize: 14, onTap: () => _startEdit(_saved.length)),
                 Container(width: .5, height: 14, color: t.line2),
-                WIconButton(icon: LucideIcons.minus, label: 'Remove the picked rule', size: 24, iconSize: 14, onTap: _picked == null ? null : _remove),
+                WIconButton(icon: LucideIcons300.minus, label: 'Remove the picked rule', size: 24, iconSize: 14, onTap: _picked == null ? null : _remove),
                 const Spacer(),
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
@@ -502,6 +503,7 @@ class _GuardSetupState extends State<_GuardSetup> {
     final picked = _picked == i;
     return AnimatedContainer(
       duration: Motion.fast,
+      curve: Motion.smooth,
       color: picked ? t.f2 : t.f2.withValues(alpha: 0),
       padding: const EdgeInsets.only(right: 6),
       child: Row(
@@ -517,7 +519,7 @@ class _GuardSetupState extends State<_GuardSetup> {
                 padding: const EdgeInsets.fromLTRB(12, 9, 10, 9),
                 child: Row(
                   children: [
-                    Icon(rule.asks ? LucideIcons.circleQuestionMark : LucideIcons.shieldX, size: 14, color: rule.asks ? t.warn : t.bad),
+                    Icon(rule.asks ? LucideIcons300.circleQuestionMark : LucideIcons300.shieldX, size: 14, color: rule.asks ? t.warn : t.bad),
                     const SizedBox(width: 9),
                     Expanded(child: Text(rule.text, style: t.body.copyWith(height: 1.3))),
                   ],
@@ -554,9 +556,9 @@ class _GuardSetupState extends State<_GuardSetup> {
   Widget _tryBox(Tokens t) {
     final verdict = _verdict;
     final (IconData icon, String word, Color tint) = switch (verdict?.decision) {
-      'run' => (LucideIcons.circleCheck, 'Would run.', t.ok),
-      'ask' => (LucideIcons.circleQuestionMark, 'Would ask you first.', t.warn),
-      _ => (LucideIcons.shieldX, 'Would be blocked.', t.bad),
+      'run' => (LucideIcons300.circleCheck, 'Would run.', t.ok),
+      'ask' => (LucideIcons300.circleQuestionMark, 'Would ask you first.', t.warn),
+      _ => (LucideIcons300.shieldX, 'Would be blocked.', t.bad),
     };
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -572,13 +574,13 @@ class _GuardSetupState extends State<_GuardSetup> {
               child: setField(_tried, hint: 'Try a command, like: DROP TABLE users', onSubmitted: (_) => _check()),
             ),
             const SizedBox(width: 8),
-            SetButton('Check', icon: LucideIcons.shield, onTap: _checking ? null : _check),
+            SetButton('Check', icon: LucideIcons300.shield, onTap: _checking ? null : _check),
             if (_checking) const Padding(padding: EdgeInsets.only(left: 9), child: Busy()),
           ],
         ),
         AnimatedSize(
           duration: Motion.fast,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.topLeft,
           child: verdict == null
               ? const SizedBox(width: double.infinity)

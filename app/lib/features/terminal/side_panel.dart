@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../shell/app_shell.dart' show confirm;
@@ -130,11 +130,11 @@ class _SidePanelState extends State<SidePanel> {
               padding: const EdgeInsets.fromLTRB(8, 7, 6, 7),
               child: Row(
                 children: [
-                  tab(LucideIcons.squareCode, 'Snippets', SidePart.snippets),
+                  tab(LucideIcons300.squareCode, 'Snippets', SidePart.snippets),
                   const SizedBox(width: 2),
-                  tab(LucideIcons.clock, 'Logs', SidePart.logs),
+                  tab(LucideIcons300.clock, 'Logs', SidePart.logs),
                   const SizedBox(width: 2),
-                  tab(LucideIcons.palette, 'Appearance', SidePart.look),
+                  tab(LucideIcons300.palette, 'Appearance', SidePart.look),
                 ],
               ),
             ),
@@ -181,7 +181,7 @@ class _SidePanelState extends State<SidePanel> {
                 height: 28,
                 radius: 8,
                 fontSize: 12.5,
-                leading: Icon(LucideIcons.search, size: 13, color: t.t3),
+                leading: Icon(LucideIcons300.search, size: 13, color: t.t3),
                 padding: const EdgeInsets.only(left: 9, right: 4),
               ),
             ),
@@ -203,11 +203,12 @@ class _SidePanelState extends State<SidePanel> {
                           radius: 7,
                           builder: (context, st) => AnimatedContainer(
                             duration: Motion.fast,
+                            curve: Motion.smooth,
                             padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
                             decoration: BoxDecoration(color: st.hovered ? t.f2 : t.f2.withValues(alpha: 0), borderRadius: BorderRadius.circular(7)),
                             child: Row(
                               children: [
-                                Icon(LucideIcons.squareCode, size: 14, color: t.t3),
+                                Icon(LucideIcons300.squareCode, size: 14, color: t.t3),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(
@@ -224,7 +225,7 @@ class _SidePanelState extends State<SidePanel> {
                                     ],
                                   ),
                                 ),
-                                WIconButton(icon: LucideIcons.play, label: 'Run', size: 24, iconSize: 12, onTap: () => widget.term.run(s.script)),
+                                WIconButton(icon: LucideIcons300.play, label: 'Run', size: 24, iconSize: 12, onTap: () => widget.term.run(s.script)),
                               ],
                             ),
                           ),
@@ -237,7 +238,7 @@ class _SidePanelState extends State<SidePanel> {
               padding: const EdgeInsets.all(8),
               child: WButton(
                 label: all.isEmpty ? 'New snippet' : 'Manage snippets',
-                icon: LucideIcons.plus,
+                icon: LucideIcons300.plus,
                 height: 28,
                 expand: true,
                 onTap: () => core.work.go(Section.snippets),
@@ -296,11 +297,12 @@ class _SidePanelState extends State<SidePanel> {
                           label: 'Play back',
                           builder: (context, st) => AnimatedContainer(
                             duration: Motion.fast,
+                            curve: Motion.smooth,
                             padding: const EdgeInsets.fromLTRB(8, 6, 4, 6),
                             decoration: BoxDecoration(color: st.hovered ? t.f2 : t.f2.withValues(alpha: 0), borderRadius: BorderRadius.circular(7)),
                             child: Row(
                               children: [
-                                Icon(LucideIcons.clock, size: 14, color: t.t3),
+                                Icon(LucideIcons300.clock, size: 14, color: t.t3),
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Column(
@@ -315,8 +317,9 @@ class _SidePanelState extends State<SidePanel> {
                                 AnimatedOpacity(
                                   opacity: st.hovered ? 1 : 0,
                                   duration: Motion.fast,
+                                  curve: Motion.smooth,
                                   child: WIconButton(
-                                    icon: LucideIcons.trash2,
+                                    icon: LucideIcons300.trash2,
                                     label: 'Delete log',
                                     size: 24,
                                     iconSize: 12,
@@ -336,7 +339,7 @@ class _SidePanelState extends State<SidePanel> {
                 padding: const EdgeInsets.all(8),
                 child: WButton(
                   label: 'Delete these logs',
-                  icon: LucideIcons.trash2,
+                  icon: LucideIcons300.trash2,
                   height: 28,
                   expand: true,
                   onTap: () => _deleteLogs(_logs, 'Delete all ${_logs.length} logs of $_logsTitle?'),

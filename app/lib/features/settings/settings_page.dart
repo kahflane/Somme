@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/core.dart';
@@ -133,7 +133,7 @@ class _SettingsPageState extends State<SettingsPage> {
   void _scrollTo(String part, [int tries = 0]) {
     final at = _parts[part]?.currentContext;
     if (at != null) {
-      Scrollable.ensureVisible(at, duration: Motion.medium, curve: Motion.easeOut);
+      Scrollable.ensureVisible(at, duration: Motion.medium, curve: Motion.smooth);
       return;
     }
     if (tries > 3) return;
@@ -394,7 +394,7 @@ class _SettingsPageState extends State<SettingsPage> {
           'Lock now',
           note: 'Shortcut: ${os.appShortcutLabel('L', shift: true)}',
           words: 'vault master password',
-          control: SetButton('Lock', icon: LucideIcons.lock, onTap: core.vault.unlocked ? lockVault : null),
+          control: SetButton('Lock', icon: LucideIcons300.lock, onTap: core.vault.unlocked ? lockVault : null),
         ),
         toggle('Ask before closing a tab that is still running', 'confirmCloseTab'),
         toggle('Remember the commands you type', 'keepHistory', note: 'To find them again and reuse them.', words: 'history'),
@@ -529,7 +529,7 @@ class _SettingsPageState extends State<SettingsPage> {
           listenable: sideList,
           builder: (context, _) => AnimatedSize(
             duration: Motion.medium,
-            curve: Motion.easeOut,
+            curve: Motion.smooth,
             alignment: Alignment.centerLeft,
             child: !sideList.value
                 ? const SizedBox(height: double.infinity)
@@ -546,8 +546,8 @@ class _SettingsPageState extends State<SettingsPage> {
                             height: 28,
                             radius: 8,
                             padding: const EdgeInsets.only(left: 9, right: 4),
-                            leading: Icon(LucideIcons.search, size: 14, color: t.t2),
-                            trailing: [if (searching) WIconButton(icon: LucideIcons.x, label: 'Clear', size: 22, iconSize: 12, onTap: _search.clear)],
+                            leading: Icon(LucideIcons300.search, size: 14, color: t.t2),
+                            trailing: [if (searching) WIconButton(icon: LucideIcons300.x, label: 'Clear', size: 22, iconSize: 12, onTap: _search.clear)],
                           ),
                           const SizedBox(height: 10),
                           for (final (i, (icon, label, hint)) in _sections.indexed)
@@ -616,10 +616,10 @@ class _SettingsPageState extends State<SettingsPage> {
 
   /// The parts of the settings, in the list beside the rail.
   static const _sections = [
-    (LucideIcons.slidersHorizontal, 'General', 'Look, terminals, sync and your account.'),
-    (LucideIcons.sparkles, 'AI', 'Models, keys, web search and tool servers.'),
-    (LucideIcons.bot, 'Agents', 'The coding agents, and the guard over what they run.'),
-    (LucideIcons.heart, 'Credits', 'The open source work Somme is built on.'),
+    (LucideIcons300.slidersHorizontal, 'General', 'Look, terminals, sync and your account.'),
+    (LucideIcons300.sparkles, 'AI', 'Models, keys, web search and tool servers.'),
+    (LucideIcons300.bot, 'Agents', 'The coding agents, and the guard over what they run.'),
+    (LucideIcons300.heart, 'Credits', 'The open source work Somme is built on.'),
   ];
 }
 
@@ -650,9 +650,10 @@ class _GroupHead extends StatelessWidget {
                 AnimatedOpacity(
                   opacity: onReset == null ? 0 : 1,
                   duration: Motion.fast,
+                  curve: Motion.smooth,
                   child: IgnorePointer(
                     ignoring: onReset == null,
-                    child: WIconButton(icon: LucideIcons.undo2, label: 'Reset All', size: 22, iconSize: 13, onTap: onReset),
+                    child: WIconButton(icon: LucideIcons300.undo2, label: 'Reset All', size: 22, iconSize: 13, onTap: onReset),
                   ),
                 ),
               ],
@@ -737,7 +738,7 @@ class _SignedIn extends StatelessWidget {
               ),
               const SizedBox(width: 12),
               if (syncing) const Padding(padding: EdgeInsets.only(right: 9), child: Busy()),
-              SetButton('Sync Now', icon: LucideIcons.refreshCw, onTap: syncing ? null : onSync),
+              SetButton('Sync Now', icon: LucideIcons300.refreshCw, onTap: syncing ? null : onSync),
               const SizedBox(width: 8),
               SetButton('Sign Out', onTap: onSignOut),
             ],
@@ -805,13 +806,13 @@ class ResetButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) => AnimatedSize(
     duration: Motion.fast,
-    curve: Motion.easeOut,
+    curve: Motion.smooth,
     alignment: Alignment.centerRight,
     child: onTap == null
         ? const SizedBox(height: 24)
         : Padding(
             padding: const EdgeInsets.only(right: 6),
-            child: WIconButton(icon: LucideIcons.undo2, label: 'Reset to default', size: 24, iconSize: 13, onTap: onTap),
+            child: WIconButton(icon: LucideIcons300.undo2, label: 'Reset to default', size: 24, iconSize: 13, onTap: onTap),
           ),
   );
 }
@@ -885,7 +886,7 @@ class _Swatch extends StatelessWidget {
           children: [
             AnimatedContainer(
               duration: Motion.medium,
-              curve: Motion.easeOut,
+              curve: Motion.smooth,
               height: 56,
               padding: const EdgeInsets.all(2),
               decoration: BoxDecoration(

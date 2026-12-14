@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../core/core.dart';
 import '../src/rust/api/app.dart' as api;
@@ -104,24 +104,24 @@ class _PromptSheetState extends State<_PromptSheet> {
     final t = context.tk;
     final kind = _kind;
     final (IconData icon, String hint, String action) = switch (kind) {
-      api.PromptKindDto_Password(:final username, :final host) => (LucideIcons.keyRound, 'Password for $username@$host', 'Connect'),
-      api.PromptKindDto_Passphrase(:final keyLabel) => (LucideIcons.keyRound, 'Passphrase for the key "$keyLabel"', 'Unlock'),
+      api.PromptKindDto_Password(:final username, :final host) => (LucideIcons300.keyRound, 'Password for $username@$host', 'Connect'),
+      api.PromptKindDto_Passphrase(:final keyLabel) => (LucideIcons300.keyRound, 'Passphrase for the key "$keyLabel"', 'Unlock'),
       // The server's own name for what it asks comes first, as it sent it.
       api.PromptKindDto_KeyboardInteractive(:final name, :final instructions) => (
-        LucideIcons.messageSquareLock,
+        LucideIcons300.messageSquareLock,
         [name, instructions].where((line) => line.trim().isNotEmpty).join('\n'),
         'Continue',
       ),
       api.PromptKindDto_HostKey(:final previousFingerprint) =>
         previousFingerprint == null
-            ? (LucideIcons.fingerprint, 'Somme has not seen this server before. Check that the key is the one you expect.', 'Trust and connect')
+            ? (LucideIcons300.fingerprint, 'Somme has not seen this server before. Check that the key is the one you expect.', 'Trust and connect')
             : (
-                LucideIcons.triangleAlert,
+                LucideIcons300.triangleAlert,
                 'The key of this server changed. Someone may be between you and the server. Go on only if you know why it changed.',
                 'Trust the new key',
               ),
       api.PromptKindDto_Device(:final name) => (
-        LucideIcons.monitorSmartphone,
+        LucideIcons300.monitorSmartphone,
         '$name wants to open a terminal on this computer. It can run any command here, as you.',
         'Allow once',
       ),
@@ -321,7 +321,7 @@ class NotesLayer extends StatelessWidget {
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(note.bad ? LucideIcons.circleAlert : LucideIcons.check, size: 14, color: note.bad ? t.bad : t.ok),
+                                Icon(note.bad ? LucideIcons300.circleAlert : LucideIcons300.check, size: 14, color: note.bad ? t.bad : t.ok),
                                 const SizedBox(width: 8),
                                 Flexible(child: Text(note.text, style: t.body.copyWith(height: 1.25))),
                               ],

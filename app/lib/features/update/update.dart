@@ -1,7 +1,7 @@
 import 'dart:io' show exit;
 
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../shell/rail_item.dart';
@@ -89,14 +89,14 @@ class UpdateRow extends StatelessWidget {
         final shown = updates.shown;
         return AnimatedSize(
           duration: Motion.medium,
-          curve: Motion.easeOut,
+          curve: Motion.smooth,
           alignment: Alignment.bottomCenter,
           child: shown == null
               ? const SizedBox(width: 36)
               : Padding(
                   padding: const EdgeInsets.only(bottom: 2),
                   child: SidebarRow(
-                    icon: LucideIcons.circleArrowDown,
+                    icon: LucideIcons300.circleArrowDown,
                     label: 'Update to ${shown.version}',
                     hint: 'A new version of Somme is ready. Click to see what is new.',
                     onTap: () => showUpdate(context),
@@ -171,7 +171,7 @@ class _UpdateSheet extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(LucideIcons.circleArrowDown, size: 24, color: t.accentText),
+                  Icon(LucideIcons300.circleArrowDown, size: 24, color: t.accentText),
                   const SizedBox(width: 11),
                   Expanded(
                     child: Column(
@@ -221,7 +221,7 @@ class _UpdateSheet extends StatelessWidget {
                   else
                     WButton(
                       label: 'Open release page',
-                      icon: LucideIcons.externalLink,
+                      icon: LucideIcons300.externalLink,
                       height: 28,
                       primary: true,
                       onTap: () {

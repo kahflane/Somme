@@ -59,8 +59,8 @@ class VaultGate extends StatelessWidget {
         }
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 320),
-          switchInCurve: Motion.easeOut,
-          switchOutCurve: Curves.easeIn,
+          switchInCurve: Motion.smooth,
+          switchOutCurve: Motion.exit,
           transitionBuilder: (child, animation) => FadeTransition(
             opacity: animation,
             child: ScaleTransition(scale: Tween(begin: .985, end: 1.0).animate(animation), child: child),
@@ -173,7 +173,7 @@ class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStat
           ).rise(6),
           AnimatedSize(
             duration: Motion.medium,
-            curve: Motion.easeOut,
+            curve: Motion.smooth,
             child: _error == null
                 ? const SizedBox(width: double.infinity)
                 : Padding(

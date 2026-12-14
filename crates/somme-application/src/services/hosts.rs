@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
-use somme_domain::{Host, Id, Repository, new_id, now};
+use somme_domain::{Host, Id, Protocol, Repository, new_id, now};
 
 use crate::dto::{HostInput, HostView};
 use crate::error::{AppError, AppResult};
@@ -49,6 +49,19 @@ impl HostService {
             existing.as_ref().and_then(|h| h.password.clone()),
             input.password,
         )?;
+        // Not given: the host keeps what it has, so a draft made for something
+        // else, like a user name, does not turn an FTP host into SSH.
+        let protocol = if input.protocol.trim().is_empty() {
+            existing.as_ref().map(|h| h.protocol).unwrap_or_default()
+        } else {
+            Protocol::parse(&input.protocol)
+        };
+        // Only FTPS has a certificate to trust. None keeps it; empty forgets it.
+        let cert_pin = match input.cert_pin {
+            _ if !protocol.is_ftp() => None,
+            None => existing.as_ref().and_then(|h| h.cert_pin.clone()),
+            Some(pin) => clean_opt(Some(pin)),
+        };
         let host = Host {
             id: existing.as_ref().map_or_else(new_id, |h| h.id),
             label: clean(&input.label),
@@ -69,9 +82,21 @@ impl HostService {
             color: clean_opt(input.color),
             created_at: existing.as_ref().map_or(stamp, |h| h.created_at),
             updated_at: stamp,
+            protocol,
+            cert_pin,
         };
         host.validate()?;
         self.ensure_no_jump_loop(&host).await?;
+        self.repo.save(&host).await?;
+        Ok(host.into())
+    }
+
+    /// Trusts this certificate for an FTPS host, by its SHA-256; None
+    /// forgets the one trusted before.
+    pub async fn pin_certificate(&self, id: Id, pin: Option<String>) -> AppResult<HostView> {
+        let mut host = self.repo.get(id).await?.ok_or(AppError::NotFound("host"))?;
+        host.cert_pin = pin.map(|p| p.trim().to_lowercase().replace(':', "")).filter(|p| !p.is_empty());
+        host.updated_at = now();
         self.repo.save(&host).await?;
         Ok(host.into())
     }

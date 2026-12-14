@@ -39,6 +39,7 @@ impl AppError {
             Self::Gateway(GatewayError::Cancelled) => "cancelled",
             Self::Gateway(GatewayError::AuthFailed(_)) => "auth",
             Self::Gateway(GatewayError::HostKeyRejected) => "host_key",
+            Self::Gateway(GatewayError::CertificateUntrusted(_)) => "certificate",
             Self::Gateway(_) => "connection",
             Self::Cloud(CloudError::SessionExpired) => "signed_out",
             Self::Cloud(CloudError::Rejected(_)) => "account",

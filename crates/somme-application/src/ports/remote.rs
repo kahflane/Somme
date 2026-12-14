@@ -16,6 +16,10 @@ pub enum GatewayError {
     AuthFailed(String),
     #[error("host key was rejected")]
     HostKeyRejected,
+    /// A TLS server's certificate this computer does not trust, by its
+    /// SHA-256 as hex, so the user can be asked to trust it.
+    #[error("the server's certificate is not trusted (SHA-256 {0})")]
+    CertificateUntrusted(String),
     #[error("connection failed: {0}")]
     Connection(String),
     #[error("session error: {0}")]
@@ -47,6 +51,33 @@ pub struct Endpoint {
     pub username: String,
     pub password: Option<Zeroizing<String>>,
     pub keys: Vec<KeyCredential>,
+}
+
+/// How FTP is kept private, if it is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FtpSecurity {
+    None,
+    /// AUTH TLS on a plain connection.
+    Explicit,
+    /// TLS from the first byte.
+    Implicit,
+}
+
+/// Where and how to log in to an FTP server.
+pub struct FtpTarget {
+    pub host: String,
+    pub port: u16,
+    pub username: String,
+    pub password: Zeroizing<String>,
+    pub security: FtpSecurity,
+    /// The SHA-256 of a certificate the user said to trust, as hex.
+    pub pinned: Option<String>,
+}
+
+/// Opens FTP servers' files.
+#[async_trait]
+pub trait FtpGateway: Send + Sync {
+    async fn open(&self, target: FtpTarget) -> Result<Arc<dyn RemoteFs>, GatewayError>;
 }
 
 pub struct ConnectPlan {

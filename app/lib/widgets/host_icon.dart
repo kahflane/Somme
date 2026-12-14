@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../src/rust/api/data.dart' as data;
 import '../theme/tokens.dart';
@@ -16,6 +16,19 @@ Color? parseHex(String? text) {
 
 /// The logo of the system a host runs, or a plain server until the first
 /// login has found out. Its color is the host's own, else the system's.
+/// What a host is reached with.
+extension HostProtocol on data.HostDto {
+  /// FTP or FTPS: files only, no terminal.
+  bool get isFtp => protocol != 'ssh';
+
+  /// FTPS, plain FTP, or SSH, as people name them.
+  String get protocolName => switch (protocol) {
+    'ftp' => 'FTP',
+    'ftps' || 'ftps-implicit' => 'FTPS',
+    _ => 'SSH',
+  };
+}
+
 class HostGlyph extends StatelessWidget {
   const HostGlyph(this.host, {super.key, this.size = 16, this.color, this.plain});
   final data.HostDto host;
@@ -32,7 +45,9 @@ class HostGlyph extends StatelessWidget {
     final t = context.tk;
     final system = host.system;
     final own = color ?? parseHex(host.color);
-    if (system == null) return Icon(LucideIcons.server, size: size, color: own ?? plain ?? t.t2);
+    // An FTP server: a folder that goes both ways, not a machine to log in to.
+    if (host.isFtp) return Icon(LucideIcons300.folderSync, size: size, color: own ?? plain ?? t.t2);
+    if (system == null) return Icon(LucideIcons300.server, size: size, color: own ?? plain ?? t.t2);
     final brand = host.systemColor;
     final tint = own ?? (brand == null ? (plain ?? t.tx) : Color(0xFF000000 | brand));
     return SvgPicture.asset('assets/os/$system.svg', width: size, height: size, colorFilter: ColorFilter.mode(tint, BlendMode.srcIn));
