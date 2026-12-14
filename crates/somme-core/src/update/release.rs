@@ -106,9 +106,10 @@ impl Release {
         self.assets.iter().find(|asset| asset.name == name)
     }
 
-    /// The zipped app. One app runs on both Apple chip and Intel Macs.
+    /// The zipped app, for Macs with Apple silicon. Up to 0.6.0 it was one
+    /// app for Apple silicon and Intel, named `macos-universal`.
     pub fn mac_zip(&self) -> String {
-        format!("Somme-{}-macos-universal.zip", self.version)
+        format!("Somme-{}-macos-arm64.zip", self.version)
     }
 }
 
@@ -221,7 +222,7 @@ mod tests {
         assert_eq!(release.asset("SHA256SUMS.sig"), None);
         // The page is Somme's own, whatever the answer says.
         assert_eq!(release.page(), "https://github.com/kahflane/Somme/releases/tag/v0.2.0");
-        assert_eq!(release.mac_zip(), "Somme-0.2.0-macos-universal.zip");
+        assert_eq!(release.mac_zip(), "Somme-0.2.0-macos-arm64.zip");
         assert_eq!(Release::parse(&release_json("v0.2.0", true, false)), None);
         assert_eq!(Release::parse(&release_json("v0.2.0", false, true)), None);
         assert_eq!(Release::parse(&release_json("nightly", false, false)), None);
