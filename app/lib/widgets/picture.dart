@@ -29,9 +29,18 @@ Future<Uint8List?> _fetch(Uri uri) async {
 /// A picture's bytes from the web, over a secure line only. Asked once, then
 /// kept. Null when it can't be read.
 Future<Uint8List?> fetchPicture(Uri uri) {
-  if (_pictures.length > 300) _pictures.clear();
-  return _pictures[uri] ??= _fetch(uri);
+  // Kept up to 300 pictures, or about 150 MB of them.
+  if (_pictures.length > 300 || _pictureBytes > 150 << 20) {
+    _pictures.clear();
+    _pictureBytes = 0;
+  }
+  return _pictures[uri] ??= _fetch(uri).then((bytes) {
+    _pictureBytes += bytes?.length ?? 0;
+    return bytes;
+  });
 }
+
+int _pictureBytes = 0;
 
 /// Whether bytes are a picture drawn with lines and shapes (SVG).
 bool looksDrawn(Uint8List bytes) {

@@ -2,7 +2,7 @@ name: somme
 description: "Somme: a native SSH client and terminal."
 publish_to: 'none'
 
-version: 0.4.0+1
+version: 0.5.0+1
 
 environment:
   sdk: ^3.11.4
@@ -29,6 +29,8 @@ dependencies:
   desktop_drop: ^0.8.4
 
 dev_dependencies:
+  # The memory test counts what is alive through the Dart VM.
+  vm_service: ^15.0.0
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0

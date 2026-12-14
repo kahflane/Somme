@@ -30,14 +30,20 @@ const SHOWN_RUNS: usize = 20;
 const KINDS: &[&str] = &["command", "local", "copy", "if", "wait", "ask", "notify", "http", "tls", "dns", "decide", "write", "agent"];
 
 struct Live {
-    /// Runs this session has seen, by run id.
+    /// Runs this session has seen, by run id: the running ones, and the last
+    /// few that ended. Older ones are read from disk.
     runs: HashMap<String, RunRecord>,
+    /// Runs that ended, oldest first.
+    ended: std::collections::VecDeque<String>,
     /// The newest run of each automation, by automation id.
     latest: BTreeMap<String, RunRecord>,
 }
 
 static RUNNER: Mutex<Option<Arc<Runner>>> = Mutex::new(None);
 static LIVE: Mutex<Option<Live>> = Mutex::new(None);
+
+/// How many runs that ended are kept in memory, the rest being on disk.
+const KEPT_ENDED: usize = 20;
 static SINK: Mutex<Option<StreamSink<AutosEvent>>> = Mutex::new(None);
 
 pub enum AutosEvent {
@@ -76,7 +82,7 @@ pub fn start(app: &state::App) {
     let (banner, mut banners) = mpsc::unbounded();
     let made = Runner::new(app.services.clone(), Some(updates), Some(asks), Some(notes), Some(banner));
     runner::share(made.clone());
-    *LIVE.lock() = Some(Live { runs: HashMap::new(), latest: made.history().latest() });
+    *LIVE.lock() = Some(Live { runs: HashMap::new(), ended: Default::default(), latest: made.history().latest() });
     // Another Somme holds the lock and runs the schedules.
     if somme_core::mcp::holds_lock() {
         runtime::handle().spawn(scheduler::run(made.clone()));
@@ -96,6 +102,16 @@ pub fn start(app: &state::App) {
                         if let Some(record) = live.runs.get_mut(&run) {
                             record.apply(&event);
                             live.latest.insert(record.head.automation_id.clone(), record.clone());
+                            // An automation on a schedule runs all day: only the
+                            // last runs that ended stay here.
+                            if record.ended.is_some() && !live.ended.contains(&run) {
+                                live.ended.push_back(run);
+                                while live.ended.len() > KEPT_ENDED {
+                                    if let Some(old) = live.ended.pop_front() {
+                                        live.runs.remove(&old);
+                                    }
+                                }
+                            }
                         }
                     }
                 }

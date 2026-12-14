@@ -120,6 +120,13 @@ class _MarkdownPreviewState extends State<MarkdownPreview> {
       return;
     }
     if (!mounted || run != _run) return;
+    // Pictures of diagrams no longer in the text go: typing in a diagram
+    // makes a new one with each change.
+    final shown = {
+      for (final block in doc.blocks)
+        if (block.kind == ed.MdKind.mermaid) block.text,
+    };
+    _diagrams.removeWhere((key, _) => !shown.contains(key.$1));
     setState(() {
       _doc = doc;
       _docText = text;

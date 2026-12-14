@@ -104,6 +104,9 @@ impl Block {
             lines: screen.max(1),
             ..size
         });
+        // The grid keeps room for a thousand more rows once its history
+        // grows: a finished block will not grow, so that room goes.
+        self.term.grid_mut().truncate();
         self.refresh_rows();
     }
 
@@ -115,6 +118,7 @@ impl Block {
         }
         let lines = self.term.grid().screen_lines();
         self.term.resize(GridSize { lines, ..size });
+        self.term.grid_mut().truncate();
         self.refresh_rows();
     }
 
@@ -516,6 +520,28 @@ mod tests {
         assert_eq!(b.rows(), 60);
         assert!(b.output_text().starts_with("line 0\nline 1\n"));
         assert!(b.output_text().ends_with("line 59"));
+    }
+
+    #[test]
+    fn history_is_kept_up_to_the_scrollback_setting() {
+        let text: String = (0..40).map(|i| format!("line {i}\r\n")).collect();
+        let mut blocks = crate::terminal::session::Blocks::default();
+        for _ in 0..5 {
+            let mut b = block(text.as_bytes());
+            b.finish(0, GridSize::default());
+            blocks.list.push(b);
+        }
+        // A running one is never let go.
+        blocks.list.push(block(b"still going\r\n"));
+        // Five finished blocks of 40 rows; room for 100 keeps the newest two.
+        assert!(blocks.trim(100));
+        assert_eq!(blocks.list.len(), 3);
+        assert!(blocks.list.last().is_some_and(Block::is_live));
+        // Under the limit nothing goes.
+        assert!(!blocks.trim(100));
+        // However small the limit, the newest finished block stays.
+        assert!(blocks.trim(1));
+        assert_eq!(blocks.list.len(), 2);
     }
 
     #[test]

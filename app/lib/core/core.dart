@@ -683,7 +683,10 @@ class Workspace extends ChangeNotifier {
     }
     final tab = EditorTab();
     final shown = await openInEditor(tab.group, path: path, disk: disk, place: place, line: line, quiet: quiet, inside: inside);
-    if (!shown || tab.group.isEmpty) return tab.dispose();
+    if (!shown || tab.group.isEmpty) {
+      tab.dispose();
+      return _diskFreed(disk);
+    }
     _addEditor(tab, front: front);
   }
 
@@ -862,11 +865,15 @@ class Workspace extends ChangeNotifier {
       core.notes.show(sayError(e), bad: true);
       return;
     }
-    if (!tabs.contains(tab)) return;
+    // A server's files the open did not use are let go of.
+    if (!tabs.contains(tab)) return _diskFreed(disk);
     final group = tab.openEditor()..onDiskFree = _diskFreed;
     final shown = await openInEditor(group, path: path, disk: disk, place: from.local ? null : from.label, line: line);
-    if (tab.editor != group) return;
-    if (group.isEmpty) return tab.closeEditor();
+    if (tab.editor != group) return _diskFreed(disk);
+    if (group.isEmpty) {
+      tab.closeEditor();
+      return _diskFreed(disk);
+    }
     // A file opened in an editor that was put away brings it back.
     if (shown && tab.editorShow == EditorShow.minimized) tab.showEditor(EditorShow.beside);
     if (shown) notifyListeners();
@@ -875,6 +882,8 @@ class Workspace extends ChangeNotifier {
   /// The last file from a server was closed in one editor. When no other
   /// editor shows a file from it, the core lets go of the server.
   void _diskFreed(int disk) {
+    // This computer's disk is never let go of.
+    if (disk == 0) return;
     final used = editors.any((group) => group.files.any((file) => file.disk == disk));
     if (!used) ed.editorDiskClose(disk: disk);
   }

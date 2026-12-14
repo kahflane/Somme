@@ -10,6 +10,7 @@ use std::io::{BufRead as _, BufReader, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::atomic::{AtomicI64, Ordering};
+use std::time::{Duration, Instant};
 use std::sync::{Arc, mpsc};
 
 use anyhow::{Result, anyhow};
@@ -264,6 +265,20 @@ pub fn server_for(found: &Found, root: &Path) -> Result<Arc<Client>, String> {
     Ok(client)
 }
 
+/// How long a server with no file open is kept, for the next file of its
+/// project. Then it stops, and its memory goes back: language servers often
+/// hold hundreds of megabytes.
+const IDLE: Duration = Duration::from_secs(180);
+
+/// Stops the servers that have had no file open for [`IDLE`].
+fn stop_idle() {
+    let mut servers = SERVERS.lock();
+    if let Some(servers) = servers.as_mut() {
+        // A server dropped here is stopped by its Drop.
+        servers.retain(|_, client| !matches!(*client.idle_since.lock(), Some(at) if at.elapsed() >= IDLE));
+    }
+}
+
 /// Stops every server, when the app quits.
 pub fn stop_all() {
     let servers = SERVERS.lock().take();
@@ -300,6 +315,8 @@ pub struct Client {
     shared: Arc<Mutex<Shared>>,
     docs: Mutex<HashMap<String, Doc>>,
     child: Mutex<Child>,
+    /// Since when no file has been open with this server.
+    idle_since: Mutex<Option<Instant>>,
 }
 
 impl Drop for Client {
@@ -358,6 +375,7 @@ impl Client {
             shared,
             docs: Mutex::default(),
             child: Mutex::new(child),
+            idle_since: Mutex::new(None),
         });
 
         let root_uri = file_uri(root);
@@ -474,6 +492,7 @@ impl Client {
             synced: text.to_owned(),
         };
         self.docs.lock().insert(uri.to_owned(), doc);
+        *self.idle_since.lock() = None;
     }
 
     /// Sends the file's text when it changed since the server last saw it.
@@ -518,6 +537,14 @@ impl Client {
     pub fn close(&self, uri: &str) {
         if self.docs.lock().remove(uri).is_some() {
             self.notify("textDocument/didClose", json!({ "textDocument": { "uri": uri } }));
+        }
+        // Its last file closed: it stops after a while, unless another opens.
+        if self.docs.lock().is_empty() {
+            *self.idle_since.lock() = Some(Instant::now());
+            std::thread::spawn(|| {
+                std::thread::sleep(IDLE + Duration::from_secs(1));
+                stop_idle();
+            });
         }
     }
 }

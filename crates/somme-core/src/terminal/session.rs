@@ -150,6 +150,24 @@ impl Blocks {
     fn live_mut(&mut self) -> Option<&mut Block> {
         self.list.last_mut().filter(|block| block.is_live())
     }
+
+    /// Lets go of the oldest finished blocks while the finished ones hold
+    /// more than `limit` rows: the session keeps as much history as the
+    /// scrollback setting says, as a terminal does. True when any went.
+    pub fn trim(&mut self, limit: usize) -> bool {
+        let mut kept: usize = self.list.iter().filter(|block| !block.is_live()).map(Block::rows).sum();
+        let mut gone = 0;
+        // The newest finished block always stays, however big.
+        while kept > limit && gone + 1 < self.list.iter().filter(|block| !block.is_live()).count() {
+            kept -= self.list[gone].rows();
+            gone += 1;
+        }
+        if gone == 0 {
+            return false;
+        }
+        self.list.drain(..gone);
+        true
+    }
 }
 
 enum Output {
@@ -734,6 +752,7 @@ impl State {
         let size = self.size;
         let fresh = self.new_block_term();
         let keep_history = self.settings.read(|s| s.keep_history);
+        let history = self.settings.read(|s| s.scrollback_lines).max(1_000);
         let Some(blocks) = self.blocks.as_mut() else { return };
         match mark {
             Mark::Prompt { exit, cwd } => {
@@ -756,6 +775,10 @@ impl State {
                         self.layout_epoch += 1;
                         self.selected = None;
                         self.selected_all = false;
+                    } else if blocks.trim(history) {
+                        // The oldest output went: the view lays out again.
+                        self.layout_epoch += 1;
+                        self.selected = None;
                     }
                 }
                 blocks.pending = None;

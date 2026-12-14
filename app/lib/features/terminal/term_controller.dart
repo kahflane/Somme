@@ -204,6 +204,10 @@ class TermController extends ChangeNotifier {
   bool _disposed = false;
   final Map<int, _Screen> _screens = {};
 
+  /// How many blocks' rows are kept read: enough for a screenful and some
+  /// scrolling, not every command the shell ever ran.
+  static const _keptScreens = 24;
+
   /// Bumped when terminal colors or the font change: every kept row is old.
   int _look = 0;
 
@@ -281,7 +285,13 @@ class TermController extends ChangeNotifier {
     final done = block != null && this.block(block)?.phase == rs.BlockPhase.done;
     // A finished block never changes. A live screen may, with every change.
     final stamp = done ? -1 : f.generation;
-    final screen = _screens.putIfAbsent(block ?? -1, _Screen.new);
+    // The screens read last are kept, the newest last: an old block's rows
+    // are read again if it is scrolled back to.
+    final screen = _screens.remove(block ?? -1) ?? _Screen();
+    _screens[block ?? -1] = screen;
+    while (_screens.length > _keptScreens) {
+      _screens.remove(_screens.keys.first);
+    }
     if (screen.stamp != stamp || screen.look != _look) {
       screen.rows.clear();
       screen.stamp = stamp;

@@ -287,6 +287,13 @@ class Board extends ChangeNotifier {
     return id;
   }
 
+  /// Lets go of the bytes of pictures nothing on the board shows now. Their
+  /// base64 stays, for undo to bring them back.
+  void _prunePictures() {
+    final used = {for (final item in _items) ?item.src};
+    _bytes.removeWhere((id, _) => !used.contains(id));
+  }
+
   /// The pictures these things use.
   Map<String, String> assetsFor(Iterable<BoardItem> things) {
     final out = <String, String>{};
@@ -400,7 +407,14 @@ class Board extends ChangeNotifier {
     }
     _history.removeRange(_at + 1, _history.length);
     _history.add(now);
-    if (_history.length > 200) _history.removeAt(0);
+    // At most 200 steps back, and no more than about 40 MB of them: a board
+    // of many drawn lines makes big steps.
+    var size = _history.fold<int>(0, (sum, step) => sum + step.length);
+    while (_history.length > 1 && (_history.length > 200 || size > 20 * 1024 * 1024)) {
+      size -= _history.first.length;
+      _history.removeAt(0);
+    }
+    _prunePictures();
     _at = _history.length - 1;
     notifyListeners();
   }
