@@ -1603,8 +1603,12 @@ class _TabChipState extends State<_TabChip> {
       }
     }
 
-    // Whether a tab that can close is on that side: pinned ones stay.
-    final left = work.tabs.take(here).any((t) => !t.pinned), right = work.tabs.skip(here + 1).any((t) => !t.pinned);
+    // The tabs are a list grouped by folder, so closing goes by the group,
+    // not by a side. Pinned tabs stay.
+    final group = _TabListState._groupOf(tab);
+    bool inGroup(int i) => _TabListState._groupOf(work.tabs[i]).key == group.key;
+    final others = work.tabs.indexed.any((e) => e.$1 != here && !e.$2.pinned);
+    final grouped = work.tabs.indexed.where((e) => inGroup(e.$1)).length > 1;
     showPopMenu(
       context,
       at: at,
@@ -1632,10 +1636,9 @@ class _TabChipState extends State<_TabChip> {
         ],
         MenuEntry.divider,
         MenuEntry('Close Tab', icon: LucideIcons.x, hint: os.appShortcutMoreLabel('W'), onTap: () => askToClose(context, tab)),
-        MenuEntry('Close Other Tabs', onTap: left || right ? () => closeWhere((i) => i != here) : null),
-        MenuEntry('Close Tabs to the Left', onTap: left ? () => closeWhere((i) => i < here) : null),
-        MenuEntry('Close Tabs to the Right', onTap: right ? () => closeWhere((i) => i > here) : null),
-        MenuEntry('Close All Tabs', onTap: left || right || !tab.pinned ? () => closeWhere((_) => true) : null),
+        MenuEntry('Close Other Tabs', onTap: others ? () => closeWhere((i) => i != here) : null),
+        if (grouped) MenuEntry('Close Tabs in “${group.name}”', onTap: () => closeWhere(inGroup)),
+        MenuEntry('Close All Tabs', onTap: others || !tab.pinned ? () => closeWhere((_) => true) : null),
       ],
     );
   }

@@ -74,6 +74,13 @@ class BoardViewState extends State<BoardView> {
   /// Files dragged over the board.
   bool _dropOver = false;
 
+  /// Whether the map of the whole board shows. It is remembered.
+  bool get _mapOn => core.settings['boardMap'] != false;
+  void _toggleMap() {
+    core.settings.set({'boardMap': !_mapOn});
+    setState(() {});
+  }
+
   /// Where the AI box is, on the board, and what it is about.
   Offset? _aiAt;
   Set<String> _aiAbout = {};
@@ -926,6 +933,7 @@ class BoardViewState extends State<BoardView> {
       }),
       LogicalKeyboardKey.f2 when _single != null => handled(() => _startEditing(_single!)),
       LogicalKeyboardKey.slash when !cmd => handled(openAi),
+      LogicalKeyboardKey.keyM when shift && !cmd => handled(_toggleMap),
       _ => false,
     };
     if (done) return KeyEventResult.handled;
@@ -1396,10 +1404,36 @@ class BoardViewState extends State<BoardView> {
                   ),
                 ),
               ),
+              // The map of the whole board, over the zoom.
+              if (_mapOn && board.items.isNotEmpty)
+                Positioned(
+                  right: 14,
+                  bottom: 58,
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: Motion.medium,
+                    curve: Motion.easeOut,
+                    builder: (context, v, c) => Opacity(
+                      opacity: v,
+                      child: Transform.translate(offset: Offset(0, 6 * (1 - v)), child: c),
+                    ),
+                    child: MiniMap(
+                      board: board,
+                      look: look,
+                      seen: Rect.fromLTWH(board.view.dx, board.view.dy, _size.width / board.zoom, _size.height / board.zoom),
+                      onJump: (at) {
+                        board.view = at - Offset(_size.width / 2, _size.height / 2) / board.zoom;
+                        board.touch();
+                      },
+                    ),
+                  ),
+                ),
               Positioned(
                 right: 14,
                 bottom: 14,
                 child: ZoomControl(
+                  mapOn: _mapOn,
+                  onMap: _toggleMap,
                   zoom: board.zoom,
                   onZoom: (z) => zoomAt(Offset(_size.width / 2, _size.height / 2), z),
                   onFit: fit,

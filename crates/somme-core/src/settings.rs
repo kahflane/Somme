@@ -218,6 +218,8 @@ pub struct Settings {
     pub light_theme: String,
     /// Shows the snippets and themes panel next to terminals.
     pub side_panel: bool,
+    /// Shows the small map of the whole board in a board's corner.
+    pub board_map: bool,
     /// Terminals use the app theme's own colors. When off, `terminal_theme` is used.
     pub terminal_matches_theme: bool,
     pub font_family: String,
@@ -298,6 +300,7 @@ impl Default for Settings {
             dark_theme: "Somme Dark".to_owned(),
             light_theme: "Somme Light".to_owned(),
             side_panel: false,
+            board_map: true,
             terminal_matches_theme: true,
             font_family: crate::fonts::BUNDLED.to_owned(),
             font_everywhere: false,

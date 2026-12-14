@@ -410,9 +410,38 @@ void main() {
     await settle(tester, 600);
     expect(find.byType(Present), findsNothing);
 
-    step('the whole board');
+    step('the whole board, and its map');
     await key(LogicalKeyboardKey.digit1, shift: true);
     await settle(tester, 600);
     await shot(tester, 'b9-whole-board');
+    // The map in the corner: a click on it moves the view there.
+    expect(find.byType(MiniMap), findsOneWidget);
+    final mapBox = tester.getRect(find.byType(MiniMap));
+    final viewBefore = b.view;
+    await tester.tapAt(mapBox.topLeft + const Offset(14, 14));
+    await settle(tester, 300);
+    expect(b.view, isNot(viewBefore));
+    await shot(tester, 'b10-map-jump');
+    // Shift-M hides it, and shows it again; it is remembered.
+    await key(LogicalKeyboardKey.keyM, shift: true);
+    expect(find.byType(MiniMap), findsNothing);
+    expect(core.settings['boardMap'], isFalse);
+    await key(LogicalKeyboardKey.keyM, shift: true);
+    expect(find.byType(MiniMap), findsOneWidget);
+    expect(core.settings['boardMap'], isTrue);
+
+    step('the tab menu closes by group, not by side');
+    final row = find.text('plan').evaluate().map((e) => tester.getCenter(find.byWidget(e.widget))).firstWhere((p) => p.dx < 300);
+    final mouse2 = await tester.createGesture(kind: PointerDeviceKind.mouse, buttons: kSecondaryButton);
+    await mouse2.addPointer(location: row);
+    await mouse2.down(row);
+    await mouse2.up();
+    await mouse2.removePointer();
+    await waitFor(tester, find.text('Close Other Tabs'));
+    expect(find.text('Close Tabs to the Left'), findsNothing);
+    expect(find.text('Close Tabs to the Right'), findsNothing);
+    await shot(tester, 'b11-tab-menu');
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, 300);
   });
 }

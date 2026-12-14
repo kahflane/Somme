@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
@@ -234,10 +236,22 @@ class _WithMenu extends StatelessWidget {
 
 /// How big the board is drawn: smaller, the size, bigger, and fit.
 class ZoomControl extends StatelessWidget {
-  const ZoomControl({super.key, required this.zoom, required this.onZoom, required this.onFit, required this.onActual});
+  const ZoomControl({
+    super.key,
+    required this.zoom,
+    required this.onZoom,
+    required this.onFit,
+    required this.onActual,
+    required this.mapOn,
+    required this.onMap,
+  });
   final double zoom;
   final ValueChanged<double> onZoom;
   final VoidCallback onFit, onActual;
+
+  /// Whether the map of the whole board shows, and the switch for it.
+  final bool mapOn;
+  final VoidCallback onMap;
 
   @override
   Widget build(BuildContext context) {
@@ -268,6 +282,7 @@ class ZoomControl extends StatelessWidget {
           ),
           BarButton(icon: LucideIcons.plus, label: 'Bigger', size: 28, iconSize: 14, onTap: () => onZoom(zoom * 1.25)),
           BarButton(icon: LucideIcons.scan, label: 'Fit everything  (⇧1)', size: 28, iconSize: 14, onTap: onFit),
+          BarButton(icon: LucideIcons.map, label: '${mapOn ? 'Hide' : 'Show'} the map  (⇧M)', size: 28, iconSize: 14, on: mapOn, onTap: onMap),
         ],
       ),
     );
@@ -362,4 +377,150 @@ class PenBar extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The whole board, small: each thing in its own colour, and a box for
+/// what the view shows. A click or a drag on it moves the view there.
+class MiniMap extends StatelessWidget {
+  const MiniMap({super.key, required this.board, required this.seen, required this.look, required this.onJump});
+  final Board board;
+
+  /// What the view shows, on the board.
+  final Rect seen;
+  final BoardLook look;
+
+  /// Moves the view so this board point is in its middle.
+  final ValueChanged<Offset> onJump;
+
+  static const size = Size(208, 136);
+
+  /// The board points the map spans: everything on the board, and the
+  /// middle of the view, so it is clear where the view is even far away.
+  Rect get world {
+    final all = board.bounds;
+    final middle = Rect.fromCenter(center: seen.center, width: seen.width * .3, height: seen.height * .3);
+    final box = all == null ? seen : all.expandToInclude(middle);
+    return box.inflate(math.max(box.width, box.height) * .06);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    const pad = 6.0;
+    final inner = Size(size.width - pad * 2, size.height - pad * 2);
+    final w = world;
+    final scale = math.min(inner.width / w.width, inner.height / w.height);
+    // The map sits in the middle of its panel.
+    final offset = Offset((inner.width - w.width * scale) / 2, (inner.height - w.height * scale) / 2);
+    Offset toBoard(Offset local) => w.topLeft + (local - offset) / scale;
+    return Tooltip(
+      message: 'The whole board. Click or drag to go there.',
+      waitDuration: const Duration(milliseconds: 900),
+      child: GlassPanel(
+        radius: 11,
+        solid: true,
+        padding: const EdgeInsets.all(pad),
+        child: SizedBox.fromSize(
+          size: inner,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.move,
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onPanDown: (d) => onJump(toBoard(d.localPosition)),
+              onPanUpdate: (d) => onJump(toBoard(d.localPosition)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: CustomPaint(
+                  painter: _MapPainter(board: board, world: w, scale: scale, offset: offset, seen: seen, look: look, accent: t.accent),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MapPainter extends CustomPainter {
+  _MapPainter({
+    required this.board,
+    required this.world,
+    required this.scale,
+    required this.offset,
+    required this.seen,
+    required this.look,
+    required this.accent,
+  });
+  final Board board;
+  final Rect world, seen;
+  final double scale;
+  final Offset offset;
+  final BoardLook look;
+  final Color accent;
+
+  Rect _map(Rect r) => Rect.fromLTWH(offset.dx + (r.left - world.left) * scale, offset.dy + (r.top - world.top) * scale, r.width * scale, r.height * scale);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final soft = look.dark ? const Color(0x33FFFFFF) : const Color(0x22000000);
+    for (final item in board.items) {
+      if (item.kind == ItemKind.arrow || board.hiddenInMind(item)) continue;
+      final r = _map(item.rect);
+      // Too small to see is still a dot.
+      final box = Rect.fromCenter(center: r.center, width: math.max(r.width, 2), height: math.max(r.height, 2));
+      final round = RRect.fromRectAndRadius(box, Radius.circular(math.min(3, box.shortestSide / 3)));
+      switch (item.kind) {
+        case ItemKind.frame:
+          canvas.drawRRect(round, Paint()..color = look.frame.withValues(alpha: .9));
+          canvas.drawRRect(
+            round,
+            Paint()
+              ..color = soft
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1,
+          );
+        case ItemKind.pen:
+          final pts = Board.penPoints(item);
+          if (pts.length < 2) break;
+          final path = Path()..moveTo(_map(Rect.fromLTWH(pts.first.dx, pts.first.dy, 0, 0)).left, _map(Rect.fromLTWH(pts.first.dx, pts.first.dy, 0, 0)).top);
+          for (final p in pts.skip(1)) {
+            final m = _map(Rect.fromLTWH(p.dx, p.dy, 0, 0));
+            path.lineTo(m.left, m.top);
+          }
+          canvas.drawPath(
+            path,
+            Paint()
+              ..color = Color(item.stroke ?? 0xFFFF3B30).withValues(alpha: item.pen == 'marker' ? .4 : 1)
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 1.2,
+          );
+        case ItemKind.mind:
+          canvas.drawRRect(round, Paint()..color = Color(board.branchColor(item)).withValues(alpha: board.depthOf(item) == 0 ? 1 : .6));
+        case ItemKind.image:
+          canvas.drawRRect(round, Paint()..color = look.dark ? const Color(0xFF636366) : const Color(0xFFAEAEB2));
+        case ItemKind.text:
+          canvas.drawRRect(round, Paint()..color = look.ink.withValues(alpha: .35));
+        default:
+          final fill = look.fillOf(item);
+          canvas.drawRRect(round, Paint()..color = fill.a < .1 ? soft : fill);
+      }
+    }
+    // What the view shows.
+    final view = _map(seen).intersect(Offset.zero & size);
+    if (view.width > 0 && view.height > 0) {
+      final box = RRect.fromRectAndRadius(view, const Radius.circular(3));
+      canvas.drawRRect(box, Paint()..color = accent.withValues(alpha: .1));
+      canvas.drawRRect(
+        box,
+        Paint()
+          ..color = accent
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_MapPainter old) => true;
 }
