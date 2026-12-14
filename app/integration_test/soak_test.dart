@@ -4,7 +4,6 @@ import 'dart:isolate';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:somme/core/core.dart';
@@ -61,8 +60,8 @@ void main() {
 
     Future<void> runIn(TermController term, String command) async {
       final before = term.blocks.where((b) => !b.startup && b.phase == rs.BlockPhase.done).length;
-      await fill(tester, 'Run a command', command);
-      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      // Straight to the shell: an optimized build has no simulated keys.
+      rs.termRun(id: term.id, text: command);
       await waitUntil(
         tester,
         () => term.blocks.where((b) => !b.startup && b.phase == rs.BlockPhase.done).length > before && (term.frame?.atPrompt ?? false),
