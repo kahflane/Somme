@@ -158,6 +158,7 @@ async fn joined(dir: &Path, old_db: &Path, account_password: &str) -> (Arc<SqlRe
         url: None,
         enabled: false,
         previous: Some(old_db.to_owned()),
+        ..SyncConfig::default()
     }
     .save(&paths)
     .unwrap();

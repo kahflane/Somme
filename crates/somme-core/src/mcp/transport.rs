@@ -165,7 +165,15 @@ impl Listener {
             #[cfg(unix)]
             Listener::Unix { listener, owner } => {
                 let (stream, _) = listener.accept().await?;
-                if stream.peer_cred().map(|cred| cred.uid()).ok() != Some(*owner) {
+                // macOS can't say who it was once they have hung up.
+                let uid = match stream.peer_cred() {
+                    Ok(cred) => cred.uid(),
+                    Err(err) => {
+                        tracing::debug!(%err, "a caller left before they could be checked");
+                        return Ok(None);
+                    }
+                };
+                if uid != *owner {
                     tracing::warn!("refused an agent connection from another user");
                     return Ok(None);
                 }
@@ -180,6 +188,16 @@ impl Listener {
             }
         }
     }
+}
+
+/// Whether a Somme takes agents for the agents folder `dir` right now.
+pub fn taken(dir: &Path) -> bool {
+    #[cfg(unix)]
+    return std::os::unix::net::UnixStream::connect(dir.join(SOCKET)).is_ok();
+    #[cfg(not(unix))]
+    return read_endpoint(&dir.join(ENDPOINT)).is_some_and(|endpoint| {
+        std::net::TcpStream::connect_timeout(&([127, 0, 0, 1], endpoint.port).into(), Duration::from_millis(300)).is_ok()
+    });
 }
 
 /// Reaches the server for the agents folder `dir`, as the bridge does.

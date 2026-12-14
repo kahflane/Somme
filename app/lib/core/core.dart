@@ -161,6 +161,8 @@ class Core {
         library.reload();
         // Themes and fonts can arrive from another device too.
         unawaited(pullLook());
+        // So can other computers. Writes this one only when it is missing.
+        unawaited(devices.refresh());
       case api.AppEvent_SyncStatus(:final field0):
         sync.value = field0;
       case api.AppEvent_ForwardStopped(:final ruleId, :final reason):

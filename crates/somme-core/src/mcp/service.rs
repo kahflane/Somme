@@ -51,26 +51,58 @@ fn is_free(dir: &Path) -> bool {
 
 /// For the app, before it opens the database: takes `app.lock`, asking the
 /// worker to give it up if it has it. Gives up after a while, as when another
-/// copy of the app has it.
+/// copy of the app has it; then see [`keep_claiming`].
 pub fn claim(dir: &Path) -> Option<File> {
     make_private_dir(dir).ok()?;
     if let Ok(Some(file)) = try_lock(dir) {
         return Some(file);
     }
-    let asked = runtime::block_on(async {
+    let asked = ask_back(dir);
+    // A worker that is starting may not take agents yet.
+    let wait = if asked.is_some() { Duration::from_secs(10) } else { Duration::from_secs(3) };
+    let file = wait_for_lock(dir, wait);
+    drop(asked);
+    if file.is_none() {
+        tracing::warn!("another Somme keeps the agents");
+    }
+    file
+}
+
+/// For the app, when [`claim`] gave up: keeps asking in the background and
+/// hands over the lock once it has it.
+pub fn keep_claiming(dir: PathBuf, claimed: impl FnOnce(File) + Send + 'static) {
+    std::thread::spawn(move || {
+        loop {
+            let asked = ask_back(&dir);
+            if let Some(file) = wait_for_lock(&dir, Duration::from_secs(15)) {
+                drop(asked);
+                claimed(file);
+                return;
+            }
+        }
+    });
+}
+
+/// Asks the worker to give the agents back. The connection is the answer,
+/// kept open until the lock is free: macOS can't say who sent a request once
+/// they have hung up, so the worker would turn it away.
+fn ask_back(dir: &Path) -> Option<transport::Stream> {
+    runtime::block_on(async {
         tokio::time::timeout(Duration::from_secs(2), async {
             use tokio::io::AsyncWriteExt as _;
             let mut stream = transport::connect(dir).await.ok()?;
             stream.write_all(format!("{}\n", server::YIELD).as_bytes()).await.ok()?;
-            stream.flush().await.ok()
+            stream.flush().await.ok()?;
+            Some(stream)
         })
         .await
         .ok()
         .flatten()
-        .is_some()
-    });
-    // A worker that is starting may not take agents yet.
-    let wait = if asked { Duration::from_secs(10) } else { Duration::from_secs(3) };
+    })
+}
+
+/// Takes `app.lock` once it is free, looking until `wait` is up.
+fn wait_for_lock(dir: &Path, wait: Duration) -> Option<File> {
     let began = Instant::now();
     while began.elapsed() < wait {
         std::thread::sleep(Duration::from_millis(100));
@@ -79,7 +111,6 @@ pub fn claim(dir: &Path) -> Option<File> {
             return Some(file);
         }
     }
-    tracing::warn!("another Somme keeps the agents");
     None
 }
 
@@ -164,6 +195,11 @@ pub fn run_worker() -> i32 {
     let result = (|| {
         let (data_dir, dir) = paths()?;
         let Some(lock) = try_lock(&dir)? else { return Ok(BUSY) };
+        // The app is open but did not get the lock in time: it has the
+        // database, and takes the lock as soon as this lets go.
+        if transport::taken(&dir) {
+            return Ok(BUSY);
+        }
         runtime::init()?;
         runtime::block_on(serve(data_dir, dir))?;
         // Kept to here, past the database closing.
@@ -186,6 +222,11 @@ async fn serve(data_dir: PathBuf, dir: PathBuf) -> anyhow::Result<()> {
     let (backend_events, _) = mpsc::unbounded();
     let (agent_events, _) = mpsc::unbounded();
     let services = Arc::new(Services::build(backend_events).await?);
+    // Schedules must not run on the local stand-in, away from the user's data.
+    if services.sync_waiting() {
+        services.shutdown().await;
+        anyhow::bail!("another Somme has the synced database open");
+    }
     let _ = services.vault.status().await;
     // A test's own folder may come with its password.
     if crate::services::is_test_data_dir()
@@ -242,4 +283,69 @@ async fn serve(data_dir: PathBuf, dir: PathBuf) -> anyhow::Result<()> {
     }
     services.shutdown().await;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use tokio::io::AsyncBufReadExt as _;
+
+    use super::*;
+
+    /// A worker holding `app.lock` that lets go only when asked.
+    fn worker(dir: &Path) -> tokio::task::JoinHandle<()> {
+        let lock = try_lock(dir).unwrap().expect("the lock is free");
+        let (listener, _mark) = runtime::block_on(async { transport::Listener::bind(dir) }).unwrap();
+        runtime::handle().spawn(async move {
+            let _mark = _mark;
+            loop {
+                // Busy for a moment, as a real one is, so the caller may
+                // be done writing before this picks up.
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                let Some(incoming) = listener.accept().await.unwrap() else { continue };
+                let Some(stream) = incoming.admit().await else { continue };
+                let mut line = String::new();
+                let _ = tokio::io::BufReader::new(stream).read_line(&mut line).await;
+                if line.trim() == server::YIELD {
+                    drop(lock);
+                    return;
+                }
+            }
+        })
+    }
+
+    #[test]
+    fn the_app_takes_the_lock_back_from_the_worker() {
+        runtime::init().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let worker = worker(dir.path());
+        let began = Instant::now();
+        assert!(claim(dir.path()).is_some(), "the worker must hear the app and let go");
+        assert!(began.elapsed() < Duration::from_secs(5));
+        assert!(worker.is_finished());
+    }
+
+    #[test]
+    fn the_app_keeps_trying_until_the_lock_is_free() {
+        runtime::init().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let other = try_lock(dir.path()).unwrap().unwrap();
+        let (tell, told) = std::sync::mpsc::channel();
+        keep_claiming(dir.path().to_owned(), move |file| {
+            let _ = tell.send(file);
+        });
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(told.try_recv().is_err(), "it must wait while another holds it");
+        drop(other);
+        assert!(told.recv_timeout(Duration::from_secs(3)).is_ok());
+    }
+
+    #[test]
+    fn a_worker_leaves_the_database_to_an_open_app() {
+        runtime::init().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        assert!(!transport::taken(dir.path()));
+        let (listener, _mark) = runtime::block_on(async { transport::Listener::bind(dir.path()) }).unwrap();
+        assert!(transport::taken(dir.path()));
+        drop(listener);
+    }
 }

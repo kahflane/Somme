@@ -351,6 +351,18 @@ impl Services {
         self.sync_gateway.start(self.publisher.clone());
     }
 
+    /// Tries to open the synced database again now, as when another Somme
+    /// just let go of it.
+    pub fn retry_sync(&self) {
+        self.sync_gateway.retry_soon();
+    }
+
+    /// Whether sync is set up but its database did not open, as when another
+    /// Somme has it.
+    pub fn sync_waiting(&self) -> bool {
+        self.sync_gateway.waiting()
+    }
+
     pub async fn shutdown(&self) {
         self.sessions.close_all().await;
         self.forwards.stop_all().await;

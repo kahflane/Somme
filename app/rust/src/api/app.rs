@@ -171,7 +171,7 @@ pub async fn start(test_dir: Option<String>) -> Result<StartInfo, ApiError> {
             somme_core::services::use_test_folder(std::path::PathBuf::from(dir));
         }
         // Before the database opens, so only one Somme has it.
-        let _ = runtime::handle().spawn_blocking(somme_core::mcp::claim).await;
+        let claimed = runtime::handle().spawn_blocking(somme_core::mcp::claim).await.unwrap_or(false);
         let services = Arc::new(match test_dir {
             Some(dir) => run(Services::build_at(std::path::PathBuf::from(dir), true, events_tx)).await?,
             None => run(Services::build(events_tx)).await?,
@@ -189,6 +189,16 @@ pub async fn start(test_dir: Option<String>) -> Result<StartInfo, ApiError> {
                 super::automations::start(app);
                 super::update::start(app);
                 super::voice::start(app);
+            }
+            // The background service kept the database: take it over once
+            // it lets go, so sync and the schedules start here then.
+            if !claimed {
+                somme_core::mcp::keep_claiming(|| {
+                    if let Ok(app) = state::app() {
+                        app.services.retry_sync();
+                    }
+                    super::automations::run_schedules();
+                });
             }
         }
     }

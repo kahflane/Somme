@@ -48,6 +48,11 @@ pub struct SyncConfig {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub previous: Option<PathBuf>,
+    /// When the synced database last opened here, in ms. The local database
+    /// is only written to while it can't open, so its rows changed after
+    /// this were saved then, and go over the next time it opens.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub opened_at: Option<i64>,
 }
 
 impl SyncConfig {

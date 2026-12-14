@@ -72,6 +72,15 @@ fn invalid(message: impl Into<String>) -> ApiError {
 /// The stop of the agent that uses the screen now.
 static SCREEN_STOP: Mutex<Option<Arc<std::sync::atomic::AtomicBool>>> = Mutex::new(None);
 
+/// Starts the schedules here, once this app takes them from the background
+/// service after starting.
+#[frb(ignore)]
+pub(crate) fn run_schedules() {
+    if let Some(runner) = RUNNER.lock().clone() {
+        runtime::handle().spawn(scheduler::run(runner));
+    }
+}
+
 /// Starts the runner, and the schedules when this Somme is the one that
 /// runs them. Called once, when the app starts.
 #[frb(ignore)]

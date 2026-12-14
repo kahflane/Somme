@@ -135,11 +135,24 @@ pub fn holds_lock() -> bool {
 
 /// Takes the agents from the background service, if it has them, so only one
 /// Somme opens the database. Call before the database opens.
-pub fn claim() {
-    let Ok(data_dir) = crate::services::data_dir() else { return };
-    if let Some(lock) = service::claim(&dir(&data_dir)) {
-        let _ = APP_LOCK.set(lock);
+/// Whether it got it.
+pub fn claim() -> bool {
+    let Ok(data_dir) = crate::services::data_dir() else { return true };
+    match service::claim(&dir(&data_dir)) {
+        Some(lock) => APP_LOCK.set(lock).is_ok(),
+        None => false,
     }
+}
+
+/// When [`claim`] gave up: keeps trying in the background, and calls
+/// `claimed` once this app holds the lock.
+pub fn keep_claiming(claimed: impl FnOnce() + Send + 'static) {
+    let Ok(data_dir) = crate::services::data_dir() else { return };
+    service::keep_claiming(dir(&data_dir), move |lock| {
+        if APP_LOCK.set(lock).is_ok() {
+            claimed();
+        }
+    });
 }
 
 impl Agents {

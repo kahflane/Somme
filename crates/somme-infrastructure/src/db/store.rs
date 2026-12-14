@@ -129,6 +129,65 @@ impl Backend {
         }
         Ok(copied)
     }
+
+    /// Brings over the rows `source` changed after `since` (ms) that are newer
+    /// than the ones here. For a local database written to while this synced
+    /// one could not open. Brings nothing when the two hold different vaults,
+    /// since sealed values from one do not open with the other.
+    pub async fn copy_changes_from(&self, source: &Connection, since: i64) -> Result<u64, StoreError> {
+        if vault_of(source).await? != vault_of(&self.conn).await? {
+            return Ok(0);
+        }
+        let mut copied = 0;
+        for table in DATA_TABLES.iter().filter(|table| **table != "vault_meta") {
+            let dated = if *table == "known_hosts" { "created_at" } else { "updated_at" };
+            let mut rows = source
+                .query(format!("SELECT * FROM {table} WHERE {dated} > ?"), vec![Value::Integer(since)])
+                .await?;
+            let columns = rows.column_names();
+            let (Some(id_at), Some(dated_at)) = (
+                columns.iter().position(|c| c == "id"),
+                columns.iter().position(|c| c == dated),
+            ) else {
+                continue;
+            };
+            let placeholders = vec!["?"; columns.len()].join(", ");
+            let sql = format!("INSERT OR REPLACE INTO {table} ({}) VALUES ({placeholders})", columns.join(", "));
+            while let Some(row) = rows.next().await? {
+                let values = (0..row.column_count())
+                    .map(|i| row.get_value(i))
+                    .collect::<Result<Vec<Value>, _>>()?;
+                // The list of computers holds every computer in one row, and
+                // each writes itself back in when it is missing.
+                if *table == "preferences" && values[id_at] == Value::Text("devices".into()) {
+                    continue;
+                }
+                let changed = values[dated_at].as_integer().copied().unwrap_or(0);
+                let mut here = self
+                    .conn
+                    .query(format!("SELECT {dated} FROM {table} WHERE id = ?"), vec![values[id_at].clone()])
+                    .await?;
+                if let Some(mine) = here.next().await?
+                    && mine.get_value(0)?.as_integer().copied().unwrap_or(0) >= changed
+                {
+                    continue;
+                }
+                copied += self.conn.execute(&sql, values).await?;
+            }
+        }
+        Ok(copied)
+    }
+}
+
+/// The vault a database holds, if any.
+async fn vault_of(conn: &Connection) -> Result<Option<(String, String)>, StoreError> {
+    let mut rows = conn.query("SELECT id, salt FROM vault_meta ORDER BY id LIMIT 1", ()).await?;
+    let Some(row) = rows.next().await? else { return Ok(None) };
+    let text = |value: Value| match value {
+        Value::Text(text) => text,
+        _ => String::new(),
+    };
+    Ok(Some((text(row.get_value(0)?), text(row.get_value(1)?))))
 }
 
 fn path_str(path: &Path) -> Result<String, StoreError> {
@@ -190,5 +249,81 @@ impl Store {
 
     pub async fn changed(&self) {
         self.changed.notified().await;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    async fn database(dir: &Path, name: &str, salt: &str) -> Backend {
+        let db = Backend::open_local(&dir.join(name)).await.unwrap();
+        db.conn()
+            .execute(
+                "INSERT INTO vault_meta (id, salt, check_blob, created_at) VALUES ('vault', ?, 'check', 1)",
+                vec![Value::Text(salt.into())],
+            )
+            .await
+            .unwrap();
+        db
+    }
+
+    async fn set(db: &Backend, id: &str, value: &str, at: i64) {
+        db.conn()
+            .execute(
+                "INSERT OR REPLACE INTO preferences (id, value, updated_at) VALUES (?, ?, ?)",
+                vec![Value::Text(id.into()), Value::Text(value.into()), Value::Integer(at)],
+            )
+            .await
+            .unwrap();
+    }
+
+    async fn get(db: &Backend, id: &str) -> Option<String> {
+        let mut rows = db
+            .conn()
+            .query("SELECT value FROM preferences WHERE id = ?", vec![Value::Text(id.into())])
+            .await
+            .unwrap();
+        let row = rows.next().await.unwrap()?;
+        match row.get_value(0).unwrap() {
+            Value::Text(text) => Some(text),
+            _ => None,
+        }
+    }
+
+    #[tokio::test]
+    async fn only_what_changed_since_and_is_newer_goes_over() {
+        let dir = tempfile::tempdir().unwrap();
+        let synced = database(dir.path(), "synced.db", "salt").await;
+        let local = database(dir.path(), "local.db", "salt").await;
+        set(&synced, "look", "light", 100).await;
+        set(&synced, "font", "mono", 500).await;
+        set(&synced, "devices", "{\"other\":{}}", 100).await;
+        // Saved while the synced database could not open, after 200.
+        set(&local, "look", "dark", 300).await;
+        set(&local, "font", "serif", 300).await;
+        set(&local, "new", "yes", 300).await;
+        set(&local, "devices", "{\"me\":{}}", 300).await;
+        // From before, already dealt with.
+        set(&local, "old", "stale", 150).await;
+
+        let copied = synced.copy_changes_from(local.conn(), 200).await.unwrap();
+
+        assert_eq!(copied, 2);
+        assert_eq!(get(&synced, "look").await.as_deref(), Some("dark"));
+        assert_eq!(get(&synced, "font").await.as_deref(), Some("mono"), "the newer one stays");
+        assert_eq!(get(&synced, "new").await.as_deref(), Some("yes"));
+        assert_eq!(get(&synced, "old").await, None);
+        assert_eq!(get(&synced, "devices").await.as_deref(), Some("{\"other\":{}}"), "the list of computers is not replaced");
+    }
+
+    #[tokio::test]
+    async fn nothing_goes_over_between_different_vaults() {
+        let dir = tempfile::tempdir().unwrap();
+        let synced = database(dir.path(), "synced.db", "one").await;
+        let local = database(dir.path(), "local.db", "two").await;
+        set(&local, "look", "dark", 300).await;
+        assert_eq!(synced.copy_changes_from(local.conn(), 200).await.unwrap(), 0);
+        assert_eq!(get(&synced, "look").await, None);
     }
 }
