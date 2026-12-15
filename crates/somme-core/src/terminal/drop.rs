@@ -54,10 +54,11 @@ fn word(text: &str, windows: bool) -> Option<String> {
     }
     if windows {
         // Somme's Windows terminals run PowerShell, but a drop can land in cmd
-        // started from it. Double quotes keep & | < > ^ in both. Names can't
-        // hold ", but cmd still expands %…% inside, PowerShell expands $… and
-        // `…, and PowerShell ends a string at a curly double quote too.
-        let unsafe_signs = ['%', '$', '`', '\u{201C}', '\u{201D}', '\u{201E}', '\u{201F}'];
+        // started from it. Double quotes keep & | < > ^ in both. A " would
+        // end them (Windows names can't hold one, but don't count on it), cmd
+        // still expands %…% inside, PowerShell expands $… and `…, and
+        // PowerShell ends a string at a curly double quote too.
+        let unsafe_signs = ['"', '%', '$', '`', '\u{201C}', '\u{201D}', '\u{201E}', '\u{201F}'];
         (!text.contains(unsafe_signs)).then(|| format!("\"{text}\""))
     } else {
         Some(complete::escape(text))
@@ -107,7 +108,7 @@ mod tests {
         // Ctrl-U and Enter would wipe the line and run the rest.
         assert_eq!(word("/tmp/x\u{15}rm -rf ~\r", false), None);
         assert_eq!(word("/tmp/line\nbreak", false), None);
-        for name in [r"C:\$(calc)", r"C:\%PATH%", r"C:\`calc`", "C:\\a\u{201C}; calc; \u{201D}b"] {
+        for name in [r"C:\$(calc)", r"C:\%PATH%", r"C:\`calc`", "C:\\a\u{201C}; calc; \u{201D}b", "C:\\a\"; calc; \"b"] {
             assert_eq!(word(name, true), None, "{name}");
         }
     }
