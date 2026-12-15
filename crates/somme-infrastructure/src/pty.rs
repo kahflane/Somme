@@ -328,7 +328,10 @@ mod tests {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(100));
             }
-            panic!("waited 60 s for {what:?} in {:?}", text());
+            // Exits rather than panics: closing a pseudo console with its
+            // shell still running can hang, and the test with it.
+            eprintln!("waited 60 s for {what:?} in {:?}", text());
+            std::process::exit(101);
         };
         let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let dir = std::env::temp_dir();
@@ -348,5 +351,6 @@ mod tests {
         runtime.block_on(term.write(b"cmd /c exit 3\r")).unwrap();
         wait(";A;3;");
         runtime.block_on(term.close());
+        eprintln!("PowerShell sent: {:?}", text());
     }
 }
