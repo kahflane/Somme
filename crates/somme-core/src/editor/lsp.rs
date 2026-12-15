@@ -25,6 +25,7 @@ use tokio::sync::oneshot;
 use crate::editor::complete;
 use crate::editor::language::Language;
 use crate::editor::servers::{self, Package};
+use crate::no_window::NoWindow as _;
 use crate::runtime;
 
 /// The name servers know the app by.
@@ -337,7 +338,7 @@ impl Client {
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
-        no_window(&mut command);
+        command.no_window();
         let mut child = command.spawn().map_err(|err| anyhow!("Could not start {}: {err}", program.display()))?;
         let (stdin, stdout, stderr) = (
             child.stdin.take().expect("piped stdin"),
@@ -918,18 +919,6 @@ fn read_message(reader: &mut impl std::io::BufRead) -> Option<Value> {
     }
 }
 
-/// Keeps Windows from opening a console window for a program with none.
-fn no_window(command: &mut Command) {
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt as _;
-        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(CREATE_NO_WINDOW);
-    }
-    #[cfg(not(windows))]
-    let _ = command;
-}
-
 /// Folders to look for servers in: the shell's PATH, then the app's, then common
 /// install places a GUI app does not get on its PATH.
 pub fn search_path(shell_path: Option<&str>) -> String {
@@ -970,7 +959,7 @@ fn through_rustup(name: &str, program: PathBuf, search: &str, root: &Path) -> Re
         .env("RUSTUP_AUTO_INSTALL", "0")
         .stdin(Stdio::null())
         .stderr(Stdio::null());
-    no_window(&mut which);
+    which.no_window();
     if root.is_dir() {
         which.current_dir(root);
     }

@@ -13,6 +13,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use parking_lot::Mutex;
 
 use crate::download::{self, Pinned};
+use crate::no_window::NoWindow as _;
 use crate::runtime;
 
 /// A Node.js build for one kind of computer.
@@ -283,6 +284,7 @@ fn unpack(archive: &Path, dir: &Path, folder: &str) -> Result<(), String> {
         ["/usr/bin/tar", "/bin/tar"].into_iter().map(PathBuf::from).find(|tar| tar.is_file()).unwrap_or("tar".into())
     };
     let output = Command::new(tar)
+        .no_window()
         .arg(if cfg!(windows) { "-xf" } else { "-xzf" })
         .arg(archive)
         .arg("-C")
@@ -322,6 +324,7 @@ fn npm_install(dir: &Path, node_dir: &Path, package: &Package, target: &Path) ->
     )
     .map_err(|err| err.to_string())?;
     let output = Command::new(node_program(node_dir))
+        .no_window()
         .arg(npm_cli(node_dir))
         .arg("ci")
         .arg("--prefix")

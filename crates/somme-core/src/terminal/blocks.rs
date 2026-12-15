@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::no_window::NoWindow as _;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -249,6 +251,7 @@ fn git(dir: &Path, args: &[&str]) -> Option<String> {
 /// Git in `dir`, ready for arguments.
 fn git_command(dir: &Path) -> Option<Command> {
     let mut command = Command::new(git_program()?);
+    command.no_window();
     // A repo's own config can name programs for git to run. Turn off the ones
     // these lookups could reach, so opening a folder never runs its code.
     // Checking signatures runs the gpg programs; Somme never signs anything.
