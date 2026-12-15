@@ -172,14 +172,21 @@ fn powershell() -> PathBuf {
     root.join(r"System32\WindowsPowerShell\v1.0\powershell.exe")
 }
 
-/// Starts the script on its own, with no window, so it outlives Somme.
-/// Somme must quit next. `start` is the Somme it opens afterwards.
-pub(super) fn start(swap: &Swap, start: &Path, reopen: bool) -> anyhow::Result<std::process::Child> {
+/// PowerShell, set to run the script.
+fn command(swap: &Swap, start: &Path, reopen: bool) -> anyhow::Result<std::process::Command> {
     let text = script(swap, start, reopen).context("Somme's folders have names the installer can't use.")?;
     let mut command = std::process::Command::new(powershell());
     command
         .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand"])
-        .arg(encoded(&text))
+        .arg(encoded(&text));
+    Ok(command)
+}
+
+/// Starts the script on its own, with no window, so it outlives Somme.
+/// Somme must quit next. `start` is the Somme it opens afterwards.
+pub(super) fn start(swap: &Swap, start: &Path, reopen: bool) -> anyhow::Result<std::process::Child> {
+    let mut command = command(swap, start, reopen)?;
+    command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
         .stderr(Stdio::null());
@@ -306,7 +313,10 @@ mod tests {
         assert!(text.contains(r"$folder = 'C:\Users\Ann''s PC\AppData\Local\Programs\Somme'"), "{text}");
         assert!(text.contains(r"$start = 'C:\Users\Ann''s PC\AppData\Local\Programs\Somme\Somme.exe'"));
         assert!(text.contains("$log = 'C:/Users/Ann\u{2019}\u{2019}s $(log)/update.log'"));
-        assert!(text.contains("$setupLog = 'C:/Users/Ann\u{2019}\u{2019}s $(log)/setup.log'"));
+        // Windows puts `\` before the new name, other systems `/`.
+        let setup_log = swap.log.with_file_name("setup.log").to_str().unwrap().replace('\u{2019}', "\u{2019}\u{2019}");
+        assert!(text.contains(&format!("$setupLog = '{setup_log}'")), "{text}");
+        assert!(setup_log.starts_with("C:/Users/Ann\u{2019}\u{2019}s $(log)") && setup_log.ends_with("setup.log"));
         assert!(text.contains(r"$setup = 'C:\Users\Ann''s PC\AppData\Roaming\app.somme.desktop\updates\1\Somme-setup.exe'"));
         assert!(text.contains("Get-Process -Id 42 "));
         assert!(text.contains("$reopen = 1\n"));
@@ -331,6 +341,16 @@ mod tests {
     /// fake Somme that writes down that it opened, and a Somme that quit.
     #[cfg(windows)]
     fn run_update(dir: &Path, code: u8, reopen: bool) -> (std::process::ExitStatus, PathBuf) {
+        let (swap, start) = stage(dir, code);
+        let status = super::start(&swap, &start, reopen).unwrap().wait().unwrap();
+        eprintln!("update.log:\n{}", std::fs::read_to_string(&swap.log).unwrap_or_default());
+        (status, dir.to_path_buf())
+    }
+
+    /// The temp folders for a run: the Somme that quit, the fake installer
+    /// that stops with `code`, and the fake Somme to open.
+    #[cfg(windows)]
+    fn stage(dir: &Path, code: u8) -> (Swap, PathBuf) {
         let folder = dir.join("Ann's Programs").join("Somme");
         std::fs::create_dir_all(&folder).unwrap();
         let work = dir.join("updates").join("1");
@@ -351,8 +371,26 @@ mod tests {
             work,
             log: dir.join("updates").join("update.log"),
         };
-        let status = super::start(&swap, &start, reopen).unwrap().wait().unwrap();
-        (status, dir.to_path_buf())
+        (swap, start)
+    }
+
+    /// The script run in plain sight, so anything PowerShell says shows.
+    #[cfg(windows)]
+    #[test]
+    fn powershell_runs_the_script_without_a_word() {
+        let dir = tempfile::tempdir().unwrap();
+        let (swap, start) = stage(dir.path(), 0);
+        let out = command(&swap, &start, false).unwrap().stdin(Stdio::null()).output().unwrap();
+        let said = format!(
+            "out: {}\nerr: {}\nlog: {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr),
+            std::fs::read_to_string(&swap.log).unwrap_or_default()
+        );
+        eprintln!("{said}");
+        assert!(out.status.success(), "{said}");
+        assert!(out.stderr.is_empty(), "{said}");
+        assert!(dir.path().join("ran.txt").exists(), "{said}");
     }
 
     /// Waits a little for a file that a program started without waiting writes.
