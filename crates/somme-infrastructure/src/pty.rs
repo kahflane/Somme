@@ -320,10 +320,24 @@ mod tests {
         }
         let seen = Arc::new(Seen::default());
         let text = || String::from_utf8_lossy(&seen.0.lock().unwrap()).into_owned();
-        let wait = |what: &str| {
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
+        let dir = std::env::temp_dir();
+        let term = NativePtyGateway
+            .spawn(TermSize { cols: 120, rows: 30 }, ShellOptions { dir: Some(&dir), marks: Some("abc123") }, seen.clone())
+            .unwrap();
+        let answered = std::cell::Cell::new(0);
+        let wait_for = |what: &str, found: &dyn Fn(&str) -> bool| {
             let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
             while std::time::Instant::now() < end {
-                if text().contains(what) {
+                let now = text();
+                // The pseudo console asks where the cursor is, and waits for
+                // the answer, as Somme's terminal gives it.
+                let asked = now.matches("\x1b[6n").count();
+                while answered.get() < asked {
+                    runtime.block_on(term.write(b"\x1b[1;1R")).unwrap();
+                    answered.set(answered.get() + 1);
+                }
+                if found(&now) {
                     return;
                 }
                 std::thread::sleep(std::time::Duration::from_millis(100));
@@ -333,23 +347,20 @@ mod tests {
             eprintln!("waited 60 s for {what:?} in {:?}", text());
             std::process::exit(101);
         };
-        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
-        let dir = std::env::temp_dir();
-        let term = NativePtyGateway
-            .spawn(TermSize { cols: 120, rows: 30 }, ShellOptions { dir: Some(&dir), marks: Some("abc123") }, seen.clone())
-            .unwrap();
+        let wait = |what: &str| wait_for(what, &|now| now.contains(what));
+        // Then a new prompt after it, all marked.
+        let wait_after = |before: &str, what: &str| {
+            wait_for(what, &|now| now.find(before).is_some_and(|at| now[at..].contains(what)))
+        };
         wait("\x1b]6973;abc123;A;0;");
         // As the command box types it: Ctrl+U drops what was in the line.
         runtime.block_on(term.write(b"stray")).unwrap();
         runtime.block_on(term.write(b"\x15echo somme-hooks-work\r")).unwrap();
         wait("\x1b]6973;abc123;C;echo somme-hooks-work\x07");
-        wait("somme-hooks-work\r\n");
-        let after = text();
-        let ran = after.find(";C;echo somme-hooks-work").unwrap();
-        assert!(after[ran..].contains("\x1b]6973;abc123;A;0;"), "a new prompt after the command: {after:?}");
+        wait_after(";C;echo somme-hooks-work", "\x1b]6973;abc123;A;0;");
         // A failed command gives its exit code.
         runtime.block_on(term.write(b"cmd /c exit 3\r")).unwrap();
-        wait(";A;3;");
+        wait_after(";C;cmd /c exit 3", ";A;3;");
         runtime.block_on(term.close());
         eprintln!("PowerShell sent: {:?}", text());
     }
