@@ -1075,6 +1075,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       _repaint();
       return;
     }
+    final before = _boxText;
     _boxText = text;
     _boxRound++;
     _ghost = '';
@@ -1088,22 +1089,51 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
         }
       }
     }
-    // Typing narrows a list of folders, and closes any other list.
-    _choices = null;
+    // Typing narrows the list that shows at once, so it does not close and
+    // open again on each key. The folders read again replace it a moment
+    // later, or close it when there are none.
+    final hinting = text.isNotEmpty && _caretAtEnd;
+    _choices = hinting ? _narrowed(_choices, before, text) : null;
     _menuAt = -1;
     _hintTimer?.cancel();
-    if (text.isNotEmpty && _caretAtEnd) {
+    if (hinting) {
       final round = _boxRound;
       _hintTimer = Timer(const Duration(milliseconds: 120), () => _hintFolders(round, text));
     }
     _repaint();
   }
 
+  /// The choices still right after typing: the ones that begin with the
+  /// word as it is now. Null when none do, or the typing was elsewhere.
+  static rs.CompletionDto? _narrowed(rs.CompletionDto? menu, String before, String text) {
+    if (menu == null || text.contains('\n') || text.length < menu.start || before.length < menu.start) return null;
+    if (text.substring(0, menu.start) != before.substring(0, menu.start)) return null;
+    final word = text.substring(menu.start).toLowerCase();
+    final kept = [
+      for (final choice in menu.choices)
+        if (choice.insert.toLowerCase().startsWith(word)) choice,
+    ];
+    if (kept.isEmpty) return null;
+    var common = kept.first.insert;
+    for (final choice in kept.skip(1)) {
+      var same = 0;
+      while (same < common.length && same < choice.insert.length && common[same] == choice.insert[same]) {
+        same++;
+      }
+      common = common.substring(0, same);
+    }
+    return rs.CompletionDto(start: menu.start, end: text.length, common: common, choices: kept);
+  }
+
   /// While a `cd` is typed, lists the folders it could go to.
   Future<void> _hintFolders(int round, String line) async {
     final commands = _pastCommands().reversed.take(400).toList();
     final found = await rs.termSuggestFolders(id: id, line: line, cursor: line.length, commands: commands);
-    if (!mounted || round != _boxRound || found == null || found.choices.isEmpty) return;
+    if (!mounted || round != _boxRound) return;
+    if (found == null || found.choices.isEmpty) {
+      _closeMenu();
+      return;
+    }
     setState(() {
       _choices = found;
       _menuAt = -1;

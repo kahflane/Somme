@@ -110,6 +110,10 @@ Finder rail(String name) =>
 
 Finder field(String hint) => find.widgetWithText(TextField, hint);
 
+/// The + over the list of terminals. A click starts a terminal where the
+/// tab in front is; a right click lists what else a new tab can hold.
+final Finder newTabPlus = find.byWidgetPredicate((w) => w is WIconButton && w.label.contains('Right-click for'));
+
 /// Clicks the field with this hint, then types into it. The click matters:
 /// a field that lost the keyboard does not take typed text.
 Future<void> fill(WidgetTester tester, String hint, String text) async {

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
+import '../editor/file_menu.dart' show revealLabel;
 import '../../platform/platform_info.dart' as os;
 import '../../shell/app_shell.dart' show confirm;
 import '../../src/rust/api/auto_chat.dart' as ac;
@@ -424,7 +425,7 @@ class _FileTreeState extends State<FileTree> {
     if (root == null) return;
     final path = line.path;
     final relative = path != root && _under(path, root) ? path.substring(root.endsWith(_sep) ? root.length : root.length + 1) : path;
-    final revealLabel = !_local ? 'Download' : (os.isMac ? 'Reveal in Finder' : (os.isWindows ? 'Show in Explorer' : 'Show in Files'));
+    final revealAs = _local ? revealLabel : 'Download';
     // The shell's own folder is not renamed or deleted from here.
     final top = path == root;
     showPopMenu(
@@ -443,7 +444,7 @@ class _FileTreeState extends State<FileTree> {
           MenuEntry('Open in New Tab', icon: LucideIcons300.plus, onTap: () => core.work.openFileInTab(_term, path)),
         ],
         // A server's folder is not saved here as one file.
-        if (_local || !line.dir) MenuEntry(revealLabel, icon: _local ? LucideIcons300.folderSearch : LucideIcons300.download, onTap: () => _reveal(path)),
+        if (_local || !line.dir) MenuEntry(revealAs, icon: _local ? LucideIcons300.folderSearch : LucideIcons300.download, onTap: () => _reveal(path)),
         if (!top) ...[
           MenuEntry.divider,
           MenuEntry('Rename', icon: LucideIcons300.pencil, hint: 'F2', onTap: () => _startRename(path)),

@@ -15,6 +15,10 @@ import 'package:somme/features/board/board_present.dart';
 import 'package:somme/features/board/board_tab.dart';
 import 'package:somme/features/board/board_view.dart';
 import 'package:somme/main.dart';
+import 'package:somme/widgets/controls.dart' show WIconButton;
+import 'package:somme/src/rust/api/terminal.dart' as rs;
+import 'package:somme/features/terminal/term_tab.dart';
+import 'package:somme/core/work_tab.dart';
 import 'package:somme/widgets/pressable.dart';
 
 import 'fake_ai.dart';
@@ -40,7 +44,7 @@ void main() {
     await waitUntil(tester, () => core.work.termTabs.length == 1, why: 'the first terminal');
 
     step('a new board, from the + menu');
-    await tester.tap(find.byTooltip('New tab'));
+    await tester.tap(newTabPlus, buttons: kSecondaryButton);
     await waitFor(tester, find.text('Board'));
     await tester.tap(find.text('Board'));
     await waitUntil(tester, () => core.work.active is BoardTab, why: 'a board tab');
@@ -453,5 +457,60 @@ void main() {
     await shot(tester, 'b11-tab-menu');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester, 300);
+
+    step("a file's tab menu shows the file and copies where it is");
+    final repo = Directory('${dir.path}/shop')..createSync();
+    Directory('${repo.path}/.git').createSync();
+    final notes = File('${repo.path}/docs/notes.md')..createSync(recursive: true);
+    notes.writeAsStringSync('# Notes\n');
+    await core.work.openPaths([notes.path]);
+    await waitUntil(tester, () => core.work.active is EditorTab, why: 'a tab for the notes');
+    final notesTab = core.work.active!;
+    await settle(tester, 400);
+    Offset inList(String text) => find.text(text).evaluate().map((e) => tester.getCenter(find.byWidget(e.widget))).firstWhere((p) => p.dx < 300);
+    await tester.tapAt(inList('notes.md'), buttons: kSecondaryButton);
+    await waitFor(tester, find.text('Copy Relative Path'));
+    for (final item in ['Reveal in Finder', 'Open in Terminal', 'Copy Path']) {
+      expect(find.text(item), findsOneWidget, reason: item);
+    }
+    await settle(tester, 300);
+    await shot(tester, 'b12-file-tab-menu');
+    await tester.tap(find.text('Copy Relative Path'));
+    await settle(tester, 300);
+    expect((await Clipboard.getData(Clipboard.kTextPlain))?.text, 'docs/notes.md');
+
+    step("a group's + starts a terminal in its folder");
+    String? whereIs(TermTab tab) {
+      final at = rs.termCurrentDir(id: tab.pane.id);
+      return at != null && at.startsWith('/private/') ? at.substring(8) : at;
+    }
+
+    final terms = core.work.termTabs.length;
+    final pointer = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    // The test's taps are touches, after which Flutter shows no hover. A
+    // key brings back how a mouse and keyboard work.
+    await tester.sendKeyEvent(LogicalKeyboardKey.shiftLeft);
+    await pointer.addPointer(location: Offset.zero);
+    await pointer.moveTo(inList('docs'));
+    await tester.pump(const Duration(milliseconds: 200));
+    final groupPlus = find.byWidgetPredicate((w) => w is WIconButton && w.label == 'New terminal in “docs”');
+    await waitFor(tester, groupPlus);
+    await shot(tester, 'b13-group-plus');
+    await tester.tap(groupPlus);
+    await pointer.removePointer();
+    await waitUntil(tester, () => core.work.termTabs.length == terms + 1, why: 'a terminal from the group');
+    final fromGroup = core.work.active! as TermTab;
+    await waitUntil(tester, () => whereIs(fromGroup) == '${repo.path}/docs', why: 'the terminal to start in docs');
+
+    step('the + over the list starts one in the group in front');
+    expect(tester.widget<WIconButton>(newTabPlus).label, startsWith('New terminal in “docs”'));
+    await tester.tap(newTabPlus);
+    await waitUntil(tester, () => core.work.termTabs.length == terms + 2, why: 'a terminal from the +');
+    final fromPlus = core.work.active! as TermTab;
+    await waitUntil(tester, () => whereIs(fromPlus) == '${repo.path}/docs', why: 'the second terminal to start in docs');
+    // All three are in one group.
+    expect(core.work.tabs.where((t) => t == notesTab || t == fromGroup || t == fromPlus).length, 3);
+    await settle(tester, 400);
+    await shot(tester, 'b14-one-group');
   });
 }

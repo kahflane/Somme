@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -8,7 +9,6 @@ import 'package:somme/main.dart';
 import 'package:somme/shell/app_shell.dart' show showTerminals;
 import 'package:somme/src/rust/api/app.dart' as api;
 import 'package:somme/src/rust/api/devices.dart' as dv;
-import 'package:somme/widgets/controls.dart';
 import 'package:somme/src/rust/api/data.dart' as data;
 import 'package:somme/src/rust/api/terminal.dart' as rs;
 
@@ -73,10 +73,9 @@ void main() {
     step('the + menu has them too');
     // The + is over the list of terminals, in the toolbar.
     showTerminals();
-    final plus = find.byWidgetPredicate((w) => w is WIconButton && w.label == 'New tab');
-    await waitFor(tester, plus);
+    await waitFor(tester, newTabPlus);
     await settle(tester, 400);
-    await tester.tap(plus);
+    await tester.tap(newTabPlus, buttons: kSecondaryButton);
     await waitFor(tester, find.text('Terminal on Office Mac'));
     await settle(tester, 400);
     await shot(tester, 'd1b-new-tab');

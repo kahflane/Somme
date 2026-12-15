@@ -1063,6 +1063,12 @@ void main() {
     await type('cd ');
     await waitFor(tester, find.text('libexec/'));
     await shot(tester, '16c-cd-hints');
+    // A key typed keeps the list open, narrowed at once: it does not close
+    // and open again while the folders are read.
+    await tester.enterText(field('Run a command'), 'cd l');
+    await tester.pump();
+    expect(find.text('local/'), findsOneWidget);
+    expect(find.text('share/'), findsNothing);
     await type('cd lo');
     await waitUntil(tester, () => find.text('local/').evaluate().isNotEmpty && find.text('libexec/').evaluate().isEmpty, why: 'the folder list to narrow');
     await tester.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -1980,8 +1986,8 @@ void main() {
     await tester.tap(find.text('Close Without Saving'));
     await waitUntil(tester, () => !core.work.tabs.contains(draftTab), why: 'the editor tab to close');
     await waitUntil(tester, () => !File(draft.path).existsSync(), why: 'the note to be thrown away');
-    // The new-tab button offers the same.
-    await tester.tap(find.byTooltip('New tab'));
+    // The new-tab button offers the same, on a right click.
+    await tester.tap(newTabPlus, buttons: kSecondaryButton);
     await waitFor(tester, find.text('Text Editor'));
     expect(find.text('Open File…'), findsOneWidget);
     await shot(tester, '20q-new-tab-menu');

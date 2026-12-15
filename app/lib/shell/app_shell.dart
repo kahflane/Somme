@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:io' show Platform;
+import 'dart:io' show Directory, Platform;
 import 'dart:ui' show AppExitType;
 
 import 'package:flutter/gestures.dart';
@@ -7,13 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
+import 'package:path/path.dart' as p;
 import 'package:re_editor/re_editor.dart' show CodeEditorTapRegion;
 import 'package:window_manager/window_manager.dart';
 
 import '../core/core.dart';
 import '../core/work_tab.dart';
 import '../features/editor/editor_actions.dart';
+import '../features/editor/editor_model.dart' show EditorFile, EditorGroup;
 import '../features/editor/editor_pane.dart';
+import '../features/editor/file_menu.dart';
 import '../features/board/board_present.dart';
 import '../features/board/board_tab.dart';
 import '../features/board/board_view.dart';
@@ -586,6 +589,15 @@ class _TabListState extends State<_TabList> {
     return parts.isEmpty ? '/' : parts.last;
   }
 
+  /// Starts a terminal where a group's tabs are: the tab in front when it
+  /// is in the group, else its first. Pinned tabs are from anywhere.
+  static VoidCallback? _newIn(String key, List<WorkTab> tabs) {
+    if (key == ' pinned' || tabs.isEmpty) return null;
+    final active = core.work.active;
+    final start = _terminalBeside(tabs.contains(active) ? active : tabs.first);
+    return start == null ? null : () => start();
+  }
+
   /// A group's menu: name it, put its tabs in order, close them.
   void _groupMenu(BuildContext context, ({String key, String name, String full, IconData icon, List<WorkTab> tabs}) group, Offset at) {
     final work = core.work;
@@ -598,6 +610,10 @@ class _TabListState extends State<_TabList> {
       at: at,
       width: 232,
       items: [
+        if (_newIn(group.key, group.tabs) case final start?) ...[
+          MenuEntry('New Terminal Here', icon: LucideIcons300.squareTerminal, onTap: start),
+          MenuEntry.divider,
+        ],
         MenuEntry('Rename Group…', icon: LucideIcons300.pencil, onTap: () => setState(() => _renaming = group.key)),
         if (_named(group.key)) MenuEntry('Use Automatic Name', icon: LucideIcons300.rotateCcw, onTap: () => _nameGroup(group.key, '')),
         MenuEntry.divider,
@@ -681,6 +697,7 @@ class _TabListState extends State<_TabList> {
                                             if (!_folded.remove(group.key)) _folded.add(group.key);
                                           }),
                                           onMenu: (at) => _groupMenu(context, group, at),
+                                          onNew: _newIn(group.key, group.tabs),
                                           onRenamed: (name) {
                                             if (name != null && name.trim() != group.name) {
                                               // Its own name typed back takes the given one away.
@@ -745,6 +762,7 @@ class _GroupHead extends StatefulWidget {
     required this.onTap,
     required this.onMenu,
     required this.onRenamed,
+    this.onNew,
   });
   final String name;
 
@@ -766,6 +784,10 @@ class _GroupHead extends StatefulWidget {
 
   /// The name typed, or null when the typing was cancelled.
   final ValueChanged<String?> onRenamed;
+
+  /// Starts a terminal where the group's tabs are. Null for a group with
+  /// no one place.
+  final VoidCallback? onNew;
 
   @override
   State<_GroupHead> createState() => _GroupHeadState();
@@ -875,7 +897,14 @@ class _GroupHeadState extends State<_GroupHead> {
                           )
                         : Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: style),
                   ),
-                  Text('${widget.count}', style: t.caption.copyWith(color: front != null ? t.t2 : t.t3)),
+                  // The pointer on the group shows where a new terminal goes.
+                  if (widget.onNew != null && s.hovered && name == null)
+                    Transform.translate(
+                      offset: const Offset(5, 0),
+                      child: WIconButton(icon: LucideIcons300.plus, label: 'New terminal in “${widget.name}”', size: 20, iconSize: 13, onTap: widget.onNew),
+                    )
+                  else
+                    Text('${widget.count}', style: t.caption.copyWith(color: front != null ? t.t2 : t.t3)),
                 ],
               ),
             ),
@@ -1653,37 +1682,76 @@ void closeFrontTab(BuildContext context) {
   }
 }
 
-/// Opens the menu of what a new tab can hold.
+/// How to start a terminal where a tab is: in its folder on this
+/// computer, on its server or on its computer. Null when it is in no one
+/// place.
+TermTab? Function()? _terminalBeside(WorkTab? tab) {
+  final work = core.work;
+  return switch (tab) {
+    TermTab(:final pane) when pane.hostId != null => () {
+      // In the same folder on the server, when the shell said where it is.
+      final dir = rs.termCurrentDir(id: pane.id);
+      if (dir != null) return work.openAt(pane, dir);
+      final host = core.library.host(pane.hostId);
+      return host == null ? null : work.openHost(host);
+    },
+    TermTab(:final pane) when pane.deviceId != null => () => work.openDevice(pane.deviceId!, pane.label),
+    TermTab(:final pane) when pane.local => () => work.openLocal(dir: rs.termCurrentDir(id: pane.id)),
+    EditorTab(group: EditorGroup(active: EditorFile(disk: 0, scratch: false, :final path))) => () => work.openLocal(dir: p.dirname(path)),
+    BoardTab(path: final path?, scratch: false) => () => work.openLocal(dir: p.dirname(path)),
+    // A server's changes are not in a folder here.
+    ChangesTab(:final dir) when Directory(dir).existsSync() => () => work.openLocal(dir: dir),
+    _ => null,
+  };
+}
+
+/// Opens a terminal where the tab in front is, so it joins that tab's
+/// group. With nothing in front, where the last terminal was.
+TermTab? openTerminalHere() => (_terminalBeside(core.work.active) ?? core.work.openLocal)();
+
+/// A new terminal where the tab in front is. A right click shows what else
+/// a new tab can hold.
 class _NewTabButton extends StatelessWidget {
   const _NewTabButton();
 
   @override
   Widget build(BuildContext context) {
     final work = core.work;
-    return Builder(
-      builder: (context) => WIconButton(
-        icon: LucideIcons300.plus,
-        label: 'New tab',
-        size: 30,
-        iconSize: 15,
-        onTap: () => showPopMenuBelow(
-          context,
-          width: 216,
-          items: [
-            MenuEntry('Local Terminal', icon: LucideIcons300.squareTerminal, hint: os.appShortcutLabel('T'), onTap: work.openLocal),
-            // A terminal on another of your computers, in one click.
-            for (final d in core.devices.others)
-              MenuEntry(
-                'Terminal on ${d.name}',
-                icon: d.os == 'macos' ? LucideIcons300.laptop : LucideIcons300.monitor,
-                onTap: () => work.openDevice(d.id, d.name),
-              ),
-            MenuEntry('Text Editor', icon: LucideIcons300.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
-            MenuEntry('Board', icon: LucideIcons300.presentation, hint: os.appShortcutMoreLabel('N'), onTap: work.newBoard),
-            MenuEntry('Open File…', icon: LucideIcons300.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
-          ],
-        ),
-      ),
+    void more(BuildContext context) => showPopMenuBelow(
+      context,
+      width: 216,
+      items: [
+        MenuEntry('Local Terminal', icon: LucideIcons300.squareTerminal, hint: os.appShortcutLabel('T'), onTap: work.openLocal),
+        // A terminal on another of your computers, in one click.
+        for (final d in core.devices.others)
+          MenuEntry(
+            'Terminal on ${d.name}',
+            icon: d.os == 'macos' ? LucideIcons300.laptop : LucideIcons300.monitor,
+            onTap: () => work.openDevice(d.id, d.name),
+          ),
+        MenuEntry('Text Editor', icon: LucideIcons300.filePen, hint: os.appShortcutLabel('N'), onTap: work.newEditor),
+        MenuEntry('Board', icon: LucideIcons300.presentation, hint: os.appShortcutMoreLabel('N'), onTap: work.newBoard),
+        MenuEntry('Open File…', icon: LucideIcons300.folderOpen, hint: os.appShortcutLabel('O'), onTap: work.pickFiles),
+      ],
+    );
+    return ListenableBuilder(
+      listenable: work,
+      builder: (context, _) {
+        final active = work.active;
+        final here = _terminalBeside(active) == null || active == null ? null : _TabListState._groupOf(active).name;
+        return Listener(
+          onPointerDown: (e) {
+            if (e.buttons & kSecondaryMouseButton != 0) more(context);
+          },
+          child: WIconButton(
+            icon: LucideIcons300.plus,
+            label: '${here == null ? 'New terminal' : 'New terminal in “$here”'}\nRight-click for a new editor, board or file',
+            size: 30,
+            iconSize: 15,
+            onTap: openTerminalHere,
+          ),
+        );
+      },
     );
   }
 }
@@ -1832,6 +1900,13 @@ class _TabChipState extends State<_TabChip> {
     bool inGroup(int i) => _TabListState._groupOf(work.tabs[i]).key == group.key;
     final others = work.tabs.indexed.any((e) => e.$1 != here && !e.$2.pinned);
     final grouped = work.tabs.indexed.where((e) => inGroup(e.$1)).length > 1;
+    // A tab that shows a saved file: the file in front of an editor, or a
+    // board that has one.
+    final shown = switch (tab) {
+      EditorTab(group: EditorGroup(active: final file?)) when !file.scratch => (path: file.path, local: file.disk == 0),
+      BoardTab(path: final path?) when !tab.scratch => (path: path, local: true),
+      _ => null,
+    };
     showPopMenu(
       context,
       at: at,
@@ -1857,6 +1932,7 @@ class _TabChipState extends State<_TabChip> {
             onTap: () => rs.termClear(id: tab.pane.id),
           ),
         ],
+        if (shown != null) ...[MenuEntry.divider, ...fileEntries(shown.path, local: shown.local)],
         MenuEntry.divider,
         MenuEntry('Close Tab', icon: LucideIcons300.x, hint: os.appShortcutMoreLabel('W'), onTap: () => askToClose(context, tab)),
         MenuEntry('Close Other Tabs', onTap: others ? () => closeWhere((i) => i != here) : null),

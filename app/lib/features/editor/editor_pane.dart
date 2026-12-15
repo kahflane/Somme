@@ -23,6 +23,7 @@ import 'code_help_view.dart';
 import 'code_theme.dart';
 import 'editor_actions.dart';
 import 'editor_model.dart';
+import 'file_menu.dart';
 import 'markdown_preview.dart';
 
 /// Files open beside a terminal or in their own tab: a tab per file, the
@@ -147,17 +148,7 @@ class _EditorPaneState extends State<EditorPane> {
         item('Close Saved', files.where((f) => f.scratch ? f.isEmpty : !f.dirty)),
         item('Close All', files),
         // A file saved nowhere has no path worth copying.
-        if (!file.scratch) ...[
-          MenuEntry.divider,
-          MenuEntry(
-            'Copy Path',
-            icon: LucideIcons300.copy,
-            onTap: () {
-              Clipboard.setData(ClipboardData(text: file.path));
-              core.notes.show('Copied the path');
-            },
-          ),
-        ],
+        if (!file.scratch) ...[MenuEntry.divider, ...fileEntries(file.path, local: file.disk == 0)],
       ],
     );
   }
