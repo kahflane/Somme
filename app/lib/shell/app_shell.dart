@@ -557,17 +557,15 @@ class _TabListState extends State<_TabList> {
       // The shell says /var/…, the system /private/var/…: on a Mac they
       // are the same folder.
       final raw = frame?.cwd ?? rs.termCurrentDir(id: pane.id);
-      final dir = raw != null && raw.startsWith('/private/') ? raw.substring(8) : raw;
-      final home = Platform.environment['HOME'];
-      final short = frame?.cwdShort ?? (dir != null && home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir);
+      final dir = raw == null ? null : _folder(raw.startsWith('/private/') ? raw.substring(8) : raw);
+      final short = frame?.cwdShort ?? (dir == null ? null : _homeShort(dir));
       return (key: 'dir $dir', name: _shortFolder(short ?? '~'), full: short ?? '~', icon: LucideIcons300.folder);
     }
     if (tab is EditorTab) {
       final path = tab.group.active?.path;
-      if (path == null || !path.contains('/')) return (key: 'files', name: 'Files', full: 'Files', icon: LucideIcons300.fileCode);
-      final dir = path.substring(0, path.lastIndexOf('/'));
-      final home = Platform.environment['HOME'];
-      final short = home != null && (dir == home || dir.startsWith('$home/')) ? '~${dir.substring(home.length)}' : dir;
+      if (path == null || !p.isAbsolute(path)) return (key: 'files', name: 'Files', full: 'Files', icon: LucideIcons300.fileCode);
+      final dir = _folder(p.dirname(path));
+      final short = _homeShort(dir);
       return (key: 'dir $dir', name: _shortFolder(short), full: short, icon: LucideIcons300.folder);
     }
     if (tab is ChangesTab) return (key: 'dir ${tab.dir}', name: _shortFolder(tab.dir), full: tab.dir, icon: LucideIcons300.folder);
@@ -585,8 +583,29 @@ class _TabListState extends State<_TabList> {
   /// A folder by its own name, as Finder shows it. Home is ~.
   static String _shortFolder(String path) {
     if (path == '~' || path.isEmpty) return path.isEmpty ? '/' : path;
-    final parts = path.split('/').where((part) => part.isNotEmpty).toList();
+    // Windows folders are split at \ too, and C:\ keeps its name.
+    final parts = path.split(RegExp(r'[/\\]')).where((part) => part.isNotEmpty).toList();
     return parts.isEmpty ? '/' : parts.last;
+  }
+
+  /// A folder as one name for it: Windows says C:\Users\ann\ for the same
+  /// folder an editor's file is in as C:\Users\ann.
+  static String _folder(String dir) {
+    if (dir.length <= 1) return dir;
+    final trimmed = dir.replaceFirst(RegExp(r'[/\\]+$'), '');
+    // C:\ and / stay as they are.
+    return trimmed.isEmpty || RegExp(r'^[A-Za-z]:$').hasMatch(trimmed) ? dir : trimmed;
+  }
+
+  /// [dir] from the home folder, as ~/code or ~\code.
+  static String _homeShort(String dir) {
+    final home = Platform.environment['HOME'] ?? Platform.environment['USERPROFILE'];
+    if (home == null || home.isEmpty) return dir;
+    final base = _folder(home);
+    final same = Platform.isWindows ? dir.toLowerCase() == base.toLowerCase() : dir == base;
+    if (same) return '~';
+    final inside = Platform.isWindows ? p.isWithin(base.toLowerCase(), dir.toLowerCase()) : p.isWithin(base, dir);
+    return inside ? '~${dir.substring(base.length)}' : dir;
   }
 
   /// Starts a terminal where a group's tabs are: the tab in front when it
@@ -1709,8 +1728,8 @@ TermTab? Function()? _terminalBeside(WorkTab? tab) {
 /// group. With nothing in front, where the last terminal was.
 TermTab? openTerminalHere() => (_terminalBeside(core.work.active) ?? core.work.openLocal)();
 
-/// A new terminal where the tab in front is. A right click shows what else
-/// a new tab can hold.
+/// A new terminal where the tab in front is, and beside it a menu of what
+/// else a new tab can hold. A right click on the + shows that menu too.
 class _NewTabButton extends StatelessWidget {
   const _NewTabButton();
 
@@ -1739,17 +1758,31 @@ class _NewTabButton extends StatelessWidget {
       builder: (context, _) {
         final active = work.active;
         final here = _terminalBeside(active) == null || active == null ? null : _TabListState._groupOf(active).name;
-        return Listener(
-          onPointerDown: (e) {
-            if (e.buttons & kSecondaryMouseButton != 0) more(context);
-          },
-          child: WIconButton(
-            icon: LucideIcons300.plus,
-            label: '${here == null ? 'New terminal' : 'New terminal in “$here”'}\nRight-click for a new editor, board or file',
-            size: 30,
-            iconSize: 15,
-            onTap: openTerminalHere,
-          ),
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Listener(
+              onPointerDown: (e) {
+                if (e.buttons & kSecondaryMouseButton != 0) more(context);
+              },
+              child: WIconButton(
+                icon: LucideIcons300.plus,
+                label: '${here == null ? 'New terminal' : 'New terminal in “$here”'}\nRight-click for a new editor, board or file',
+                size: 30,
+                iconSize: 15,
+                onTap: openTerminalHere,
+              ),
+            ),
+            Builder(
+              builder: (context) => WIconButton(
+                icon: LucideIcons300.chevronDown,
+                label: 'New tab',
+                size: 30,
+                iconSize: 13,
+                onTap: () => more(context),
+              ),
+            ),
+          ],
         );
       },
     );

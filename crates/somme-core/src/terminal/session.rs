@@ -249,6 +249,9 @@ pub struct State {
     pub status: Status,
     pub started_at: Instant,
     title: Option<String>,
+    /// The folder the system last said a local shell is in, and when. For
+    /// shells that never say it themselves, as cmd.exe and PowerShell.
+    dir_seen: Mutex<Option<(Instant, Option<PathBuf>)>>,
     term: Term<Listener>,
     parser: Processor,
     listener: Listener,
@@ -351,6 +354,7 @@ impl Session {
                 status: Status::Connecting,
                 started_at: Instant::now(),
                 title: None,
+                dir_seen: Mutex::new(None),
                 term: Term::new(config, &size, listener.clone()),
                 parser: Processor::new(),
                 listener,
@@ -415,11 +419,16 @@ impl State {
             return format!("Log: {label}");
         }
         // A local shell's folder says more than the title it sets.
-        if let SessionTarget::Local = self.target
-            && let Some(blocks) = self.blocks.as_ref()
-            && let Some(cwd) = blocks.cwd.as_deref()
-        {
-            return blocks::short_path(cwd, blocks.home.as_deref());
+        if let SessionTarget::Local = self.target {
+            let home = self.blocks.as_ref().and_then(|blocks| blocks.home.clone());
+            if let Some(cwd) = self.blocks.as_ref().and_then(|blocks| blocks.cwd.as_deref()) {
+                return blocks::short_path(cwd, home.as_deref());
+            }
+            // cmd.exe calls itself C:\WINDOWS\system32\cmd.exe: the system knows
+            // its folder.
+            if let Some(dir) = self.seen_dir() {
+                return blocks::short_path(&dir, home.or_else(dirs::home_dir).as_deref());
+            }
         }
         if let Some(title) = self.title.as_ref().filter(|t| !t.trim().is_empty()) {
             return title.clone();
@@ -506,12 +515,29 @@ impl State {
         matches!(self.status, Status::Connecting | Status::Connected)
     }
 
-    /// The folder a live local shell is in now.
+    /// The folder a live local shell is in now. Windows says C:\Users\ann\
+    /// for C:\Users\ann; this is without the last separator.
     pub fn current_dir(&self) -> Option<PathBuf> {
         match (&self.target, self.session_id) {
-            (SessionTarget::Local, Some(id)) if self.is_running() => self.services.sessions.cwd(id),
+            (SessionTarget::Local, Some(id)) if self.is_running() => {
+                self.services.sessions.cwd(id).map(|dir| dir.components().collect())
+            }
             _ => None,
         }
+    }
+
+    /// [`State::current_dir`], asked at most once a second: titles are read
+    /// for every frame.
+    fn seen_dir(&self) -> Option<PathBuf> {
+        let mut seen = self.dir_seen.lock();
+        if let Some((at, dir)) = seen.as_ref()
+            && at.elapsed() < Duration::from_secs(1)
+        {
+            return dir.clone();
+        }
+        let dir = self.current_dir();
+        *seen = Some((Instant::now(), dir.clone()));
+        dir
     }
 
     pub fn is_replay(&self) -> bool {

@@ -191,10 +191,12 @@ pub fn short_path(path: &Path, home: Option<&Path>) -> String {
     if let Some(home) = home
         && let Ok(rest) = path.strip_prefix(home)
     {
+        // A Windows folder keeps its own separator; a server's has `/`.
+        let separator = if path.to_string_lossy().contains('\\') { '\\' } else { '/' };
         return if rest.as_os_str().is_empty() {
             "~".to_owned()
         } else {
-            format!("~/{}", rest.display())
+            format!("~{separator}{}", rest.display())
         };
     }
     path.display().to_string()
@@ -491,6 +493,24 @@ fn parse_shortstat(stat: &str) -> (usize, usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_paths_start_from_home() {
+        let home = Path::new("/home/ann");
+        assert_eq!(short_path(Path::new("/home/ann"), Some(home)), "~");
+        assert_eq!(short_path(Path::new("/home/ann/code/web"), Some(home)), "~/code/web");
+        assert_eq!(short_path(Path::new("/srv/web"), Some(home)), "/srv/web");
+        assert_eq!(short_path(Path::new("/srv/web"), None), "/srv/web");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_short_paths_keep_their_separator() {
+        let home = Path::new(r"C:\Users\ann");
+        assert_eq!(short_path(Path::new(r"C:\Users\ann"), Some(home)), "~");
+        assert_eq!(short_path(Path::new(r"C:\Users\ann\code"), Some(home)), r"~\code");
+        assert_eq!(short_path(Path::new(r"D:\work"), Some(home)), r"D:\work");
+    }
     use alacritty_terminal::term::Config;
     use alacritty_terminal::vte::ansi::Processor;
 
