@@ -14,7 +14,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.7.1"
+version = "0.7.2"
 edition = "2024"
 license = "AGPL-3.0-only"
 rust-version = "1.88"
@@ -77,8 +77,9 @@ all = { level = "warn", priority = -1 }
 opt-level = 2
 
 [profile.release]
-lto = true
-codegen-units = 1
+# Thin LTO works in parallel: release builds take far less time than with
+# full LTO, for a slightly bigger library.
+lto = "thin"
 strip = true
 
 # Flutter builds the core from Xcode, which names a newer macOS as the oldest

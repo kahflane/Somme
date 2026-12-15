@@ -1,8 +1,13 @@
-# Builds Somme for macOS, Windows and Linux with Flutter. The Mac app runs
-# on both Apple chip and Intel Macs. Windows gets an installer and a zip.
+# Builds Somme for macOS, Windows and Linux with Flutter. The Mac app is for
+# Apple silicon only; 0.7.1 was the last one for Intel Macs too. Windows
+# gets an installer and a zip.
 #
 # macOS and Windows are built and released. Linux too when the repository
 # variable RELEASE_WINDOWS_LINUX is true.
+#
+# Each push to main builds the Mac and Windows apps too, publishing
+# nothing, so the compiled Rust is cached on main, where the next tag's run
+# can use it (GitHub keeps one tag's cache from the next).
 #
 # Push a tag like v0.4.0 (matching `version` in app/pubspec.yaml) to publish
 # a GitHub release with every build, SHA256SUMS and, when the signing key is
@@ -35,6 +40,7 @@ name: Release
 on:
   push:
     tags: ["v*"]
+    branches: [main]
   workflow_dispatch:
     inputs:
       windows_only:
@@ -47,7 +53,8 @@ permissions:
 
 concurrency:
   group: release-${{ github.ref }}
-  cancel-in-progress: false
+  # A newer push to main makes the older build pointless; releases finish.
+  cancel-in-progress: ${{ github.ref_type == 'branch' && github.event_name == 'push' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -60,24 +67,31 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(inputs.windows_only && '[{"name":"windows-x86_64","os":"windows-2022"}]' || (vars.RELEASE_WINDOWS_LINUX == 'true' && '[{"name":"macos-universal","os":"macos-15"},{"name":"linux-x86_64","os":"ubuntu-22.04"},{"name":"windows-x86_64","os":"windows-2022"}]' || '[{"name":"macos-universal","os":"macos-15"},{"name":"windows-x86_64","os":"windows-2022"}]')) }}
+        # target_dir: where the Flutter build has cargo put the Rust it compiles.
+        include: ${{ fromJSON(format('[{0}{1}{2}]',
+          !inputs.windows_only && '{"name":"macos-arm64","os":"macos-15","target_dir":"app/build/macos/Build/Intermediates.noindex/Pods.build/Release/rust_lib_somme.build"},' || '',
+          '{"name":"windows-x86_64","os":"windows-2022","target_dir":"app/build/windows/x64/plugins/rust_lib_somme/cargokit_build"}',
+          !inputs.windows_only && (github.ref_type != 'branch' || github.event_name == 'workflow_dispatch') && vars.RELEASE_WINDOWS_LINUX == 'true' && ',{"name":"linux-x86_64","os":"ubuntu-22.04","target_dir":"app/build/linux/x64/release/plugins/rust_lib_somme/cargokit_build"}' || '')) }}
     runs-on: ${{ matrix.os }}
     # Windows may wait hours for a person to approve its signing.
     timeout-minutes: ${{ matrix.os == 'windows-2022' && 360 || 120 }}
     env:
       # Windows releases are signed through SignPath once it is set up.
       SIGNPATH: ${{ secrets.SIGNPATH_API_TOKEN != '' && github.ref_type == 'tag' }}
+      # A push to main only builds, to fill the cache: nothing is signed,
+      # packed or kept.
+      PACK: ${{ github.ref_type == 'tag' || github.event_name == 'workflow_dispatch' }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: dtolnay/rust-toolchain@stable
-        with:
-          # One Mac app holds both chips' code.
-          targets: ${{ runner.os == 'macOS' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
+      # Keeps the compiled crates the app build makes, not just ./target,
+      # which the app build never uses.
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.name }}
+          workspaces: ". -> ${{ matrix.target_dir }}"
 
       - uses: subosito/flutter-action@v2
         with:
@@ -108,6 +122,9 @@ jobs:
       - name: Build for macOS
         if: runner.os == 'macOS'
         working-directory: app
+        env:
+          # Apple silicon only.
+          FLUTTER_XCODE_ARCHS: arm64
         run: flutter build macos --release
 
       - name: Build for Linux
@@ -122,7 +139,7 @@ jobs:
 
       # Flutter gives the app a quick signature. A release gets a real one.
       - name: Sign and notarize the Mac app
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.PACK == 'true'
         env:
           CERTIFICATE: ${{ secrets.MACOS_CERTIFICATE }}
           CERTIFICATE_PASSWORD: ${{ secrets.MACOS_CERTIFICATE_PASSWORD }}
@@ -209,7 +226,7 @@ jobs:
           spctl --assess --type execute --verbose=2 "$app"
 
       - name: Zip the Mac app
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.PACK == 'true'
         run: |
           app=app/build/macos/Build/Products/Release/Somme.app
           # Earlier Somme versions read Info.plist as text before they update
@@ -217,27 +234,28 @@ jobs:
           head -c 5 "$app/Contents/Info.plist" | grep -q '<?xml'
           test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$VERSION"
           test -f "$app/Contents/MacOS/Somme"
-          # One chip at a time: some versions of lipo take only one here.
           for file in "$app/Contents/MacOS/Somme" "$app/Contents/Frameworks/rust_lib_somme.framework/rust_lib_somme"; do
-            for chip in arm64 x86_64; do
-              lipo "$file" -verify_arch "$chip"
-            done
+            lipo "$file" -verify_arch arm64
           done
           mkdir -p dist
-          # The updater unpacks this with `ditto -x -k` and wants Somme.app at the top.
-          ditto -c -k --keepParent "$app" "dist/Somme-$VERSION-macos-universal.zip"
+          # The updater unpacks this with `ditto -x -k` and wants Somme.app at
+          # the top. Up to 0.7.1 it was `macos-universal`. From 0.7.1, Somme on
+          # Apple silicon takes this one; on Intel, and before 0.7.1, Somme
+          # finds no download for it here and opens the release page instead,
+          # which keeps Intel Macs from taking an app they cannot run.
+          ditto -c -k --keepParent "$app" "dist/Somme-$VERSION-macos-arm64.zip"
 
       # The installer people download: open it, drag Somme to Applications.
       # The updater keeps using the zip.
       - name: Make the Mac installer
-        if: runner.os == 'macOS'
+        if: runner.os == 'macOS' && env.PACK == 'true'
         env:
           NOTARY_KEY: ${{ secrets.APPLE_NOTARY_KEY }}
           NOTARY_KEY_ID: ${{ secrets.APPLE_NOTARY_KEY_ID }}
           NOTARY_ISSUER: ${{ secrets.APPLE_NOTARY_ISSUER }}
         run: |
           app=app/build/macos/Build/Products/Release/Somme.app
-          dmg="dist/Somme-$VERSION-macos-universal.dmg"
+          dmg="dist/Somme-$VERSION-macos-arm64.dmg"
           scripts/make-dmg.sh "$app" "$dmg"
           if [ -z "${MAC_IDENTITY:-}" ] || [ -z "$NOTARY_KEY" ]; then
             echo "::warning::The installer isn't signed: the Mac app wasn't signed with a Developer ID."
@@ -274,7 +292,7 @@ jobs:
           spctl --assess --type open --context context:primary-signature --verbose=2 "$dmg"
 
       - name: Pack for Linux
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && env.PACK == 'true'
         run: |
           root="Somme-$VERSION-linux-x86_64"
           mkdir -p dist
@@ -336,7 +354,7 @@ jobs:
           output-artifact-directory: signed
 
       - name: Zip for Windows
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && env.PACK == 'true'
         shell: bash
         run: |
           out=app/build/windows/x64/runner/Release
@@ -353,7 +371,7 @@ jobs:
       # The installer most people want: it puts Somme in their own programs
       # folder, with no administrator, and an uninstaller in Settings.
       - name: Make the Windows installer
-        if: runner.os == 'Windows'
+        if: runner.os == 'Windows' && env.PACK == 'true'
         shell: pwsh
         run: |
           $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
@@ -363,6 +381,7 @@ jobs:
           Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
+        if: env.PACK == 'true'
         with:
           name: ${{ matrix.name }}
           path: dist/*
@@ -403,7 +422,7 @@ jobs:
             exit 0
           fi
           tool=$(mktemp -d)
-          ditto -x -k Somme-*-macos-universal.zip "$tool"
+          ditto -x -k Somme-*-macos-arm64.zip "$tool"
           key="$RUNNER_TEMP/update.key"
           printf '%s\n' "$SIGNING_KEY" > "$key"
           chmod 600 "$key"

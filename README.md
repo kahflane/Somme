@@ -129,7 +129,7 @@ Download the latest build from [**Releases**](https://github.com/mjm918/Somme/re
 
 | System | File | How |
 |---|---|---|
-| macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.dmg` | Open it, then drag Somme to Applications. |
+| macOS (Apple silicon) | `Somme-<version>-macos-arm64.dmg` | Open it, then drag Somme to Applications. Intel Macs: the last version for them is [0.7.1](https://github.com/mjm918/Somme/releases/tag/v0.7.1). |
 | Windows 10 and 11 (64-bit) | `Somme-<version>-windows-x86_64-setup.exe` | Run it. It installs for you only, with no administrator. Windows may say it doesn't know the app: click **More info**, then **Run anyway**. |
 
 The Windows build is new: tell us what doesn't work in [Issues](https://github.com/mjm918/Somme/issues). Linux builds of the new app are not out yet. Until they are, the last one is in [0.2.3](https://github.com/mjm918/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
