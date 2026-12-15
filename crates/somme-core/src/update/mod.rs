@@ -122,7 +122,7 @@ impl Updates {
     }
 
     /// Downloads from anywhere `allowed` says. Tests only.
-    #[cfg(test)]
+    #[cfg(all(test, target_os = "macos"))]
     fn allowing(mut self, allowed: fn(&reqwest::Url) -> bool) -> Self {
         self.allowed = allowed;
         self
@@ -433,6 +433,8 @@ mod tests {
         assert!(checked.at.elapsed().unwrap() < Duration::from_secs(60));
     }
 
+    /// Only a Mac puts a new app in place.
+    #[cfg(target_os = "macos")]
     #[tokio::test]
     async fn an_update_downloads_ahead_and_goes_in_place_on_quit() {
         use sha2::{Digest as _, Sha256};
