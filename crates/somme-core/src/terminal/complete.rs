@@ -62,7 +62,7 @@ impl Quoting {
         match self {
             Quoting::Posix => " \t'\"\\$&;|<>()*?![]{}#`".contains(ch),
             // PowerShell reads curly quotes as quotes too.
-            Quoting::PowerShell => " \t'\"`$&;|<>(){}#@,\u{2018}\u{2019}\u{201C}\u{201D}".contains(ch),
+            Quoting::PowerShell => " \t'\"`$&;|<>(){}#@,\u{2018}\u{2019}\u{201A}\u{201B}\u{201C}\u{201D}\u{201E}".contains(ch),
         }
     }
 
@@ -642,6 +642,7 @@ mod tests {
         assert_eq!(ps.word_start("cd My` Music\\sr", 15), 3);
         assert_eq!(ps.word_start(r"cd C:\Users\me", 14), 3);
         assert_eq!(ps.escape("Bob's Files (old)"), "Bob`'s` Files` `(old`)");
+        assert_eq!(ps.escape("a\u{201C}b"), "a`\u{201C}b");
         assert!(typing_folder("cd My` Mu", 9, ps));
         // A backtick only keeps a space there; $ still runs code.
         assert_eq!(cd_targets(["cd My` Music", "cd $(calc)"].into_iter(), ps), ["My` Music"]);

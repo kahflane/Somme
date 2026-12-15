@@ -53,17 +53,12 @@ fn word(text: &str, windows: bool) -> Option<String> {
         return None;
     }
     if windows {
-        // Somme's Windows terminals run PowerShell, where nothing in single
-        // quotes runs. A quote inside is doubled, curly ones too.
-        let mut out = String::from("'");
-        for ch in text.chars() {
-            if matches!(ch, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
-                out.push(ch);
-            }
-            out.push(ch);
-        }
-        out.push('\'');
-        Some(out)
+        // Somme's Windows terminals run PowerShell, but a drop can land in cmd
+        // started from it. Double quotes keep & | < > ^ in both. Names can't
+        // hold ", but cmd still expands %…% inside, PowerShell expands $… and
+        // `…, and PowerShell ends a string at a curly double quote too.
+        let unsafe_signs = ['%', '$', '`', '\u{201C}', '\u{201D}', '\u{201E}', '\u{201F}'];
+        (!text.contains(unsafe_signs)).then(|| format!("\"{text}\""))
     } else {
         Some(complete::escape(text))
     }
@@ -108,10 +103,12 @@ mod tests {
     #[test]
     fn paths_are_one_word_each() {
         assert_eq!(word("/Users/me/My Files/a&b $(x).txt", false).unwrap(), r"/Users/me/My\ Files/a\&b\ \$\(x\).txt");
-        assert_eq!(word(r"C:\My Files\a&b.txt", true).unwrap(), r"'C:\My Files\a&b.txt'");
-        assert_eq!(word(r"C:\Bob's $(calc) `x %PATH%", true).unwrap(), r"'C:\Bob''s $(calc) `x %PATH%'");
+        assert_eq!(word(r"C:\Bob's Files\a&b|c.txt", true).unwrap(), r#""C:\Bob's Files\a&b|c.txt""#);
         // Ctrl-U and Enter would wipe the line and run the rest.
         assert_eq!(word("/tmp/x\u{15}rm -rf ~\r", false), None);
         assert_eq!(word("/tmp/line\nbreak", false), None);
+        for name in [r"C:\$(calc)", r"C:\%PATH%", r"C:\`calc`", "C:\\a\u{201C}; calc; \u{201D}b"] {
+            assert_eq!(word(name, true), None, "{name}");
+        }
     }
 }
