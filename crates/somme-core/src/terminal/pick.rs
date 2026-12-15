@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::terminal::blocks::{self, Branch, BranchState};
-use crate::terminal::complete;
+use crate::terminal::complete::{self, Quoting};
 use crate::terminal::disk::Disk;
 
 /// A folder with more than this many entries shows only the first ones.
@@ -108,6 +108,11 @@ pub struct Row {
 /// What the list shows for the typed text: action rows, then matching names.
 pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
     let typed = typed.trim();
+    // PowerShell, in a Windows folder, has its own quoting, and Windows
+    // PowerShell has no `&&`.
+    let quoting = Quoting::in_dir(&list.dir);
+    let escape = |text: &str| quoting.escape(text);
+    let quote = |text: &str| quote(text, quoting);
     let git = &list.git;
     let branch = git.current.as_deref().unwrap_or_default();
     if let Some(ask) = asking {
@@ -117,7 +122,10 @@ pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
             Ask::Commit if git.staged == 0 => Row {
                 mark: Mark::Commit,
                 title: format!("Stage and commit {} with this message", files(git.unstaged, "")),
-                act: Act::Run(format!("git add -A && git commit -m {}", quote(typed))),
+                act: Act::Run(match quoting {
+                    Quoting::Posix => format!("git add -A && git commit -m {}", quote(typed)),
+                    Quoting::PowerShell => format!("git add -A; if ($?) {{ git commit -m {} }}", quote(typed)),
+                }),
             },
             Ask::Commit => Row {
                 mark: Mark::Commit,
@@ -128,7 +136,7 @@ pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
             Ask::Rename => Row {
                 mark: Mark::Rename,
                 title: format!("Rename “{branch}” to “{typed}”"),
-                act: Act::Run(format!("git branch -m {}", complete::escape(typed))),
+                act: Act::Run(format!("git branch -m {}", escape(typed))),
             },
         };
         return vec![row];
@@ -167,7 +175,7 @@ pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
                 (true, None, Some(remote)) => rows.push(Row {
                     mark: Mark::Push,
                     title: format!("Publish “{branch}” to {remote}"),
-                    act: Act::Run(format!("git push -u {} {}", complete::escape(remote), complete::escape(branch))),
+                    act: Act::Run(format!("git push -u {} {}", escape(remote), escape(branch))),
                 }),
                 _ => {}
             }
@@ -188,7 +196,7 @@ pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
         Entry::Folder(name) => Row {
             mark: Mark::Folder,
             title: name.clone(),
-            act: Act::Run(format!("cd {}", cd_target(name))),
+            act: Act::Run(format!("cd {}", cd_target(name, quoting))),
         },
         Entry::File(name) => Row { mark: Mark::File, title: name.clone(), act: Act::Open(list.dir.join(name)) },
         Entry::Branch(branch) if branch.current => Row { mark: Mark::Current, title: branch.name.clone(), act: Act::Nothing },
@@ -196,12 +204,12 @@ pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
         Entry::Branch(branch) if branch.remote => Row {
             mark: Mark::Remote,
             title: branch.name.clone(),
-            act: Act::Run(format!("git switch --track {}", complete::escape(&branch.name))),
+            act: Act::Run(format!("git switch --track {}", escape(&branch.name))),
         },
         Entry::Branch(branch) => Row {
             mark: Mark::Branch,
             title: branch.name.clone(),
-            act: Act::Run(format!("git switch {}", complete::escape(&branch.name))),
+            act: Act::Run(format!("git switch {}", escape(&branch.name))),
         },
     }));
 
@@ -213,7 +221,7 @@ pub fn rows(list: &Listing, typed: &str, asking: Option<Ask>) -> Vec<Row> {
         rows.push(Row {
             mark: Mark::Create,
             title: format!("Create branch “{typed}”"),
-            act: Act::Run(format!("git switch -c {}", complete::escape(typed))),
+            act: Act::Run(format!("git switch -c {}", escape(typed))),
         });
     }
     rows
@@ -225,8 +233,22 @@ fn files(count: usize, kind: &str) -> String {
 }
 
 /// Wraps text in single quotes for the shell, so nothing in it runs.
-fn quote(text: &str) -> String {
-    format!("'{}'", text.replace('\'', "'\\''"))
+fn quote(text: &str, quoting: Quoting) -> String {
+    match quoting {
+        Quoting::Posix => format!("'{}'", text.replace('\'', "'\\''")),
+        // PowerShell doubles a quote inside, and reads curly ones as quotes too.
+        Quoting::PowerShell => {
+            let mut out = String::from("'");
+            for ch in text.chars() {
+                if matches!(ch, '\'' | '\u{2018}' | '\u{2019}' | '\u{201A}' | '\u{201B}') {
+                    out.push(ch);
+                }
+                out.push(ch);
+            }
+            out.push('\'');
+            out
+        }
+    }
 }
 
 /// Rejects names git would refuse, and ones that would read as an option.
@@ -241,8 +263,8 @@ fn valid_branch_name(name: &str) -> bool {
 }
 
 /// A folder name ready for `cd`: escaped, and kept from reading as an option or a home folder.
-pub fn cd_target(name: &str) -> String {
-    let escaped = complete::escape(name);
+pub fn cd_target(name: &str, quoting: Quoting) -> String {
+    let escaped = quoting.escape(name);
     if name.starts_with(['-', '~']) { format!("./{escaped}") } else { escaped }
 }
 
@@ -263,16 +285,18 @@ mod tests {
 
     #[test]
     fn cd_target_keeps_odd_names_safe() {
-        assert_eq!(cd_target("src"), "src");
-        assert_eq!(cd_target("my docs"), "my\\ docs");
-        assert_eq!(cd_target("-old"), "./-old");
-        assert_eq!(cd_target("~backup"), "./~backup");
+        assert_eq!(cd_target("src", Quoting::Posix), "src");
+        assert_eq!(cd_target("my docs", Quoting::Posix), "my\\ docs");
+        assert_eq!(cd_target("-old", Quoting::Posix), "./-old");
+        assert_eq!(cd_target("~backup", Quoting::Posix), "./~backup");
+        assert_eq!(cd_target("My Music", Quoting::PowerShell), "My` Music");
     }
 
     #[test]
     fn quote_keeps_the_message_as_one_word() {
-        assert_eq!(quote("fix it"), "'fix it'");
-        assert_eq!(quote("don't $(rm)"), "'don'\\''t $(rm)'");
+        assert_eq!(quote("fix it", Quoting::Posix), "'fix it'");
+        assert_eq!(quote("don't $(rm)", Quoting::Posix), "'don'\\''t $(rm)'");
+        assert_eq!(quote("don't $(rm) `x", Quoting::PowerShell), "'don''t $(rm) `x'");
     }
 
     #[test]

@@ -137,7 +137,8 @@ fn failure(out: &Output) -> GatewayError {
     GatewayError::Session(reason)
 }
 
-#[cfg(test)]
+// They run a stand-in sudo with the local /bin/sh.
+#[cfg(all(test, unix))]
 mod tests {
     use std::io::Write as _;
     use std::os::unix::fs::PermissionsExt as _;

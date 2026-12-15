@@ -425,6 +425,7 @@ async fn start(server: &Server, vault: &Result<BTreeMap<String, String>, String>
         How::Program { command, args, env, dir } => {
             let path = program_path();
             let mut program = tokio::process::Command::new(find(command, &path).unwrap_or_else(|| PathBuf::from(command)));
+            crate::no_window::NoWindow::no_window(&mut program);
             for arg in args {
                 program.arg(fill(arg, vault, &mut used)?);
             }

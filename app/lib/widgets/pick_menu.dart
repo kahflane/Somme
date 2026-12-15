@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../theme/tokens.dart';
+import 'menu.dart';
 import 'pressable.dart';
 import 'surfaces.dart';
 
@@ -24,8 +25,7 @@ class PickGroup<T> {
 /// Opens a list to pick from under the widget of [context], with a box to
 /// find a row by typing. Gives the pick, or null when closed.
 Future<Pick<T>?> showPickMenu<T>(BuildContext context, {required List<PickGroup<T>> groups, T? value, String hint = 'Find', double? width}) {
-  final box = context.findRenderObject()! as RenderBox;
-  final rect = box.localToGlobal(Offset.zero) & box.size;
+  final rect = popupAnchorOf(context);
   return Navigator.of(
     context,
     rootNavigator: true,

@@ -24,17 +24,31 @@ class MenuEntry {
 
 /// Opens a menu at a point in the window, like a right click menu.
 Future<void> showPopMenu(BuildContext context, {required Offset at, required List<MenuEntry> items, double width = 208}) {
-  return Navigator.of(context, rootNavigator: true).push(_MenuRoute(at: at, anchor: null, items: items, width: width));
+  final point = inPopupSpace(context, at & Size.zero).topLeft;
+  return Navigator.of(context, rootNavigator: true).push(_MenuRoute(at: point, anchor: null, items: items, width: width));
 }
 
 /// Opens a menu just under the widget of [context].
 Future<void> showPopMenuBelow(BuildContext context, {required List<MenuEntry> items, double? width, bool alignRight = false}) {
-  final box = context.findRenderObject()! as RenderBox;
-  final rect = box.localToGlobal(Offset.zero) & box.size;
+  final rect = popupAnchorOf(context);
   return Navigator.of(
     context,
     rootNavigator: true,
   ).push(_MenuRoute(at: null, anchor: rect, items: items, width: width ?? rect.width.clamp(168, 360), alignRight: alignRight));
+}
+
+/// [rect], given in the window, where pop-ups on the root navigator place
+/// it. On Windows and Linux they start under Somme's own title bar, not at
+/// the top of the window.
+Rect inPopupSpace(BuildContext context, Rect rect) {
+  final overlay = Navigator.of(context, rootNavigator: true).overlay!.context.findRenderObject()! as RenderBox;
+  return overlay.globalToLocal(rect.topLeft) & rect.size;
+}
+
+/// The widget of [context], where pop-ups place it.
+Rect popupAnchorOf(BuildContext context) {
+  final box = context.findRenderObject()! as RenderBox;
+  return inPopupSpace(context, box.localToGlobal(Offset.zero) & box.size);
 }
 
 class _MenuRoute extends PopupRoute<void> {

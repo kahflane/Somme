@@ -1,0 +1,7 @@
+# Unix line ends everywhere, a Windows checkout too. Shell scripts built into
+# Somme are sent to servers as they are, and `sh` reads "in\r" as a word.
+* text=auto eol=lf
+
+# Windows runs these only with Windows line ends.
+*.cmd text eol=crlf
+*.bat text eol=crlf

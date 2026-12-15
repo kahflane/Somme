@@ -73,6 +73,9 @@ fn setup_script(token: &str) -> String {
          case $d in *[!A-Za-z0-9/._-]*) rm -rf \"$d\"; exit 0 ;; esac\n",
     );
     for (name, text) in [(".zshenv", ZSHENV), ("somme.zsh", ZSH_HOOKS), ("somme.bash", BASH_HOOKS), ("start", START)] {
+        // Built on Windows, the files may have Windows line ends, and `sh`
+        // then reads `in\r` where it wants `in`.
+        let text = text.replace("\r\n", "\n");
         script.push_str(&format!("cat > \"$d/{name}\" <<'{END_OF_FILE}'\n{}\n{END_OF_FILE}\n", text.trim_end()));
     }
     script.push_str(&format!("printf '%s\\n' '{token}' > \"$d/token\"\n"));
@@ -99,6 +102,13 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_setup_script_has_unix_line_ends() {
+        let script = setup_script("abc123");
+        assert!(!script.contains('\r'), "a server's sh can't read Windows line ends");
+        assert!(script.contains("case ${SHELL##*/} in\n"));
+    }
+
+    #[test]
     fn finds_the_folder_past_login_noise() {
         assert_eq!(ready_dir(b"Welcome!\nsomme-hooks:/tmp/somme.Ab12\n"), Some("/tmp/somme.Ab12".into()));
         assert_eq!(ready_dir(b"somme-hooks:/tmp/somme.Ab12"), None, "line not finished yet");
@@ -118,6 +128,7 @@ mod tests {
 
     /// Runs the setup script and the start script with the local /bin/sh,
     /// the way a server would.
+    #[cfg(unix)]
     #[test]
     fn setup_writes_a_private_folder_the_shell_starts_from() {
         use std::io::Write as _;

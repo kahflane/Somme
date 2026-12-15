@@ -16,6 +16,7 @@ pub mod github;
 pub mod host_os;
 pub mod look;
 pub mod mcp;
+pub mod no_window;
 pub mod open_with;
 pub mod pinned;
 pub mod runtime;

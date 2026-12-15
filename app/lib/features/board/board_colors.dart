@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
+import '../../widgets/menu.dart';
 import '../../widgets/pressable.dart';
 import 'board_model.dart';
 import 'board_paint.dart';
@@ -9,7 +10,8 @@ import 'board_paint.dart';
 /// Opens a small panel by [anchor] (in global points), above it when there
 /// is no room below. Closes on a click outside or Esc.
 Future<T?> showBoardPopover<T>(BuildContext context, {required Rect anchor, required WidgetBuilder builder, double width = 260}) {
-  return Navigator.of(context, rootNavigator: true).push(_PopoverRoute<T>(anchor: anchor, builder: builder, width: width));
+  final at = inPopupSpace(context, anchor);
+  return Navigator.of(context, rootNavigator: true).push(_PopoverRoute<T>(anchor: at, builder: builder, width: width));
 }
 
 class _PopoverRoute<T> extends PopupRoute<T> {

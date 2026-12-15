@@ -118,10 +118,16 @@ impl LookSync {
                 store.update(|settings| look.apply(settings));
                 true
             }
-            // Nothing saved yet, so this device's look becomes the account's.
+            // Nothing saved yet, so this device's look becomes the account's,
+            // when it is one the user chose. A new install's own look is not:
+            // the account's may just not have arrived yet, and saving this
+            // one would put it in its place on every computer.
             Ok(None) => {
-                *self.last.lock() = None;
-                self.save(services, &store.get()).await;
+                let here = store.get();
+                if Look::of(&here) != Look::default() {
+                    *self.last.lock() = None;
+                    self.save(services, &here).await;
+                }
                 false
             }
             Ok(Some(Err(err))) => {
@@ -156,5 +162,40 @@ mod tests {
         let old: Look = serde_json::from_str(r#"{"darkTheme":"Nord"}"#).unwrap();
         assert_eq!(old.dark_theme, "Nord");
         assert_eq!(old.font_size, Settings::default().font_size);
+    }
+
+    #[tokio::test]
+    async fn a_new_install_does_not_put_its_look_on_the_account() {
+        let dir = tempfile::tempdir().unwrap();
+        let (events, _) = futures::channel::mpsc::unbounded();
+        let services = Services::build_at(dir.path().to_owned(), true, events).await.unwrap();
+        let store = SettingsStore::load(dir.path());
+        let sync = LookSync::new(&store.get());
+
+        // Nothing on the account, and the look here is the one a new install has.
+        assert!(!sync.pull(&services, &store).await);
+        assert_eq!(services.preferences.get(KEY).await.unwrap(), None, "a new install's look stays here");
+
+        // The account's arrives: it is used here.
+        let account = Look {
+            dark_theme: "Nord".to_owned(),
+            ..Look::default()
+        };
+        services.preferences.set(KEY, &serde_json::to_string(&account).unwrap()).await.unwrap();
+        assert!(sync.pull(&services, &store).await);
+        assert_eq!(store.get().dark_theme, "Nord");
+    }
+
+    #[tokio::test]
+    async fn a_chosen_look_goes_to_an_account_that_has_none() {
+        let dir = tempfile::tempdir().unwrap();
+        let (events, _) = futures::channel::mpsc::unbounded();
+        let services = Services::build_at(dir.path().to_owned(), true, events).await.unwrap();
+        let store = SettingsStore::load(dir.path());
+        store.update(|settings| settings.dark_theme = "Dracula".to_owned());
+        let sync = LookSync::new(&store.get());
+        assert!(!sync.pull(&services, &store).await);
+        let saved: Look = serde_json::from_str(&services.preferences.get(KEY).await.unwrap().unwrap()).unwrap();
+        assert_eq!(saved.dark_theme, "Dracula");
     }
 }

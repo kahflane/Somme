@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use crate::no_window::NoWindow as _;
 use std::sync::OnceLock;
 use std::time::{Duration, Instant};
 
@@ -191,10 +193,12 @@ pub fn short_path(path: &Path, home: Option<&Path>) -> String {
     if let Some(home) = home
         && let Ok(rest) = path.strip_prefix(home)
     {
+        // A Windows folder keeps its own separator; a server's has `/`.
+        let separator = if path.to_string_lossy().contains('\\') { '\\' } else { '/' };
         return if rest.as_os_str().is_empty() {
             "~".to_owned()
         } else {
-            format!("~/{}", rest.display())
+            format!("~{separator}{}", rest.display())
         };
     }
     path.display().to_string()
@@ -247,6 +251,7 @@ fn git(dir: &Path, args: &[&str]) -> Option<String> {
 /// Git in `dir`, ready for arguments.
 fn git_command(dir: &Path) -> Option<Command> {
     let mut command = Command::new(git_program()?);
+    command.no_window();
     // A repo's own config can name programs for git to run. Turn off the ones
     // these lookups could reach, so opening a folder never runs its code.
     // Checking signatures runs the gpg programs; Somme never signs anything.
@@ -491,6 +496,24 @@ fn parse_shortstat(stat: &str) -> (usize, usize, usize) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn short_paths_start_from_home() {
+        let home = Path::new("/home/ann");
+        assert_eq!(short_path(Path::new("/home/ann"), Some(home)), "~");
+        assert_eq!(short_path(Path::new("/home/ann/code/web"), Some(home)), "~/code/web");
+        assert_eq!(short_path(Path::new("/srv/web"), Some(home)), "/srv/web");
+        assert_eq!(short_path(Path::new("/srv/web"), None), "/srv/web");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_short_paths_keep_their_separator() {
+        let home = Path::new(r"C:\Users\ann");
+        assert_eq!(short_path(Path::new(r"C:\Users\ann"), Some(home)), "~");
+        assert_eq!(short_path(Path::new(r"C:\Users\ann\code"), Some(home)), r"~\code");
+        assert_eq!(short_path(Path::new(r"D:\work"), Some(home)), r"D:\work");
+    }
     use alacritty_terminal::term::Config;
     use alacritty_terminal::vte::ansi::Processor;
 

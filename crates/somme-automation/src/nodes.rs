@@ -820,6 +820,8 @@ pub async fn run_local(command: &str, vars: &[(String, String)], dir: Option<&st
     #[cfg(windows)]
     let mut child = {
         let mut c = tokio::process::Command::new("cmd");
+        // Somme is a windowed app: without this, cmd flashes a console window.
+        c.creation_flags(0x0800_0000);
         // `!name!` reads a variable after the line is read, so its value
         // never becomes part of the command.
         if !vars.is_empty() {

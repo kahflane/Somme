@@ -196,6 +196,9 @@ async fn local_list(path: &str) -> std::io::Result<Vec<SftpEntryView>> {
     let mut entries = Vec::new();
     while let Some(entry) = reader.next_entry().await? {
         let link = entry.metadata().await?;
+        if crate::terminal::disk::windows_hides(&link) {
+            continue;
+        }
         let is_symlink = link.file_type().is_symlink();
         let meta = if is_symlink {
             tokio::fs::metadata(entry.path()).await.unwrap_or(link)

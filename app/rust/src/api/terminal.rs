@@ -571,9 +571,10 @@ pub async fn term_complete(id: u64, line: String, cursor: u32) -> Option<Complet
     run(async move {
         let disk = disk.await?;
         let cwd = cwd.or_else(|| disk.home()).unwrap_or_default();
+        let quoting = complete::Quoting::in_dir(&cwd);
         let at = byte_offset(&line, cursor);
         let typed = line.clone();
-        let found = disk.run(move |disk| complete::complete(&typed, at, &cwd, path_var.as_deref(), disk)).await?;
+        let found = disk.run(move |disk| complete::complete(&typed, at, &cwd, path_var.as_deref(), disk, quoting)).await?;
         Some(completion_dto(&line, found))
     })
     .await
@@ -583,17 +584,19 @@ pub async fn term_complete(id: u64, line: String, cursor: u32) -> Option<Complet
 /// that past `cd` commands went to. `commands` are past commands, newest first.
 pub async fn term_suggest_folders(id: u64, line: String, cursor: u32, commands: Vec<String>) -> Option<CompletionDto> {
     let at = byte_offset(&line, cursor);
-    if !complete::typing_folder(&line, at) {
+    let (cwd, _, disk) = shell_place(id)?;
+    // PowerShell, in a Windows folder, keeps spaces with a backtick.
+    let quoting = cwd.as_deref().map_or_else(Default::default, complete::Quoting::in_dir);
+    if !complete::typing_folder(&line, at, quoting) {
         return None;
     }
-    let (cwd, _, disk) = shell_place(id)?;
     let listings = listings(id);
     run(async move {
         let disk = disk.await?;
         let cwd = cwd.or_else(|| disk.home()).unwrap_or_default();
-        let recent = complete::cd_targets(commands.iter().map(String::as_str));
+        let recent = complete::cd_targets(commands.iter().map(String::as_str), quoting);
         let typed = line.clone();
-        let found = disk.run(move |disk| complete::suggest_folders(&typed, at, &cwd, &recent, &listings, disk)).await?;
+        let found = disk.run(move |disk| complete::suggest_folders(&typed, at, &cwd, &recent, &listings, disk, quoting)).await?;
         Some(completion_dto(&line, found))
     })
     .await

@@ -195,7 +195,7 @@ impl Machine {
             std::fs::create_dir_all(&path).map_err(|err| err.to_string())?;
             for args in [&["init", "-q"][..], &["add", "-A"], &["-c", "user.name=eval", "-c", "user.email=eval@example.invalid", "commit", "-qm", "start"]] {
                 // No settings of the user's run here: not their hooks, not their config.
-                let _ = std::process::Command::new("git")
+                let _ = crate::no_window::NoWindow::no_window(&mut std::process::Command::new("git"))
                     .args(args)
                     .current_dir(&path)
                     .env("HOME", &machine.home)
