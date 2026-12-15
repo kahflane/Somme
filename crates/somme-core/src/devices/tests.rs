@@ -293,6 +293,21 @@ async fn the_files_there_come_over_the_terminals_link() {
     let missing = files.read(&format!("{dir}/nothing"), 10).await.err().unwrap();
     assert!(missing.to_string().contains("No such file"), "{missing}");
 
+    // A write leaves nothing beside the file, and keeps its permissions.
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        let script = place.path().join("notes/run.sh");
+        std::fs::write(&script, b"old").unwrap();
+        std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o750)).unwrap();
+        files.write(&script.to_string_lossy(), b"new").await.unwrap();
+        assert_eq!(std::fs::read(&script).unwrap(), b"new");
+        assert_eq!(std::fs::metadata(&script).unwrap().permissions().mode() & 0o777, 0o750);
+        let mut left: Vec<_> = std::fs::read_dir(place.path().join("notes")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        left.sort();
+        assert_eq!(left, ["b.txt", "run.sh"]);
+    }
+
     files.remove(&format!("{dir}/notes"), true).await.unwrap();
     assert!(!place.path().join("notes").exists());
 

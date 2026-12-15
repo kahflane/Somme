@@ -516,15 +516,17 @@ async fn send_file(send: &mut SendStream, path: PathBuf, limit: u64) -> anyhow::
 
 /// Takes a file's new bytes from the stream. They go to a file beside it
 /// first, which then takes its place, so a lost link leaves the old file
-/// whole. The file keeps its permissions.
+/// whole. The file keeps its permissions. The file beside it has a name no
+/// one can guess and is only ever new: a link someone left in its place is
+/// refused, not followed.
 async fn take_file(recv: &mut RecvStream, path: &Path) -> std::io::Result<()> {
     // Writes go through a link to the file it points at.
     let path = tokio::fs::canonicalize(path).await.unwrap_or_else(|_| path.to_owned());
     let dir = path.parent().ok_or_else(|| std::io::Error::other("no folder"))?.to_owned();
     let name = path.file_name().ok_or_else(|| std::io::Error::other("no name"))?.to_string_lossy().into_owned();
-    let temp = dir.join(format!(".{name}.somme-{}", std::process::id()));
+    let temp = dir.join(format!(".{name}.somme-{}", uuid::Uuid::new_v4().simple()));
+    let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(&temp).await?;
     let written = async {
-        let mut file = tokio::fs::File::create(&temp).await?;
         loop {
             let frame = timeout(WAIT, wire::read(recv))
                 .await
@@ -537,13 +539,14 @@ async fn take_file(recv: &mut RecvStream, path: &Path) -> std::io::Result<()> {
             }
         }
         file.flush().await?;
-        drop(file);
         if let Ok(old) = tokio::fs::metadata(&path).await {
-            tokio::fs::set_permissions(&temp, old.permissions()).await?;
+            file.set_permissions(old.permissions()).await?;
         }
+        file.sync_all().await?;
         tokio::fs::rename(&temp, &path).await
     }
     .await;
+    drop(file);
     if written.is_err() {
         let _ = tokio::fs::remove_file(&temp).await;
     }
