@@ -90,6 +90,7 @@ fn quote_path(path: &Path) -> Option<String> {
 const SCRIPT: &str = r#"# Written by Somme to finish an update. Waits for Somme to quit, runs the
 # new installer quietly and, unless Somme was quit, opens it again.
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 $log = @LOG@
 $work = @WORK@
 $setup = @SETUP@
@@ -177,12 +178,14 @@ fn command(swap: &Swap, start: &Path, reopen: bool) -> anyhow::Result<std::proce
     let text = script(swap, start, reopen).context("Somme's folders have names the installer can't use.")?;
     let mut command = std::process::Command::new(powershell());
     command
-        .args(["-NoProfile", "-NonInteractive", "-WindowStyle", "Hidden", "-EncodedCommand"])
+        .args(["-NoProfile", "-NonInteractive", "-EncodedCommand"])
         .arg(encoded(&text));
     Ok(command)
 }
 
 /// Starts the script on its own, with no window, so it outlives Somme.
+/// It gets a console with no window: PowerShell started with no console at
+/// all (DETACHED_PROCESS) quits at once without running the script.
 /// Somme must quit next. `start` is the Somme it opens afterwards.
 pub(super) fn start(swap: &Swap, start: &Path, reopen: bool) -> anyhow::Result<std::process::Child> {
     let mut command = command(swap, start, reopen)?;
@@ -193,10 +196,9 @@ pub(super) fn start(swap: &Swap, start: &Path, reopen: bool) -> anyhow::Result<s
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt as _;
-        const DETACHED_PROCESS: u32 = 0x0000_0008;
         const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        command.creation_flags(DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
+        command.creation_flags(CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW);
     }
     command.spawn().context("Couldn't start the installer.")
 }
