@@ -1181,7 +1181,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
       _choices = keep;
       _menuAt = -1;
     });
-    if (keep == null && text.endsWith('/')) {
+    // PowerShell, in a Windows folder, ends folders with a backslash.
+    if (keep == null && (text.endsWith('/') || text.endsWith(r'\'))) {
       // A folder was picked: show what is inside it next.
       final round = _boxRound;
       _hintTimer = Timer(const Duration(milliseconds: 60), () => _hintFolders(round, next));

@@ -31,6 +31,106 @@ const BUILTINS: &[&str] = &[
     "which",
 ];
 
+/// How the shell reads a word: which sign keeps a space or other sign in it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Quoting {
+    /// sh, bash and zsh: a backslash before the sign.
+    #[default]
+    Posix,
+    /// PowerShell, which Somme starts on Windows: a backtick before the sign.
+    /// A backslash there is part of a path.
+    PowerShell,
+}
+
+impl Quoting {
+    /// The quoting of a shell in `dir`. A Windows folder means PowerShell.
+    pub fn in_dir(dir: &Path) -> Self {
+        let text = dir.to_string_lossy();
+        let bytes = text.as_bytes();
+        let drive = bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':';
+        if drive || text.starts_with(r"\\") { Quoting::PowerShell } else { Quoting::Posix }
+    }
+
+    fn sign(self) -> char {
+        match self {
+            Quoting::Posix => '\\',
+            Quoting::PowerShell => '`',
+        }
+    }
+
+    fn needs_sign(self, ch: char) -> bool {
+        match self {
+            Quoting::Posix => " \t'\"\\$&;|<>()*?![]{}#`".contains(ch),
+            // PowerShell reads curly quotes as quotes too.
+            Quoting::PowerShell => " \t'\"`$&;|<>(){}#@,\u{2018}\u{2019}\u{201C}\u{201D}".contains(ch),
+        }
+    }
+
+    /// What ends a folder in a path.
+    fn slashes(self) -> &'static [char] {
+        match self {
+            Quoting::Posix => &['/'],
+            Quoting::PowerShell => &['/', '\\'],
+        }
+    }
+
+    /// What ends a folder this puts in the line.
+    fn slash(self) -> &'static str {
+        match self {
+            Quoting::Posix => "/",
+            Quoting::PowerShell => "\\",
+        }
+    }
+
+    /// `text` as one word. Only for text that passes [`can_escape`].
+    pub fn escape(self, text: &str) -> String {
+        let mut out = String::with_capacity(text.len());
+        for ch in text.chars() {
+            if self.needs_sign(ch) {
+                out.push(self.sign());
+            }
+            out.push(ch);
+        }
+        out
+    }
+
+    fn unescape(self, word: &str) -> String {
+        let mut out = String::with_capacity(word.len());
+        let mut chars = word.chars();
+        while let Some(ch) = chars.next() {
+            match ch {
+                ch if ch == self.sign() => out.extend(chars.next()),
+                '\'' | '"' => {}
+                _ => out.push(ch),
+            }
+        }
+        out
+    }
+
+    /// Where the word under the cursor starts. The sign keeps the next character in the word.
+    fn word_start(self, line: &str, cursor: usize) -> usize {
+        let mut start = 0;
+        let mut escaped = false;
+        for (i, ch) in line[..cursor].char_indices() {
+            if escaped {
+                escaped = false;
+                continue;
+            }
+            match ch {
+                ch if ch == self.sign() => escaped = true,
+                ' ' | '\t' | '\n' | '|' | ';' | '&' | '<' | '>' | '(' | ')' | '=' => start = i + ch.len_utf8(),
+                _ => {}
+            }
+        }
+        start
+    }
+
+    /// Whether a path starts from the top, not from the shell's folder.
+    fn is_full(self, path: &str) -> bool {
+        path.starts_with('/') || (self == Quoting::PowerShell && (path.starts_with('\\') || Quoting::in_dir(Path::new(path)) == self))
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Choice {
     /// What the list shows.
@@ -107,16 +207,16 @@ pub fn finished(choice: &Choice) -> String {
 
 /// Completes the word before `cursor` (a byte offset into `line`). Reads
 /// `disk`, so it may block.
-pub fn complete(line: &str, cursor: usize, cwd: &Path, path_var: Option<&str>, disk: &Disk) -> Option<Completion> {
+pub fn complete(line: &str, cursor: usize, cwd: &Path, path_var: Option<&str>, disk: &Disk, quoting: Quoting) -> Option<Completion> {
     let cursor = cursor.min(line.len());
-    let start = word_start(line, cursor);
+    let start = quoting.word_start(line, cursor);
     let word = &line[start..cursor];
     let before = line[..start].trim_end();
     let command_spot = before.is_empty() || before.ends_with(['|', ';', '&', '(']);
-    let choices = if command_spot && !word.contains('/') && !word.is_empty() {
-        commands(word, path_var, disk)
+    let choices = if command_spot && !word.contains(quoting.slashes()) && !word.is_empty() {
+        commands(word, path_var, disk, quoting)
     } else {
-        paths(word, cwd, disk, wants_folder(line, start), None)
+        paths(word, cwd, disk, wants_folder(line, start), None, quoting)
     };
     (!choices.is_empty()).then_some(Completion {
         range: start..cursor,
@@ -125,16 +225,16 @@ pub fn complete(line: &str, cursor: usize, cwd: &Path, path_var: Option<&str>, d
 }
 
 /// Whether the cursor sits at the end of a `cd` or `pushd` line, on its folder.
-pub fn typing_folder(line: &str, cursor: usize) -> bool {
+pub fn typing_folder(line: &str, cursor: usize, quoting: Quoting) -> bool {
     cursor == line.len() && !line.contains('\n') && {
-        let start = word_start(line, cursor);
+        let start = quoting.word_start(line, cursor);
         wants_folder(line, start) && !line[start..].starts_with('-')
     }
 }
 
 /// Where the folder word being typed starts, while a `cd` is typed.
-pub fn folder_word_start(line: &str, cursor: usize) -> Option<usize> {
-    typing_folder(line, cursor).then(|| word_start(line, cursor))
+pub fn folder_word_start(line: &str, cursor: usize, quoting: Quoting) -> Option<usize> {
+    typing_folder(line, cursor, quoting).then(|| quoting.word_start(line, cursor))
 }
 
 /// Folders for the `cd` being typed: ones in the folder the word points at
@@ -147,19 +247,20 @@ pub fn suggest_folders(
     recent: &[String],
     listings: &Listings,
     disk: &Disk,
+    quoting: Quoting,
 ) -> Option<Completion> {
-    if !typing_folder(line, cursor) {
+    if !typing_folder(line, cursor, quoting) {
         return None;
     }
-    let start = word_start(line, cursor);
+    let start = quoting.word_start(line, cursor);
     let word = &line[start..cursor];
-    let mut choices = paths(word, cwd, disk, true, Some(listings));
-    let (typed_dir, _) = split_word(word);
-    let shown: Vec<PathBuf> = match base_dir(&unescape(typed_dir), cwd, disk) {
-        Some(base) => choices.iter().map(|choice| base.join(choice.label.trim_end_matches('/'))).collect(),
+    let mut choices = paths(word, cwd, disk, true, Some(listings), quoting);
+    let (typed_dir, _) = split_word(word, quoting);
+    let shown: Vec<PathBuf> = match base_dir(&quoting.unescape(typed_dir), cwd, disk, quoting) {
+        Some(base) => choices.iter().map(|choice| base.join(choice.label.trim_end_matches(quoting.slashes()))).collect(),
         None => Vec::new(),
     };
-    choices.extend(recent_folders(word, recent, cwd, &shown, disk));
+    choices.extend(recent_folders(word, recent, cwd, &shown, disk, quoting));
     (!choices.is_empty()).then_some(Completion {
         range: start..cursor,
         choices,
@@ -168,13 +269,18 @@ pub fn suggest_folders(
 
 /// The folders past `cd` commands went to, as typed, in the commands' order.
 /// Commands newest first give folders newest first.
-pub fn cd_targets<'a>(commands: impl Iterator<Item = &'a str>) -> Vec<String> {
+pub fn cd_targets<'a>(commands: impl Iterator<Item = &'a str>, quoting: Quoting) -> Vec<String> {
     let mut seen = HashSet::new();
+    // A backtick runs a command in sh, and only keeps a space in PowerShell.
+    let unsafe_signs: &[char] = match quoting {
+        Quoting::Posix => &['\n', ';', '&', '|', '$', '`', '(', ')', '<', '>'],
+        Quoting::PowerShell => &['\n', ';', '&', '|', '$', '(', ')', '<', '>', '{', '}', '@'],
+    };
     commands
         .filter_map(|command| {
             let (name, target) = command.trim().split_once(' ')?;
             let target = target.trim();
-            let simple = !target.is_empty() && !target.contains(['\n', ';', '&', '|', '$', '`', '(', ')', '<', '>']);
+            let simple = !target.is_empty() && !target.contains(unsafe_signs);
             (FOLDER_COMMANDS.contains(&name) && simple).then(|| target.to_owned())
         })
         .filter(|target| seen.insert(target.clone()))
@@ -189,37 +295,6 @@ fn wants_folder(line: &str, start: usize) -> bool {
     FOLDER_COMMANDS.contains(&command)
 }
 
-/// Where the word under the cursor starts. A backslash keeps the next character in the word.
-fn word_start(line: &str, cursor: usize) -> usize {
-    let mut start = 0;
-    let mut escaped = false;
-    for (i, ch) in line[..cursor].char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        match ch {
-            '\\' => escaped = true,
-            ' ' | '\t' | '\n' | '|' | ';' | '&' | '<' | '>' | '(' | ')' | '=' => start = i + ch.len_utf8(),
-            _ => {}
-        }
-    }
-    start
-}
-
-fn unescape(word: &str) -> String {
-    let mut out = String::with_capacity(word.len());
-    let mut chars = word.chars();
-    while let Some(ch) = chars.next() {
-        match ch {
-            '\\' => out.extend(chars.next()),
-            '\'' | '"' => {}
-            _ => out.push(ch),
-        }
-    }
-    out
-}
-
 /// Backslashes can't make a newline or other control character safe in a
 /// shell word: it would end the command and start another. Names holding one
 /// are left out rather than escaped.
@@ -227,19 +302,12 @@ pub fn can_escape(text: &str) -> bool {
     !text.contains(char::is_control)
 }
 
-/// Only for text that passes [`can_escape`].
+/// `text` as one word for sh, bash or zsh. Only for text that passes [`can_escape`].
 pub fn escape(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for ch in text.chars() {
-        if " \t'\"\\$&;|<>()*?![]{}#`".contains(ch) {
-            out.push('\\');
-        }
-        out.push(ch);
-    }
-    out
+    Quoting::Posix.escape(text)
 }
 
-fn commands(prefix: &str, path_var: Option<&str>, disk: &Disk) -> Vec<Choice> {
+fn commands(prefix: &str, path_var: Option<&str>, disk: &Disk, quoting: Quoting) -> Vec<Choice> {
     let mut names: BTreeSet<String> = BUILTINS
         .iter()
         .filter(|name| name.starts_with(prefix))
@@ -260,7 +328,7 @@ fn commands(prefix: &str, path_var: Option<&str>, disk: &Disk) -> Vec<Choice> {
         .into_iter()
         .take(MAX_CHOICES)
         .map(|name| Choice {
-            insert: escape(&name),
+            insert: quoting.escape(&name),
             label: name,
             dir: false,
             recent: false,
@@ -274,19 +342,23 @@ const PATH_SEPARATOR: char = ':';
 const PATH_SEPARATOR: char = ';';
 
 /// Splits a word into its folder part, up to the last slash, and the name.
-fn split_word(word: &str) -> (&str, &str) {
-    match word.rfind('/') {
+fn split_word(word: &str, quoting: Quoting) -> (&str, &str) {
+    match word.rfind(quoting.slashes()) {
         Some(slash) => word.split_at(slash + 1),
         None => ("", word),
     }
 }
 
 /// The folder a typed folder part points at. Paths follow the shell's rules,
-/// with `/`, even when this computer uses `\`.
-fn base_dir(dir_text: &str, cwd: &Path, disk: &Disk) -> Option<PathBuf> {
+/// with `/`, even when this computer uses `\`. Windows reads `/` too.
+fn base_dir(dir_text: &str, cwd: &Path, disk: &Disk, quoting: Quoting) -> Option<PathBuf> {
+    let dir_text = match quoting {
+        Quoting::Posix => dir_text.to_owned(),
+        Quoting::PowerShell => dir_text.replace('\\', "/"),
+    };
     if let Some(rest) = dir_text.strip_prefix("~/") {
         Some(disk.home()?.join(rest))
-    } else if dir_text.starts_with('/') {
+    } else if quoting.is_full(&dir_text) {
         Some(PathBuf::from(dir_text))
     } else {
         Some(cwd.join(dir_text))
@@ -297,21 +369,22 @@ fn base_dir(dir_text: &str, cwd: &Path, disk: &Disk) -> Option<PathBuf> {
 /// `folders` keeps only folders. With `listings`, for suggestions while
 /// typing, names that start the same in another case count too, or failing
 /// that, ones with the part anywhere in them.
-fn paths(word: &str, cwd: &Path, disk: &Disk, folders: bool, listings: Option<&Listings>) -> Vec<Choice> {
+fn paths(word: &str, cwd: &Path, disk: &Disk, folders: bool, listings: Option<&Listings>, quoting: Quoting) -> Vec<Choice> {
     let loose = listings.is_some();
     // Keep what the user typed for the folder part, and only replace the name.
-    let (typed_dir, typed_name) = split_word(word);
-    let dir_text = unescape(typed_dir);
-    let name = unescape(typed_name);
+    let (typed_dir, typed_name) = split_word(word, quoting);
+    let dir_text = quoting.unescape(typed_dir);
+    let name = quoting.unescape(typed_name);
     if dir_text == "~" || (dir_text.is_empty() && name == "~") {
+        let home = format!("~{}", quoting.slash());
         return vec![Choice {
-            label: "~/".into(),
-            insert: "~/".into(),
+            label: home.clone(),
+            insert: home,
             dir: true,
             recent: false,
         }];
     }
-    let Some(base) = base_dir(&dir_text, cwd, disk) else { return Vec::new() };
+    let Some(base) = base_dir(&dir_text, cwd, disk, quoting) else { return Vec::new() };
     let lower = name.to_lowercase();
     // 0: starts with the name, 1: the same in another case, 2: has it anywhere.
     let rank = |file: &str| -> Option<u8> {
@@ -351,10 +424,10 @@ fn paths(word: &str, cwd: &Path, disk: &Disk, folders: bool, listings: Option<&L
     let mut choices: Vec<Choice> = found
         .into_iter()
         .map(|(_, file, dir)| {
-            let slash = if dir { "/" } else { "" };
+            let slash = if dir { quoting.slash() } else { "" };
             Choice {
                 label: format!("{file}{slash}"),
-                insert: format!("{typed_dir}{}{slash}", escape(&file)),
+                insert: format!("{typed_dir}{}{slash}", quoting.escape(&file)),
                 dir,
                 recent: false,
             }
@@ -363,8 +436,8 @@ fn paths(word: &str, cwd: &Path, disk: &Disk, folders: bool, listings: Option<&L
     // `..` is never listed, but `cd ..` is common.
     if folders && name.starts_with('.') && "..".starts_with(name.as_str()) {
         choices.insert(0, Choice {
-            label: "../".into(),
-            insert: format!("{typed_dir}../"),
+            label: format!("..{}", quoting.slash()),
+            insert: format!("{typed_dir}..{}", quoting.slash()),
             dir: true,
             recent: false,
         });
@@ -375,10 +448,10 @@ fn paths(word: &str, cwd: &Path, disk: &Disk, folders: bool, listings: Option<&L
 /// Folders from past `cd` commands that fit the word: ones under the folder
 /// typed, or whose name starts with it. Only full paths count, as others
 /// depended on where the shell was. Skips `skip` and folders that are gone.
-fn recent_folders(word: &str, recent: &[String], cwd: &Path, skip: &[PathBuf], disk: &Disk) -> Vec<Choice> {
-    let typed = unescape(word);
-    let full = typed.starts_with(['/', '~']);
-    if typed.contains('/') && !full {
+fn recent_folders(word: &str, recent: &[String], cwd: &Path, skip: &[PathBuf], disk: &Disk, quoting: Quoting) -> Vec<Choice> {
+    let typed = quoting.unescape(word);
+    let full = typed.starts_with('~') || quoting.is_full(&typed);
+    if typed.contains(quoting.slashes()) && !full {
         return Vec::new();
     }
     let lower = typed.to_lowercase();
@@ -387,19 +460,20 @@ fn recent_folders(word: &str, recent: &[String], cwd: &Path, skip: &[PathBuf], d
     recent
         .iter()
         .filter_map(|target| {
-            let target = unescape(target);
-            let target = target.trim_end_matches('/');
-            let (path, insert) = if let Some(rest) = target.strip_prefix("~/") {
-                (home.as_ref()?.join(rest), format!("~/{}/", escape(rest)))
-            } else if target.starts_with('/') && target.len() > 1 {
-                (PathBuf::from(target), format!("{}/", escape(target)))
+            let target = quoting.unescape(target);
+            let target = target.trim_end_matches(quoting.slashes());
+            let insert = format!("{}{}", quoting.escape(target), quoting.slash());
+            let path = if let Some(rest) = target.strip_prefix(['~']).filter(|rest| rest.starts_with(quoting.slashes())) {
+                home.as_ref()?.join(&rest[1..])
+            } else if quoting.is_full(target) && target.len() > 1 {
+                PathBuf::from(target)
             } else {
                 return None;
             };
             let fits = if full {
-                target.starts_with(typed.as_str()) && target.len() > typed.trim_end_matches('/').len()
+                target.starts_with(typed.as_str()) && target.len() > typed.trim_end_matches(quoting.slashes()).len()
             } else {
-                let name = target.rsplit('/').next().unwrap_or_default();
+                let name = target.rsplit(quoting.slashes()).next().unwrap_or_default();
                 name.to_lowercase().starts_with(&lower)
             };
             let new = path != cwd && !skip.contains(&path) && can_escape(target) && seen.insert(path.clone());
@@ -434,7 +508,7 @@ mod tests {
     #[test]
     fn completes_a_folder_name() {
         let dir = folder();
-        let done = complete("cd s", 4, dir.path(), None, &Disk::Local).unwrap();
+        let done = complete("cd s", 4, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(done.range, 3..4);
         assert_eq!(done.common().as_deref(), Some("src/"));
     }
@@ -449,9 +523,9 @@ mod tests {
     #[test]
     fn escapes_spaces_and_keeps_the_typed_folder() {
         let dir = folder();
-        let done = complete("ls my", 5, dir.path(), None, &Disk::Local).unwrap();
+        let done = complete("ls my", 5, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(done.common().as_deref(), Some("my\\ docs/"));
-        let done = complete("cat src/m", 9, dir.path(), None, &Disk::Local).unwrap();
+        let done = complete("cat src/m", 9, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(done.choices.len(), 2);
         assert_eq!(done.common().as_deref(), Some("src/m"));
     }
@@ -459,9 +533,9 @@ mod tests {
     #[test]
     fn hides_dot_files_unless_asked() {
         let dir = folder();
-        let all = complete("ls ", 3, dir.path(), None, &Disk::Local).unwrap();
+        let all = complete("ls ", 3, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert!(all.choices.iter().all(|c| !c.label.starts_with('.')));
-        let dots = complete("ls .h", 5, dir.path(), None, &Disk::Local).unwrap();
+        let dots = complete("ls .h", 5, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(dots.common().as_deref(), Some(".hidden "));
     }
 
@@ -478,7 +552,7 @@ mod tests {
             std::fs::set_permissions(&tool, std::fs::Permissions::from_mode(0o755)).unwrap();
         }
         let path = bin.to_string_lossy().into_owned();
-        let done = complete("echo hi | sommet", 16, dir.path(), Some(&path), &Disk::Local).unwrap();
+        let done = complete("echo hi | sommet", 16, dir.path(), Some(&path), &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(done.common().as_deref(), Some("sommetool "));
     }
 
@@ -486,9 +560,9 @@ mod tests {
     fn cd_lists_folders_only() {
         let dir = folder();
         std::fs::write(dir.path().join("setup.txt"), "").unwrap();
-        let done = complete("cd s", 4, dir.path(), None, &Disk::Local).unwrap();
+        let done = complete("cd s", 4, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(done.choices.iter().map(|c| c.label.as_str()).collect::<Vec<_>>(), ["src/"]);
-        let ls = complete("ls s", 4, dir.path(), None, &Disk::Local).unwrap();
+        let ls = complete("ls s", 4, dir.path(), None, &Disk::Local, Quoting::Posix).unwrap();
         assert_eq!(ls.choices.len(), 2);
     }
 
@@ -501,10 +575,10 @@ mod tests {
         let far = elsewhere.path().join("pictures").to_string_lossy().replace('\\', "/");
         let gone = format!("{far}-gone");
         let commands = [format!("cd {far}"), format!("cd {gone}"), "cd src".into(), "ls".into()];
-        let recent = cd_targets(commands.iter().map(String::as_str));
+        let recent = cd_targets(commands.iter().map(String::as_str), Quoting::Posix);
         assert_eq!(recent, [far.clone(), gone, "src".into()]);
         let listings = Listings::default();
-        let near = |line: &str| suggest_folders(line, line.len(), dir.path(), &recent, &listings, &Disk::Local).unwrap();
+        let near = |line: &str| suggest_folders(line, line.len(), dir.path(), &recent, &listings, &Disk::Local, Quoting::Posix).unwrap();
         let labels = |done: Completion| done.choices.into_iter().map(|c| c.label).collect::<Vec<_>>();
         // Folders here first, in any case, then the recent one that is still there.
         assert_eq!(labels(near("cd ")), ["my docs/", "Projects/", "src/", &format!("{far}/")]);
@@ -513,10 +587,10 @@ mod tests {
         assert_eq!(labels(near("cd doc")), ["my docs/"]);
         assert_eq!(labels(near("cd ..")), ["../"]);
         assert_eq!(labels(near("cd ./s")), ["src/"]);
-        assert!(suggest_folders("ls ", 3, dir.path(), &recent, &listings, &Disk::Local).is_none());
-        assert!(suggest_folders("cd src ", 7, dir.path(), &recent, &listings, &Disk::Local).is_none());
-        assert!(typing_folder("git pull && cd sr", 17));
-        assert!(!typing_folder("cd -", 4));
+        assert!(suggest_folders("ls ", 3, dir.path(), &recent, &listings, &Disk::Local, Quoting::Posix).is_none());
+        assert!(suggest_folders("cd src ", 7, dir.path(), &recent, &listings, &Disk::Local, Quoting::Posix).is_none());
+        assert!(typing_folder("git pull && cd sr", 17, Quoting::Posix));
+        assert!(!typing_folder("cd -", 4, Quoting::Posix));
     }
 
     #[test]
@@ -537,10 +611,10 @@ mod tests {
         }
         let disk = fake::disk(root.path());
         let listings = Listings::default();
-        let recent = cd_targets(["cd /var/log", "cd ~/gone", "cd proj"].into_iter());
+        let recent = cd_targets(["cd /var/log", "cd ~/gone", "cd proj"].into_iter(), Quoting::Posix);
         let cwd = Path::new(fake::HOME);
         let labels = |line: &str| {
-            let found = suggest_folders(line, line.len(), cwd, &recent, &listings, &disk);
+            let found = suggest_folders(line, line.len(), cwd, &recent, &listings, &disk, Quoting::Posix);
             found.map(|done| done.choices.into_iter().map(|c| c.label).collect::<Vec<_>>()).unwrap_or_default()
         };
         // Folders here, links to folders too, then the recent one still there.
@@ -551,13 +625,39 @@ mod tests {
         assert_eq!(labels("cd ~"), ["~/"]);
         assert_eq!(labels("cd ../"), ["me/"]);
         // Tab completion goes to the server too.
-        let done = complete("cd ~/pr", 7, cwd, None, &disk).unwrap();
+        let done = complete("cd ~/pr", 7, cwd, None, &disk, Quoting::Posix).unwrap();
         assert_eq!(done.common().as_deref(), Some("~/proj/"));
     }
 
     #[test]
+    fn powershell_keeps_a_space_with_a_backtick() {
+        let dir = folder();
+        let ps = Quoting::PowerShell;
+        let done = complete("cd my", 5, dir.path(), None, &Disk::Local, ps).unwrap();
+        assert_eq!(done.common().as_deref(), Some("my` docs\\"));
+        // A backslash is part of a path there, not a sign.
+        let done = complete("cat src\\m", 9, dir.path(), None, &Disk::Local, ps).unwrap();
+        assert_eq!(done.range, 4..9);
+        assert_eq!(done.common().as_deref(), Some("src\\m"));
+        assert_eq!(ps.word_start("cd My` Music\\sr", 15), 3);
+        assert_eq!(ps.word_start(r"cd C:\Users\me", 14), 3);
+        assert_eq!(ps.escape("Bob's Files (old)"), "Bob`'s` Files` `(old`)");
+        assert!(typing_folder("cd My` Mu", 9, ps));
+        // A backtick only keeps a space there; $ still runs code.
+        assert_eq!(cd_targets(["cd My` Music", "cd $(calc)"].into_iter(), ps), ["My` Music"]);
+    }
+
+    #[test]
+    fn a_windows_folder_means_powershell() {
+        assert_eq!(Quoting::in_dir(Path::new(r"C:\Users\me")), Quoting::PowerShell);
+        assert_eq!(Quoting::in_dir(Path::new(r"\\nas\share")), Quoting::PowerShell);
+        assert_eq!(Quoting::in_dir(Path::new("/home/me")), Quoting::Posix);
+        assert_eq!(Quoting::in_dir(Path::new("")), Quoting::Posix);
+    }
+
+    #[test]
     fn word_start_skips_escaped_spaces() {
-        assert_eq!(word_start("ls my\\ do", 9), 3);
-        assert_eq!(word_start("a=b", 3), 2);
+        assert_eq!(Quoting::Posix.word_start("ls my\\ do", 9), 3);
+        assert_eq!(Quoting::Posix.word_start("a=b", 3), 2);
     }
 }

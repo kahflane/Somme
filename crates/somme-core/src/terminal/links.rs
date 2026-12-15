@@ -197,7 +197,8 @@ pub fn check(lookup: &Lookup, disk: &Disk) -> Option<PathLink> {
 /// folder is under the shell's own.
 pub fn cd_command(path: &Path, cwd: Option<&Path>) -> String {
     let relative = cwd.and_then(|cwd| path.strip_prefix(cwd).ok()).filter(|relative| !relative.as_os_str().is_empty());
-    format!("cd {}", pick::cd_target(&relative.unwrap_or(path).to_string_lossy()))
+    let quoting = complete::Quoting::in_dir(cwd.unwrap_or(path));
+    format!("cd {}", pick::cd_target(&relative.unwrap_or(path).to_string_lossy(), quoting))
 }
 
 /// The characters on one output row.
