@@ -155,7 +155,7 @@ Somme has no ads, no analytics and no tracking. It connects only to the servers 
 | Where | When | Why |
 |---|---|---|
 | GitHub (`api.github.com`) | Every few hours, unless you turn off Settings › General › About › Check for updates, and when you choose Check for Updates | To see if a new Somme is out |
-| GitHub release downloads | When an update is out, unless you turn off Install updates by themselves (macOS) | To download the new Somme, checked against its signature, so it goes in when you quit |
+| GitHub release downloads | When an update is out, unless you turn off Install updates by themselves (macOS and Windows) | To download the new Somme, checked against its signature, so it goes in when you quit |
 | Somme Cloud | Only after you sign in | To sync your hosts, snippets and look. Passwords and keys are encrypted with your master password first |
 | GitHub | Only after you sign in with GitHub | To show pull requests, issues and profile pictures |
 | Hugging Face, Node.js, npm, GitHub | Only when you ask for voice typing or code help | To download the voice model or a language server, each checked against its known hash |

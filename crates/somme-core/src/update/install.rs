@@ -1,7 +1,9 @@
-//! Installs a checked update on macOS. The new app is downloaded, checked
-//! and unpacked inside the data folder. Then a small script waits for
-//! Somme to quit, puts the new app where the old one was and opens it. On
-//! Linux and Windows Somme only points at the release page.
+//! Installs a checked update on macOS and Windows. On a Mac the new app is
+//! downloaded, checked and unpacked inside the data folder. Then a small
+//! script waits for Somme to quit, puts the new app where the old one was
+//! and opens it. On Windows the next installer is downloaded and checked
+//! the same way, then run quietly once Somme quits (see `windows`). On
+//! Linux Somme only points at the release page.
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
@@ -29,11 +31,23 @@ const OPEN: &str = "/usr/bin/open";
 
 pub const NO_DOWNLOAD: &str = "Couldn't download the update. Check your internet connection and try again.";
 
+/// What an update is made of.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    /// A zipped `Somme.app`, put where the running one is.
+    MacApp,
+    /// The next release's installer, run once Somme quits.
+    WindowsSetup,
+}
+
 /// What installing needs, worked out when the update is found.
 #[derive(Clone, Debug)]
 pub struct Plan {
-    /// The running app, as `…/Somme.app`.
+    pub kind: Kind,
+    /// What is replaced: the running `…/Somme.app`, or on Windows the
+    /// folder Somme.exe is in.
     pub bundle: PathBuf,
+    /// The download: the zipped app, or on Windows the installer.
     pub zip: Asset,
     pub sums: Asset,
     pub signature: Asset,
@@ -48,19 +62,43 @@ pub enum Way {
     Page(&'static str),
 }
 
+/// The kind of computer, as far as updates go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Os {
+    /// `apple_silicon` is the chip this copy is built for: one under
+    /// Rosetta counts as Intel, and so takes an app for both chips only.
+    Mac { apple_silicon: bool },
+    Windows,
+    Other,
+}
+
+impl Os {
+    pub fn this() -> Self {
+        if cfg!(target_os = "macos") {
+            Os::Mac {
+                apple_silicon: cfg!(target_arch = "aarch64"),
+            }
+        } else if cfg!(windows) {
+            Os::Windows
+        } else {
+            Os::Other
+        }
+    }
+}
+
 /// Works out the way for this computer. Looks at the disk, so call it off
 /// the UI thread.
 pub fn way(release: &Release) -> Way {
     let exe = std::env::current_exe().ok().map(|exe| std::fs::canonicalize(&exe).unwrap_or(exe));
-    way_for(release, cfg!(target_os = "macos"), cfg!(target_arch = "aarch64"), verify::public_key(), exe.as_deref())
+    way_for(release, Os::this(), verify::public_key(), exe.as_deref())
 }
 
-/// `apple_silicon` is the chip this copy runs on: one under Rosetta counts
-/// as Intel, and so takes an app for both chips only.
-fn way_for(release: &Release, mac: bool, apple_silicon: bool, key: Option<VerifyingKey>, exe: Option<&Path>) -> Way {
-    if !mac {
-        return Way::Page("Download it from the release page.");
-    }
+pub(super) fn way_for(release: &Release, os: Os, key: Option<VerifyingKey>, exe: Option<&Path>) -> Way {
+    let apple_silicon = match os {
+        Os::Mac { apple_silicon } => apple_silicon,
+        Os::Windows => return super::windows::way(release, key, exe),
+        Os::Other => return Way::Page("Download it from the release page."),
+    };
     let Some(key) = key else {
         return Way::Page("This copy of Somme can't check downloads, so it won't install them itself.");
     };
@@ -79,6 +117,7 @@ fn way_for(release: &Release, mac: bool, apple_silicon: bool, key: Option<Verify
         return Way::Page("This release's download is too big to be Somme.");
     }
     Way::Install(Box::new(Plan {
+        kind: Kind::MacApp,
         bundle,
         zip: zip.clone(),
         sums: sums.clone(),
@@ -211,7 +250,8 @@ pub enum Step {
 }
 
 /// Downloads the update into `work`, checks it, and unpacks the new app.
-/// Returns where the new app is. Errors read as plain words.
+/// Returns where the new app is, or on Windows the installer. Errors read
+/// as plain words.
 pub async fn prepare(
     plan: &Plan,
     version: Version,
@@ -230,7 +270,10 @@ pub async fn prepare(
     };
 
     tokio::fs::create_dir_all(work).await.context("Couldn't make a folder for the update.")?;
-    let zip = work.join("download.zip");
+    let zip = work.join(match plan.kind {
+        Kind::MacApp => "download.zip",
+        Kind::WindowsSetup => super::windows::SETUP,
+    });
     let file = tokio::fs::File::create(&zip).await.context("Couldn't save the update.")?;
     let total = plan.zip.size;
     step(Step::Downloading { done: 0, total });
@@ -248,6 +291,10 @@ pub async fn prepare(
     step(Step::Checking);
     if got != expected {
         anyhow::bail!("The download was damaged on the way. Try again.");
+    }
+    // The installer is the update: its name in the signed list says the version.
+    if plan.kind == Kind::WindowsSetup {
+        return Ok(zip);
     }
 
     let unpacked = work.join("new");
@@ -409,13 +456,21 @@ exit 1
 
 /// Starts the script on its own, so it outlives Somme. Somme must quit next.
 pub fn relaunch(swap: &Swap, script_path: &Path) -> anyhow::Result<()> {
-    start_script(swap, script_path, Path::new(OPEN), true).map(drop)
+    finish(swap, script_path, true)
 }
 
 /// Like [`relaunch`], for when the user quits Somme: the new app is put in
 /// place and opens the next time they open Somme.
 pub fn put_in_place(swap: &Swap, script_path: &Path) -> anyhow::Result<()> {
-    start_script(swap, script_path, Path::new(OPEN), false).map(drop)
+    finish(swap, script_path, false)
+}
+
+fn finish(swap: &Swap, script_path: &Path, reopen: bool) -> anyhow::Result<()> {
+    if cfg!(windows) {
+        // The installer replaces the files in the folder; Somme.exe opens it again.
+        return super::windows::start(swap, &swap.app.join("Somme.exe"), reopen).map(drop);
+    }
+    start_script(swap, script_path, Path::new(OPEN), reopen).map(drop)
 }
 
 fn start_script(swap: &Swap, script_path: &Path, open: &Path, reopen: bool) -> anyhow::Result<std::process::Child> {
@@ -434,7 +489,10 @@ pub(crate) mod tests {
     use super::*;
     use crate::update::verify::tests::{sign, test_key};
 
-    fn release(assets: &[&str]) -> Release {
+    const ARM: Os = Os::Mac { apple_silicon: true };
+    const INTEL: Os = Os::Mac { apple_silicon: false };
+
+    pub(crate) fn release(assets: &[&str]) -> Release {
         Release {
             version: Version(0, 2, 0),
             tag: "v0.2.0".into(),
@@ -450,7 +508,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn page(way: Way) -> &'static str {
+    pub(crate) fn page(way: Way) -> &'static str {
         match way {
             Way::Page(why) => why,
             Way::Install(_) => panic!("expected the release page"),
@@ -499,18 +557,18 @@ pub(crate) mod tests {
         let key = Some(test_key().verifying_key());
         let full = release(&["Somme-0.2.0-macos-universal.zip", SUMS, SIGNATURE]);
 
-        assert!(page(way_for(&full, false, true, key, Some(&exe))).contains("release page"));
-        assert!(page(way_for(&full, true, true, None, Some(&exe))).contains("can't check"));
-        assert!(page(way_for(&full, true, true, key, Some(Path::new("/tmp/somme-desktop")))).contains("isn't running from its app"));
+        assert!(page(way_for(&full, Os::Other, key, Some(&exe))).contains("release page"));
+        assert!(page(way_for(&full, ARM, None, Some(&exe))).contains("can't check"));
+        assert!(page(way_for(&full, ARM, key, Some(Path::new("/tmp/somme-desktop")))).contains("isn't running from its app"));
         let unsigned = release(&["Somme-0.2.0-macos-universal.zip", SUMS]);
-        assert!(page(way_for(&unsigned, true, true, key, Some(&exe))).contains("no signed download"));
+        assert!(page(way_for(&unsigned, ARM, key, Some(&exe))).contains("no signed download"));
         let per_chip = release(&["Somme-0.2.0-macos-aarch64.zip", "Somme-0.2.0-macos-x86_64.zip", SUMS, SIGNATURE]);
-        assert!(page(way_for(&per_chip, true, true, key, Some(&exe))).contains("no signed download"));
+        assert!(page(way_for(&per_chip, ARM, key, Some(&exe))).contains("no signed download"));
         let mut huge = full.clone();
         huge.assets.iter_mut().for_each(|asset| asset.size = MAX_ZIP + 1);
-        assert!(page(way_for(&huge, true, true, key, Some(&exe))).contains("too big"));
+        assert!(page(way_for(&huge, ARM, key, Some(&exe))).contains("too big"));
 
-        let Way::Install(plan) = way_for(&full, true, true, key, Some(&exe)) else { panic!("expected install") };
+        let Way::Install(plan) = way_for(&full, ARM, key, Some(&exe)) else { panic!("expected install") };
         assert_eq!(plan.bundle, app);
         assert_eq!(plan.zip.name, "Somme-0.2.0-macos-universal.zip");
     }
@@ -525,14 +583,14 @@ pub(crate) mod tests {
             Way::Page(why) => panic!("expected install: {why}"),
         };
         let both = release(&["Somme-0.2.0-macos-universal.zip", "Somme-0.2.0-macos-arm64.zip", SUMS, SIGNATURE]);
-        assert_eq!(zip(way_for(&both, true, true, key, Some(&exe))), "Somme-0.2.0-macos-arm64.zip");
-        assert_eq!(zip(way_for(&both, true, false, key, Some(&exe))), "Somme-0.2.0-macos-universal.zip");
+        assert_eq!(zip(way_for(&both, ARM, key, Some(&exe))), "Somme-0.2.0-macos-arm64.zip");
+        assert_eq!(zip(way_for(&both, INTEL, key, Some(&exe))), "Somme-0.2.0-macos-universal.zip");
         let universal = release(&["Somme-0.2.0-macos-universal.zip", SUMS, SIGNATURE]);
-        assert_eq!(zip(way_for(&universal, true, true, key, Some(&exe))), "Somme-0.2.0-macos-universal.zip");
+        assert_eq!(zip(way_for(&universal, ARM, key, Some(&exe))), "Somme-0.2.0-macos-universal.zip");
         // An app for Apple silicon only would not open on Intel.
         let arm = release(&["Somme-0.2.0-macos-arm64.zip", SUMS, SIGNATURE]);
-        assert_eq!(zip(way_for(&arm, true, true, key, Some(&exe))), "Somme-0.2.0-macos-arm64.zip");
-        assert!(page(way_for(&arm, true, false, key, Some(&exe))).contains("no signed download"));
+        assert_eq!(zip(way_for(&arm, ARM, key, Some(&exe))), "Somme-0.2.0-macos-arm64.zip");
+        assert!(page(way_for(&arm, INTEL, key, Some(&exe))).contains("no signed download"));
     }
 
     #[cfg(unix)]
@@ -545,7 +603,7 @@ pub(crate) mod tests {
         let app = fake_app(&locked, "0.1.0", "old");
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
         let full = release(&["Somme-0.2.0-macos-universal.zip", SUMS, SIGNATURE]);
-        let why = page(way_for(&full, true, true, Some(test_key().verifying_key()), Some(&app.join("Contents/MacOS/Somme"))));
+        let why = page(way_for(&full, ARM, Some(test_key().verifying_key()), Some(&app.join("Contents/MacOS/Somme"))));
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(why.contains("can't change"), "{why}");
     }
@@ -620,6 +678,7 @@ pub(crate) mod tests {
             browser_download_url: format!("{base}/{name}"),
         };
         Plan {
+            kind: Kind::MacApp,
             bundle,
             zip: asset(zip_name, zip_size),
             sums: asset(SUMS, 100),

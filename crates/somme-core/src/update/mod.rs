@@ -5,6 +5,7 @@
 pub mod install;
 pub mod release;
 pub mod verify;
+pub mod windows;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -57,9 +58,9 @@ pub struct Checked {
 #[derive(Clone, Debug)]
 struct Ready {
     version: Version,
-    /// The running app, replaced.
+    /// The running app, replaced, or on Windows its folder.
     bundle: PathBuf,
-    /// The new app.
+    /// The new app, or on Windows the installer.
     app: PathBuf,
     /// Its download folder.
     work: PathBuf,
@@ -255,7 +256,7 @@ impl Updates {
         let version = found.release.version;
         {
             let mut state = self.state.lock();
-            if let Some(ready) = state.ready.clone().filter(|ready| ready.version == version && ready.app.is_dir()) {
+            if let Some(ready) = state.ready.clone().filter(|ready| ready.version == version && ready.app.exists()) {
                 return Some(ready);
             }
             if Self::busy_at(&state.stage) {

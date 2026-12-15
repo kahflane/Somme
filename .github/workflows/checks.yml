@@ -54,6 +54,13 @@ jobs:
         timeout-minutes: 10
         run: cargo test --locked -p somme-infrastructure --lib -- pty ssh::hooks --nocapture
 
+      # Runs the real update script with Windows PowerShell: a stand-in
+      # installer, then Somme opened again or not.
+      - name: Test Windows updates
+        if: runner.os == 'Windows'
+        timeout-minutes: 15
+        run: cargo test --locked -p somme-core --lib -- update::windows --nocapture
+
   # The shared core's own tests, then the whole app driven as a user would:
   # a real window, a real shell, stand-ins for everything on the network.
   app:

@@ -448,10 +448,10 @@ class _SettingsPageState extends State<SettingsPage> {
         toggle(
           'Check for updates',
           'checkUpdates',
-          note: os.isMac ? 'Asks GitHub for a new version every few hours.' : 'Asks GitHub for a new version every few hours, and shows where to get it.',
+          note: os.isLinux ? 'Asks GitHub for a new version every few hours, and shows where to get it.' : 'Asks GitHub for a new version every few hours.',
         ),
-        // Only a Mac can put a new app in place by itself so far.
-        if (os.isMac)
+        // Linux can't put a new Somme in place by itself yet.
+        if (!os.isLinux)
           toggle(
             'Install updates by themselves',
             'autoUpdate',
