@@ -130,8 +130,9 @@ Download the latest build from [**Releases**](https://github.com/kahflane/Somme/
 | System | File | How |
 |---|---|---|
 | macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.dmg` | Open it, then drag Somme to Applications. |
+| Windows 10 and 11 (64-bit) | `Somme-<version>-windows-x86_64-setup.exe` | Run it. It installs for you only, with no administrator. Windows may say it doesn't know the app: click **More info**, then **Run anyway**. |
 
-Windows and Linux builds of the new app are not out yet. Until they are, the last ones are in [0.2.3](https://github.com/kahflane/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
+The Windows build is new: tell us what doesn't work in [Issues](https://github.com/kahflane/Somme/issues). Linux builds of the new app are not out yet. Until they are, the last one is in [0.2.3](https://github.com/kahflane/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
 
 Somme checks for new versions by itself and shows a button when one is ready.
 

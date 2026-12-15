@@ -1,8 +1,8 @@
 # Builds Somme for macOS, Windows and Linux with Flutter. The Mac app runs
-# on both Apple chip and Intel Macs.
+# on both Apple chip and Intel Macs. Windows gets an installer and a zip.
 #
-# Only macOS is built and released unless the repository variable
-# RELEASE_WINDOWS_LINUX is true.
+# macOS and Windows are built and released. Linux too when the repository
+# variable RELEASE_WINDOWS_LINUX is true.
 #
 # Push a tag like v0.4.0 (matching `version` in app/pubspec.yaml) to publish
 # a GitHub release with every build, SHA256SUMS and, when the signing key is
@@ -10,6 +10,7 @@
 #
 # Run it by hand (Actions > Release > Run workflow) to only build and check:
 # the files are kept as the run's artifacts, and nothing is published.
+# "Windows only" builds just Windows, to try it quickly.
 #
 # Signing: put the private key file's text in the repository secret
 # SOMME_UPDATE_SIGNING_KEY, and its public key in
@@ -35,6 +36,11 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      windows_only:
+        description: Windows only
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,7 +60,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include: ${{ fromJSON(vars.RELEASE_WINDOWS_LINUX == 'true' && '[{"name":"macos-universal","os":"macos-15"},{"name":"linux-x86_64","os":"ubuntu-22.04"},{"name":"windows-x86_64","os":"windows-2022"}]' || '[{"name":"macos-universal","os":"macos-15"}]') }}
+        include: ${{ fromJSON(inputs.windows_only && '[{"name":"windows-x86_64","os":"windows-2022"}]' || (vars.RELEASE_WINDOWS_LINUX == 'true' && '[{"name":"macos-universal","os":"macos-15"},{"name":"linux-x86_64","os":"ubuntu-22.04"},{"name":"windows-x86_64","os":"windows-2022"}]' || '[{"name":"macos-universal","os":"macos-15"},{"name":"windows-x86_64","os":"windows-2022"}]')) }}
     runs-on: ${{ matrix.os }}
     # Windows may wait hours for a person to approve its signing.
     timeout-minutes: ${{ matrix.os == 'windows-2022' && 360 || 120 }}
@@ -343,6 +349,18 @@ jobs:
           mkdir -p dist pack
           cp -R "$out" pack/Somme
           (cd pack && 7z a "../dist/Somme-$VERSION-windows-x86_64.zip" Somme >/dev/null)
+
+      # The installer most people want: it puts Somme in their own programs
+      # folder, with no administrator, and an uninstaller in Settings.
+      - name: Make the Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y | Out-Null }
+          & $iscc /Q "/DAppVersion=$env:VERSION" "/DSourceDir=$PWD\pack\Somme" "/DOutputDir=$PWD\dist" "app\windows\installer\somme.iss"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
 
       - uses: actions/upload-artifact@v4
         with:
