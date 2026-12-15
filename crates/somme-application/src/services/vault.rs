@@ -54,12 +54,7 @@ impl VaultService {
         // as while sync was still bringing the account in. Then the password
         // already set simply opens it, and any other one is turned away.
         if let Some(meta) = self.repo.load().await? {
-            let key = self.crypto.derive_key(password, &meta.salt)?;
-            if !self.opens_check(&key, &meta) {
-                return Err(AppError::VaultAlreadyInitialized);
-            }
-            self.activate(key, remember)?;
-            return self.status().await;
+            return self.open_existing(&meta, password, remember).await;
         }
         if password.chars().count() < MIN_PASSWORD_LEN {
             return Err(DomainError::Invalid(format!(
@@ -70,13 +65,30 @@ impl VaultService {
         let salt = self.crypto.new_salt();
         let key = self.crypto.derive_key(password, &salt)?;
         let check = self.crypto.seal(&key, CHECK_PLAINTEXT)?;
-        self.repo
-            .store(&VaultMeta {
+        let made = self
+            .repo
+            .create(&VaultMeta {
                 salt,
                 check,
                 created_at: now(),
             })
             .await?;
+        if !made {
+            // A vault was there after all, even if it did not read. It stays.
+            let meta = self.repo.load().await?.ok_or(AppError::VaultAlreadyInitialized)?;
+            return self.open_existing(&meta, password, remember).await;
+        }
+        self.activate(key, remember)?;
+        self.status().await
+    }
+
+    /// Make vault found one already set: its own password opens it, any
+    /// other is turned away. It is never replaced.
+    async fn open_existing(&self, meta: &VaultMeta, password: &str, remember: bool) -> AppResult<VaultStatus> {
+        let key = self.crypto.derive_key(password, &meta.salt)?;
+        if !self.opens_check(&key, meta) {
+            return Err(AppError::VaultAlreadyInitialized);
+        }
         self.activate(key, remember)?;
         self.status().await
     }
@@ -193,18 +205,37 @@ mod tests {
     use super::*;
     use crate::ports::CryptoError;
 
+    /// A saved vault. `hidden` makes it read as missing, as the wrong
+    /// reading the app once got.
     #[derive(Default)]
-    struct MemoryVault(Mutex<Option<VaultMeta>>);
+    struct MemoryVault(Mutex<Option<VaultMeta>>, AtomicBool);
+
+    impl MemoryVault {
+        fn hide(&self, hidden: bool) {
+            self.1.store(hidden, Ordering::SeqCst);
+        }
+
+        fn saved(&self) -> Option<VaultMeta> {
+            self.0.lock().unwrap().clone()
+        }
+    }
 
     #[async_trait]
     impl VaultRepository for MemoryVault {
         async fn load(&self) -> Result<Option<VaultMeta>, RepositoryError> {
-            Ok(self.0.lock().unwrap().clone())
+            if self.1.load(Ordering::SeqCst) {
+                return Ok(None);
+            }
+            Ok(self.saved())
         }
 
-        async fn store(&self, meta: &VaultMeta) -> Result<(), RepositoryError> {
-            *self.0.lock().unwrap() = Some(meta.clone());
-            Ok(())
+        async fn create(&self, meta: &VaultMeta) -> Result<bool, RepositoryError> {
+            let mut saved = self.0.lock().unwrap();
+            if saved.is_some() {
+                return Ok(false);
+            }
+            *saved = Some(meta.clone());
+            Ok(true)
         }
     }
 
@@ -305,7 +336,7 @@ mod tests {
         other.setup("long password", false).await.unwrap();
         let sealed = other.seal("secret").unwrap();
         let meta = other.repo.load().await.unwrap().unwrap();
-        repo.store(&meta).await.unwrap();
+        assert!(repo.create(&meta).await.unwrap());
 
         assert!(matches!(vault.setup("other password", false).await, Err(AppError::VaultAlreadyInitialized)));
         assert_eq!(repo.load().await.unwrap().unwrap().check.as_str(), meta.check.as_str(), "the vault is not replaced");
@@ -313,5 +344,30 @@ mod tests {
         assert!(status.initialized && status.unlocked);
         assert_eq!(vault.open(&sealed).unwrap().as_str(), "secret");
         assert!(keys.load().is_some(), "Keep unlocked is kept");
+    }
+
+    /// The worst case: the vault does not read at all, at every look, and
+    /// the user makes a new one. Theirs must stay, or nothing saved opens.
+    #[tokio::test]
+    async fn a_vault_that_does_not_read_is_never_replaced() {
+        let repo = Arc::new(MemoryVault::default());
+        let keys = Arc::new(MemoryKeys::default());
+        let vault = service(repo.clone(), keys.clone());
+        vault.setup("long password", false).await.unwrap();
+        let sealed = vault.seal("secret").unwrap();
+        let theirs = repo.saved().unwrap();
+        vault.lock().await.unwrap();
+
+        repo.hide(true);
+        assert!(matches!(vault.setup("other password", false).await, Err(AppError::VaultAlreadyInitialized)));
+        assert!(matches!(vault.setup("long password", false).await, Err(AppError::VaultAlreadyInitialized)));
+        assert!(!vault.is_unlocked());
+        assert_eq!(repo.saved().unwrap().check.as_str(), theirs.check.as_str());
+        assert_eq!(repo.saved().unwrap().salt, theirs.salt);
+
+        // Once it reads again, their own password opens what was saved.
+        repo.hide(false);
+        vault.unlock("long password", false).await.unwrap();
+        assert_eq!(vault.open(&sealed).unwrap().as_str(), "secret");
     }
 }
