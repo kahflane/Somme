@@ -22,7 +22,7 @@ pub enum AppError {
     VaultLocked,
     #[error("no master password is set yet")]
     VaultNotInitialized,
-    #[error("a master password is already set")]
+    #[error("a master password is already set. Type that one to unlock")]
     VaultAlreadyInitialized,
     #[error("wrong master password")]
     WrongPassword,

@@ -147,19 +147,27 @@ impl VaultRepository for SqlRepository {
         }))
     }
 
-    async fn store(&self, meta: &VaultMeta) -> Result<(), RepositoryError> {
-        self.execute(
-            "INSERT INTO vault_meta (id, salt, check_blob, created_at) VALUES (?, ?, ?, ?) \
-             ON CONFLICT(id) DO UPDATE SET salt = excluded.salt, check_blob = excluded.check_blob, \
-             created_at = excluded.created_at",
-            vec![
-                Value::Text(VAULT_ROW_ID.into()),
-                Value::Text(meta.salt.clone()),
-                Value::Text(meta.check.as_str().to_owned()),
-                Value::Integer(meta.created_at),
-            ],
-        )
-        .await
+    async fn create(&self, meta: &VaultMeta) -> Result<bool, RepositoryError> {
+        let added = self
+            .store
+            .conn()
+            .await
+            .execute(
+                "INSERT OR IGNORE INTO vault_meta (id, salt, check_blob, created_at) \
+                 SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM vault_meta)",
+                vec![
+                    Value::Text(VAULT_ROW_ID.into()),
+                    Value::Text(meta.salt.clone()),
+                    Value::Text(meta.check.as_str().to_owned()),
+                    Value::Integer(meta.created_at),
+                ],
+            )
+            .await
+            .map_err(storage)?;
+        if added > 0 {
+            self.store.mark_changed();
+        }
+        Ok(added > 0)
     }
 }
 
@@ -268,8 +276,25 @@ mod tests {
             check: Sealed::new("v1:x"),
             created_at: 5,
         };
-        VaultRepository::store(&repo, &meta).await.unwrap();
-        assert_eq!(VaultRepository::load(&repo).await.unwrap(), Some(meta));
+        assert!(VaultRepository::create(&repo, &meta).await.unwrap());
+        assert_eq!(VaultRepository::load(&repo).await.unwrap(), Some(meta.clone()));
+        // A second vault never replaces the first.
+        let other = VaultMeta {
+            salt: "b3RoZXI=".into(),
+            check: Sealed::new("v1:y"),
+            created_at: 9,
+        };
+        assert!(!VaultRepository::create(&repo, &other).await.unwrap());
+        assert_eq!(VaultRepository::load(&repo).await.unwrap(), Some(meta.clone()));
+        // Nor does one under any other name: one vault per database.
+        repo.store
+            .conn()
+            .await
+            .execute("UPDATE vault_meta SET id = 'older'", ())
+            .await
+            .unwrap();
+        assert!(!VaultRepository::create(&repo, &other).await.unwrap());
+        assert!(VaultRepository::load(&repo).await.unwrap().is_none());
         let known = KnownHost {
             id: new_id(),
             host: "example.com".into(),

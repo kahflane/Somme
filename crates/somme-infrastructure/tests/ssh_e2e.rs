@@ -56,6 +56,7 @@ impl Prompter for ScriptedPrompter {
             PromptKind::Passphrase { .. } => "passphrase",
             PromptKind::KeyboardInteractive { .. } => "keyboard",
             PromptKind::HostKey { .. } => "host_key",
+            PromptKind::Device { .. } => "device",
         };
         self.asked.lock().unwrap().push(label.into());
         match (kind, &self.passphrase) {

@@ -26,5 +26,8 @@ pub trait PreferenceRepository: Send + Sync {
 #[async_trait]
 pub trait VaultRepository: Send + Sync {
     async fn load(&self) -> Result<Option<VaultMeta>, RepositoryError>;
-    async fn store(&self, meta: &VaultMeta) -> Result<(), RepositoryError>;
+    /// Saves the vault only if none is saved yet. One already there is never
+    /// replaced, since everything saved is locked with its key. False when
+    /// one was there.
+    async fn create(&self, meta: &VaultMeta) -> Result<bool, RepositoryError>;
 }

@@ -91,8 +91,19 @@ class _VaultScreenState extends State<VaultScreen> with SingleTickerProviderStat
 
   bool get _isNew => !(core.vault.status?.initialized ?? false);
 
+  // The vault can turn out to be set after all, as when sync brings the
+  // account's in: then the form changes from making one to unlocking it.
+  void _vaultChanged() => setState(() {});
+
+  @override
+  void initState() {
+    super.initState();
+    core.vault.addListener(_vaultChanged);
+  }
+
   @override
   void dispose() {
+    core.vault.removeListener(_vaultChanged);
     _password.dispose();
     _again.dispose();
     _againFocus.dispose();
