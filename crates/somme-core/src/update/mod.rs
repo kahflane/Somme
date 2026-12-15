@@ -38,10 +38,31 @@ pub enum Stage {
     Idle,
     Downloading { done: u64, total: u64 },
     Checking,
+    /// Downloaded and checked: it goes in place when Somme quits, or now.
+    Ready,
     /// The new app is ready and Somme is quitting.
     Restarting,
     /// What went wrong, in plain words.
     Failed(String),
+}
+
+/// When GitHub was last asked, and why it didn't answer when it didn't.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checked {
+    pub at: std::time::SystemTime,
+    pub error: Option<String>,
+}
+
+/// A downloaded and checked update, waiting to be put in place.
+#[derive(Clone, Debug)]
+struct Ready {
+    version: Version,
+    /// The running app, replaced.
+    bundle: PathBuf,
+    /// The new app.
+    app: PathBuf,
+    /// Its download folder.
+    work: PathBuf,
 }
 
 impl From<Step> for Stage {
@@ -56,6 +77,8 @@ impl From<Step> for Stage {
 struct State {
     found: Option<Found>,
     stage: Stage,
+    checked: Option<Checked>,
+    ready: Option<Ready>,
 }
 
 /// What Somme knows about its updates. The app has one.
@@ -68,8 +91,10 @@ pub struct Updates {
     /// For asking GitHub. None when it couldn't be made.
     client: Option<reqwest::Client>,
     state: Mutex<State>,
-    /// Called after what is found or the stage changed.
+    /// Called after what is found, the stage or the last check changed.
     changed: Box<dyn Fn() + Send + Sync>,
+    /// Where downloads may come from.
+    allowed: fn(&reqwest::Url) -> bool,
 }
 
 impl Updates {
@@ -88,9 +113,24 @@ impl Updates {
             state: Mutex::new(State {
                 found: None,
                 stage: Stage::Idle,
+                checked: None,
+                ready: None,
             }),
             changed: Box::new(changed),
+            allowed: install::allowed,
         }
+    }
+
+    /// Downloads from anywhere `allowed` says. Tests only.
+    #[cfg(test)]
+    fn allowing(mut self, allowed: fn(&reqwest::Url) -> bool) -> Self {
+        self.allowed = allowed;
+        self
+    }
+
+    /// When GitHub was last asked, and what went wrong if it didn't answer.
+    pub fn checked(&self) -> Option<Checked> {
+        self.state.lock().checked.clone()
     }
 
     pub fn running(&self) -> Version {
@@ -102,7 +142,11 @@ impl Updates {
     }
 
     pub fn busy(&self) -> bool {
-        matches!(self.state.lock().stage, Stage::Downloading { .. } | Stage::Checking | Stage::Restarting)
+        Self::busy_at(&self.state.lock().stage)
+    }
+
+    fn busy_at(stage: &Stage) -> bool {
+        matches!(stage, Stage::Downloading { .. } | Stage::Checking | Stage::Restarting)
     }
 
     /// The update to show: newer than this copy and not put off with Later.
@@ -128,58 +172,53 @@ impl Updates {
                 Found { release, way }
             })
         });
+        let at = std::time::SystemTime::now();
         match answer {
             Ok(found) => {
                 {
                     let mut state = self.state.lock();
+                    state.checked = Some(Checked { at, error: None });
                     // An install in progress keeps the release it started with.
-                    if matches!(state.stage, Stage::Downloading { .. } | Stage::Checking | Stage::Restarting) {
-                        return true;
+                    if !Self::busy_at(&state.stage) {
+                        let same = state.found.as_ref().map(|found| &found.release) == found.as_ref().map(|found| &found.release);
+                        if !same {
+                            state.stage = Stage::Idle;
+                            state.ready = None;
+                        }
+                        state.found = found;
                     }
-                    let same = state.found.as_ref().map(|found| &found.release) == found.as_ref().map(|found| &found.release);
-                    if !same {
-                        state.stage = Stage::Idle;
-                    }
-                    state.found = found;
                 }
                 (self.changed)();
                 true
             }
             Err(err) => {
-                tracing::debug!("update check failed: {err:#}");
+                tracing::warn!("update check failed: {err:#}");
+                self.state.lock().checked = Some(Checked { at, error: Some(say_check_error(&err)) });
+                (self.changed)();
                 false
             }
         }
     }
 
-    /// Downloads and checks the update, then starts the script that swaps
-    /// the apps. True when it started: Somme must quit now, so it can.
+    /// The update that is downloaded and checked, if any.
+    pub fn ready(&self) -> Option<Version> {
+        self.state.lock().ready.as_ref().map(|ready| ready.version)
+    }
+
+    /// Downloads and checks the update, so it can go in place when Somme
+    /// quits. True when it is ready.
+    pub async fn download(&self, found: &Found) -> bool {
+        self.get(found).await.is_some()
+    }
+
+    /// Downloads and checks the update, unless that was done already, then
+    /// starts the script that swaps the apps and opens the new one. True
+    /// when it started: Somme must quit now, so it can.
     pub async fn install(&self, found: &Found) -> bool {
-        let Way::Install(plan) = &found.way else { return false };
-        {
-            let mut state = self.state.lock();
-            if matches!(state.stage, Stage::Downloading { .. } | Stage::Checking | Stage::Restarting) {
-                return false;
-            }
-            state.stage = Stage::Downloading { done: 0, total: plan.zip.size };
-        }
-        (self.changed)();
+        let Some(ready) = self.get(found).await else { return false };
         let dir = self.data_dir.join(install::FOLDER);
-        let started = async {
-            let fetch = Fetch::new().context(install::NO_DOWNLOAD)?;
-            let work = fresh_folder(&dir).context("Couldn't make a folder for the update.")?;
-            let app = match install::prepare(plan, found.release.version, &work, &fetch, |step| self.set_stage(step.into())).await {
-                Ok(app) => app,
-                Err(err) => {
-                    let _ = std::fs::remove_dir_all(&work);
-                    return Err(err);
-                }
-            };
-            let swap = Swap::new(&plan.bundle, app, work, dir.join("update.log"));
-            install::relaunch(&swap, &dir.join("relaunch.sh"))
-        }
-        .await;
-        match started {
+        let swap = Swap::new(&ready.bundle, ready.app, ready.work, dir.join("update.log"));
+        match install::relaunch(&swap, &dir.join("relaunch.sh")) {
             Ok(()) => {
                 self.set_stage(Stage::Restarting);
                 true
@@ -190,6 +229,83 @@ impl Updates {
                 false
             }
         }
+    }
+
+    /// Somme is quitting: puts a downloaded update in place once it is
+    /// gone, without opening it. True when the script started.
+    pub fn install_on_quit(&self) -> bool {
+        let ready = {
+            let state = self.state.lock();
+            if Self::busy_at(&state.stage) {
+                return false;
+            }
+            let Some(ready) = state.ready.clone() else { return false };
+            ready
+        };
+        let dir = self.data_dir.join(install::FOLDER);
+        let swap = Swap::new(&ready.bundle, ready.app, ready.work, dir.join("update.log"));
+        install::put_in_place(&swap, &dir.join("relaunch.sh"))
+            .inspect_err(|err| tracing::warn!("update on quit failed: {err:#}"))
+            .is_ok()
+    }
+
+    /// The update, downloaded and checked: the one made before, or now.
+    async fn get(&self, found: &Found) -> Option<Ready> {
+        let Way::Install(plan) = &found.way else { return None };
+        let version = found.release.version;
+        {
+            let mut state = self.state.lock();
+            if let Some(ready) = state.ready.clone().filter(|ready| ready.version == version && ready.app.is_dir()) {
+                return Some(ready);
+            }
+            if Self::busy_at(&state.stage) {
+                return None;
+            }
+            state.stage = Stage::Downloading { done: 0, total: plan.zip.size };
+        }
+        (self.changed)();
+        let dir = self.data_dir.join(install::FOLDER);
+        let allowed = self.allowed;
+        let made = async {
+            let fetch = Fetch::with(allowed).context(install::NO_DOWNLOAD)?;
+            let work = fresh_folder(&dir).context("Couldn't make a folder for the update.")?;
+            match install::prepare(plan, version, &work, &fetch, |step| self.set_stage(step.into())).await {
+                Ok(app) => Ok(Ready { version, bundle: plan.bundle.clone(), app, work }),
+                Err(err) => {
+                    let _ = std::fs::remove_dir_all(&work);
+                    Err(err)
+                }
+            }
+        }
+        .await;
+        match made {
+            Ok(ready) => {
+                {
+                    let mut state = self.state.lock();
+                    state.ready = Some(ready.clone());
+                    state.stage = Stage::Ready;
+                }
+                (self.changed)();
+                Some(ready)
+            }
+            Err(err) => {
+                tracing::warn!("update failed: {err:#}");
+                self.set_stage(Stage::Failed(err.to_string()));
+                None
+            }
+        }
+    }
+}
+
+/// Why a check got no answer, in plain words.
+fn say_check_error(err: &anyhow::Error) -> String {
+    match err.downcast_ref::<reqwest::Error>() {
+        Some(err) if err.status().is_some_and(|status| status.as_u16() == 403 || status.as_u16() == 429) => {
+            "GitHub asked Somme to wait. It tries again later.".to_owned()
+        }
+        Some(err) if err.status().is_some() => format!("GitHub answered {}.", err.status().map(|status| status.as_u16()).unwrap_or_default()),
+        Some(err) if err.is_timeout() || err.is_connect() => "Couldn't reach GitHub. Check your internet connection.".to_owned(),
+        _ => "Couldn't read GitHub's answer.".to_owned(),
     }
 }
 
@@ -278,8 +394,10 @@ mod tests {
             count.fetch_add(1, Ordering::Relaxed);
         });
         assert!(updates.shown(None).is_none());
+        assert_eq!(updates.checked(), None);
         assert!(updates.check().await);
         assert_eq!(told.load(Ordering::Relaxed), 1);
+        assert_eq!(updates.checked().unwrap().error, None);
         let found = updates.shown(None).unwrap();
         assert_eq!(found.release.version, Version(9, 1, 0));
         assert_eq!(found.release.notes, "• Faster");
@@ -301,8 +419,62 @@ mod tests {
     async fn a_check_that_fails_changes_nothing() {
         let dir = tempfile::tempdir().unwrap();
         // Nothing listens there.
-        let updates = Updates::new(Version(1, 0, 0), dir.path().to_owned(), "http://127.0.0.1:9".to_owned(), || {});
+        let told = Arc::new(AtomicUsize::new(0));
+        let count = told.clone();
+        let updates = Updates::new(Version(1, 0, 0), dir.path().to_owned(), "http://127.0.0.1:9".to_owned(), move || {
+            count.fetch_add(1, Ordering::Relaxed);
+        });
         assert!(!updates.check().await);
         assert!(updates.shown(None).is_none());
+        // It is written down, and the app is told, so it can say why.
+        assert_eq!(told.load(Ordering::Relaxed), 1);
+        let checked = updates.checked().unwrap();
+        assert_eq!(checked.error.as_deref(), Some("Couldn't reach GitHub. Check your internet connection."));
+        assert!(checked.at.elapsed().unwrap() < Duration::from_secs(60));
+    }
+
+    #[tokio::test]
+    async fn an_update_downloads_ahead_and_goes_in_place_on_quit() {
+        use sha2::{Digest as _, Sha256};
+
+        use crate::update::install::tests::{fake_app, fake_zip, local, plan_for, serve};
+        use crate::update::verify::{SIGNATURE, SUMS};
+        use crate::update::verify::tests::{sign, test_key};
+
+        let dir = tempfile::tempdir().unwrap();
+        let app = fake_app(&dir.path().join("Applications"), "0.1.0", "old");
+        let name = "Somme-0.2.0-macos-universal.zip";
+        let zip = fake_zip(dir.path(), "0.2.0");
+        let sums = format!("{}  {name}\n", verify::hex(&Sha256::digest(&zip)));
+        let signature = sign(&test_key(), sums.as_bytes());
+        let size = zip.len() as u64;
+        let base = serve(vec![(name, zip), (SUMS, sums.into_bytes()), (SIGNATURE, signature.into_bytes())]).await;
+        let found = Found {
+            release: Release {
+                version: Version(0, 2, 0),
+                tag: "v0.2.0".to_owned(),
+                notes: String::new(),
+                assets: Vec::new(),
+            },
+            way: Way::Install(Box::new(plan_for(&base, app.clone(), name, size))),
+        };
+        let data = dir.path().join("data");
+        let updates = Updates::new(Version(0, 1, 0), data.clone(), "http://127.0.0.1:9".to_owned(), || {}).allowing(local);
+
+        // Nothing to put in place yet.
+        assert!(!updates.install_on_quit());
+        assert!(updates.download(&found).await);
+        assert_eq!(updates.stage(), Stage::Ready);
+        assert_eq!(updates.ready(), Some(Version(0, 2, 0)));
+        // Asked again, it is not downloaded again.
+        assert!(updates.download(&found).await);
+        assert_eq!(std::fs::read_dir(data.join(install::FOLDER)).unwrap().count(), 1);
+
+        // Quitting starts the script that puts it in place, and opens nothing.
+        assert!(updates.install_on_quit());
+        let script = std::fs::read_to_string(data.join(install::FOLDER).join("relaunch.sh")).unwrap();
+        assert!(script.contains("reopen=0\n"), "{script}");
+        assert!(script.contains(&format!("pid={}\n", std::process::id())));
+        assert!(script.contains(&format!("app='{}'", app.display())));
     }
 }

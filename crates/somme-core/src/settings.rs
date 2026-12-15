@@ -290,6 +290,9 @@ pub struct Settings {
     pub check_updates: bool,
     /// The version put off with Later. Only a newer one shows again.
     pub update_later: Option<String>,
+    /// Downloads a new version as soon as it is found, and puts it in place
+    /// when Somme quits.
+    pub auto_update: bool,
     /// The Whisper model voice typing uses.
     pub voice_model: crate::voice::VoiceModel,
     /// The language spoken, by Whisper's code, or "auto".
@@ -354,6 +357,7 @@ impl Default for Settings {
             automation_service_asked: false,
             check_updates: true,
             update_later: None,
+            auto_update: true,
             voice_model: crate::voice::VoiceModel::default(),
             voice_language: "auto".to_owned(),
             ai: AiSettings::default(),

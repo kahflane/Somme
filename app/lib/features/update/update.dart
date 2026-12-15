@@ -21,24 +21,84 @@ class UpdateModel extends ChangeNotifier {
   /// Later, or checks are off.
   up.UpdateDto? shown;
 
+  /// When GitHub was last asked. Null before the first check.
+  up.UpdateLastDto? last;
+
+  /// A check asked for by hand is running.
+  bool checking = false;
+
   /// Asks the core again. Called when it says something changed, and when
   /// settings do.
   void refresh() {
     up.UpdateDto? next;
+    up.UpdateLastDto? nextLast;
     try {
       next = up.updateShown();
+      nextLast = up.updateLast();
     } on Object {
       next = null;
     }
-    if (next == shown) return;
+    if (next == shown && nextLast == last) return;
     shown = next;
+    last = nextLast;
     notifyListeners();
   }
+
+  /// When GitHub was last asked, in words. Null before the first check.
+  String? lastText(BuildContext context) {
+    final last = this.last;
+    if (last == null) return null;
+    final at = DateTime.fromMillisecondsSinceEpoch(last.atMs.toInt());
+    final now = DateTime.now();
+    final time = MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(at), alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context));
+    final day = DateUtils.dateOnly(now).difference(DateUtils.dateOnly(at)).inDays;
+    final when = switch (day) {
+      0 => 'today at $time',
+      1 => 'yesterday at $time',
+      _ => 'on ${MaterialLocalizations.of(context).formatMediumDate(at)} at $time',
+    };
+    final error = last.error;
+    return error == null ? 'Last checked $when.' : "Last check failed $when. $error";
+  }
+
+  /// Asks GitHub now, as Check for Updates does, and always says what came
+  /// of it: the update, that this is the newest, or why it couldn't ask.
+  Future<void> checkNow(BuildContext context) async {
+    if (checking) return;
+    checking = true;
+    notifyListeners();
+    // Asked by hand, one put off with Later shows again.
+    if (core.settings['updateLater'] != null) core.settings.set({'updateLater': null});
+    bool answered;
+    try {
+      answered = await up.updateCheckNow();
+    } on Object {
+      answered = false;
+    }
+    checking = false;
+    refresh();
+    notifyListeners();
+    if (!context.mounted) return;
+    if (answered && shown != null) return showUpdate(context);
+    await showSheet<void>(
+      context,
+      width: 340,
+      builder: (_) => answered
+          ? _Told(icon: LucideIcons300.circleCheck, title: "You're up to date", text: 'Somme ${core.info.version} is the newest version.')
+          : _Told(icon: LucideIcons300.circleAlert, title: "Couldn't check for updates", text: last?.error ?? "Couldn't reach GitHub."),
+    );
+  }
+
+  /// Downloaded and checked, waiting for Somme to quit.
+  bool get ready => shown?.stage is up.UpdateStage_Ready;
 
   bool get busy => switch (shown?.stage) {
     up.UpdateStage_Downloading() || up.UpdateStage_Checking() || up.UpdateStage_Restarting() => true,
     _ => false,
   };
+
+  /// Somme is quitting: puts a downloaded update in place once it is gone.
+  void installOnQuit() => up.updateInstallOnQuit();
 
   /// Hides the update until a newer one comes out.
   void later() {
@@ -98,7 +158,9 @@ class UpdateRow extends StatelessWidget {
                   child: SidebarRow(
                     icon: LucideIcons300.circleArrowDown,
                     label: 'Update to ${shown.version}',
-                    hint: 'A new version of Somme is ready. Click to see what is new.',
+                    hint: updates.ready
+                        ? 'Somme ${shown.version} is downloaded. It goes in place when you quit, or click to restart now.'
+                        : 'A new version of Somme is ready. Click to see what is new.',
                     onTap: () => showUpdate(context),
                     // A dot to catch the eye.
                     badge: Container(
@@ -142,8 +204,13 @@ class _UpdateSheet extends StatelessWidget {
         final shown = updates.shown;
         // Put off, or checks turned off, while this was open.
         if (shown == null) {
+          // Only this sheet closes: one opened since may be on top of it.
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (context.mounted) Navigator.of(context).maybePop();
+            if (!context.mounted) return;
+            final route = ModalRoute.of(context);
+            if (route == null || !route.isActive) return;
+            final navigator = Navigator.of(context);
+            route.isCurrent ? navigator.pop() : navigator.removeRoute(route);
           });
           return const SizedBox(height: 80);
         }
@@ -159,6 +226,7 @@ class _UpdateSheet extends StatelessWidget {
             ],
           ),
           up.UpdateStage_Checking() => Text('Checking the download…', style: small),
+          up.UpdateStage_Ready() => Text('Downloaded. It goes in place when you quit Somme.', style: small),
           up.UpdateStage_Restarting() => Text('Opening the new Somme…', style: small),
           up.UpdateStage_Failed(:final field0) => Text(field0, style: small.copyWith(color: t.bad)),
           up.UpdateStage_Idle() => shown.why == null ? null : Text(shown.why!, style: small),
@@ -216,7 +284,7 @@ class _UpdateSheet extends StatelessWidget {
                   if (shown.installs)
                     Dim(
                       off: busy,
-                      child: WButton(label: 'Update & relaunch', height: 28, primary: true, onTap: () => _install(context)),
+                      child: WButton(label: updates.ready ? 'Restart Now' : 'Update & relaunch', height: 28, primary: true, onTap: () => _install(context)),
                     )
                   else
                     WButton(
@@ -243,6 +311,50 @@ class _UpdateSheet extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// What a check asked for by hand came to, when there is nothing to update.
+class _Told extends StatelessWidget {
+  const _Told({required this.icon, required this.title, required this.text});
+  final IconData icon;
+  final String title;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(icon, size: 24, color: t.accentText),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: t.title),
+                    const SizedBox(height: 3),
+                    Text(text, style: t.caption.copyWith(height: 1.45)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Align(
+            alignment: Alignment.centerRight,
+            child: WButton(label: 'OK', height: 28, primary: true, onTap: () => Navigator.of(context).maybePop()),
+          ),
+        ],
+      ),
     );
   }
 }

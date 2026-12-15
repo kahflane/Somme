@@ -144,7 +144,7 @@ impl Fetch {
         Self::with(allowed)
     }
 
-    fn with(allowed: fn(&Url) -> bool) -> reqwest::Result<Self> {
+    pub(super) fn with(allowed: fn(&Url) -> bool) -> reqwest::Result<Self> {
         let client = reqwest::Client::builder()
             .user_agent(AGENT)
             .connect_timeout(Duration::from_secs(30))
@@ -345,12 +345,14 @@ fn quote(path: &Path) -> Option<String> {
 }
 
 /// The script that swaps the apps once Somme quits. `open` starts an app.
-fn script(swap: &Swap, open: &Path) -> Option<String> {
+/// With `reopen` the new app opens, and the old one is removed only once it
+/// did; without, as when the user quit, the new one waits for next time.
+fn script(swap: &Swap, open: &Path, reopen: bool) -> Option<String> {
     Some(format!(
         r#"#!/bin/sh
 # Written by Somme to finish an update. Waits for Somme to quit, puts the
-# new app where the old one was and opens it. Puts the old app back if
-# anything goes wrong.
+# new app where the old one was and, unless Somme was quit, opens it. Puts
+# the old app back if anything goes wrong.
 set -u
 pid={pid}
 app={app}
@@ -358,6 +360,7 @@ new={new}
 old={old}
 work={work}
 open={open}
+reopen={reopen}
 exec >>{log} 2>&1
 echo "$(date): updating $app"
 
@@ -376,19 +379,21 @@ done
 if ! mv "$app" "$old"; then
     echo "Couldn't move the old app aside, so nothing was changed."
     rm -rf "$work"
-    "$open" "$app"
+    if [ "$reopen" = 1 ]; then "$open" "$app"; fi
     exit 1
 fi
-if mv "$new" "$app" && "$open" "$app"; then
-    rm -rf "$old" "$work"
-    echo "Updated."
-    exit 0
+if mv "$new" "$app"; then
+    if [ "$reopen" = 0 ] || "$open" "$app"; then
+        rm -rf "$old" "$work"
+        echo "Updated."
+        exit 0
+    fi
 fi
-echo "The new app didn't start, so the old one is back."
+echo "The new app couldn't be put in place or didn't start, so the old one is back."
 rm -rf "$app"
 mv "$old" "$app"
 rm -rf "$work"
-"$open" "$app"
+if [ "$reopen" = 1 ]; then "$open" "$app"; fi
 exit 1
 "#,
         pid = swap.pid,
@@ -397,17 +402,24 @@ exit 1
         old = quote(&swap.aside)?,
         work = quote(&swap.work)?,
         open = quote(open)?,
+        reopen = u8::from(reopen),
         log = quote(&swap.log)?,
     ))
 }
 
 /// Starts the script on its own, so it outlives Somme. Somme must quit next.
 pub fn relaunch(swap: &Swap, script_path: &Path) -> anyhow::Result<()> {
-    start_script(swap, script_path, Path::new(OPEN)).map(drop)
+    start_script(swap, script_path, Path::new(OPEN), true).map(drop)
 }
 
-fn start_script(swap: &Swap, script_path: &Path, open: &Path) -> anyhow::Result<std::process::Child> {
-    let text = script(swap, open).context("Somme's folders have names the installer can't use.")?;
+/// Like [`relaunch`], for when the user quits Somme: the new app is put in
+/// place and opens the next time they open Somme.
+pub fn put_in_place(swap: &Swap, script_path: &Path) -> anyhow::Result<()> {
+    start_script(swap, script_path, Path::new(OPEN), false).map(drop)
+}
+
+fn start_script(swap: &Swap, script_path: &Path, open: &Path, reopen: bool) -> anyhow::Result<std::process::Child> {
+    let text = script(swap, open, reopen).context("Somme's folders have names the installer can't use.")?;
     std::fs::write(script_path, text).context("Couldn't write the installer.")?;
     let mut command = std::process::Command::new("/bin/sh");
     command.arg(script_path).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
@@ -418,7 +430,7 @@ fn start_script(swap: &Swap, script_path: &Path, open: &Path) -> anyhow::Result<
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::update::verify::tests::{sign, test_key};
 
@@ -446,7 +458,7 @@ mod tests {
     }
 
     /// A fake `Somme.app` holding `marker` and the given version.
-    fn fake_app(at: &Path, version: &str, marker: &str) -> PathBuf {
+    pub(crate) fn fake_app(at: &Path, version: &str, marker: &str) -> PathBuf {
         let app = at.join("Somme.app");
         std::fs::create_dir_all(app.join("Contents/MacOS")).unwrap();
         std::fs::write(app.join("Contents/MacOS/Somme"), marker).unwrap();
@@ -563,7 +575,7 @@ mod tests {
     }
 
     /// Serves `files` over plain HTTP on this computer, for as long as the test runs.
-    async fn serve(files: Vec<(&'static str, Vec<u8>)>) -> String {
+    pub(crate) async fn serve(files: Vec<(&'static str, Vec<u8>)>) -> String {
         use tokio::io::AsyncReadExt as _;
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let base = format!("http://{}", listener.local_addr().unwrap());
@@ -597,11 +609,11 @@ mod tests {
         base
     }
 
-    fn local(url: &Url) -> bool {
+    pub(crate) fn local(url: &Url) -> bool {
         url.scheme() == "http" && url.host_str() == Some("127.0.0.1")
     }
 
-    fn plan_for(base: &str, bundle: PathBuf, zip_name: &str, zip_size: u64) -> Plan {
+    pub(crate) fn plan_for(base: &str, bundle: PathBuf, zip_name: &str, zip_size: u64) -> Plan {
         let asset = |name: &str, size| Asset {
             name: name.to_owned(),
             size,
@@ -618,7 +630,7 @@ mod tests {
 
     /// Zips a fake new app the way the release workflow does.
     #[cfg(target_os = "macos")]
-    fn fake_zip(dir: &Path, version: &str) -> Vec<u8> {
+    pub(crate) fn fake_zip(dir: &Path, version: &str) -> Vec<u8> {
         let staging = dir.join("staging");
         let app = fake_app(&staging, version, "new");
         let zip = dir.join("release.zip");
@@ -707,15 +719,17 @@ mod tests {
             work: PathBuf::from("/data/updates/1"),
             log: PathBuf::from("/data/updates/update $(log).txt"),
         };
-        let text = script(&swap, Path::new(OPEN)).unwrap();
+        let text = script(&swap, Path::new(OPEN), true).unwrap();
         assert!(text.starts_with("#!/bin/sh\n"));
         assert!(text.contains("pid=42\n"));
         assert!(text.contains(r"app='/Applications/Ann'\''s Somme.app'"));
         assert!(text.contains(r"old='/Applications/Ann'\''s Somme.app.old-42'"));
         assert!(text.contains("exec >>'/data/updates/update $(log).txt' 2>&1"));
         assert!(text.contains("open='/usr/bin/open'"));
+        assert!(text.contains("reopen=1\n"));
+        assert!(script(&swap, Path::new(OPEN), false).unwrap().contains("reopen=0\n"));
         // The old app is removed only after the new one opened.
-        let opened = text.find(r#"if mv "$new" "$app" && "$open" "$app"; then"#).unwrap();
+        let opened = text.find(r#"if [ "$reopen" = 0 ] || "$open" "$app"; then"#).unwrap();
         let removed = text.find(r#"rm -rf "$old" "$work""#).unwrap();
         assert!(opened < removed);
     }
@@ -734,7 +748,7 @@ mod tests {
     /// Runs the real script on temp folders, with a fake `open` that only
     /// writes down what it was asked to open, and a Somme that already quit.
     #[cfg(unix)]
-    fn run_swap(dir: &Path, with_new: bool, open_works: bool) -> (std::process::ExitStatus, String) {
+    fn run_swap(dir: &Path, with_new: bool, open_works: bool, reopen: bool) -> (std::process::ExitStatus, String) {
         let apps = dir.join("Applications");
         let app = fake_app(&apps, "0.1.0", "old");
         let work = dir.join("updates/1");
@@ -755,7 +769,7 @@ mod tests {
         quit.wait().unwrap();
         let mut swap = Swap::new(&app, new, work, dir.join("updates/update.log"));
         swap.pid = quit.id();
-        let status = start_script(&swap, &dir.join("updates/relaunch.sh"), &open).unwrap().wait().unwrap();
+        let status = start_script(&swap, &dir.join("updates/relaunch.sh"), &open, reopen).unwrap().wait().unwrap();
         (status, std::fs::read_to_string(opened).unwrap_or_default())
     }
 
@@ -763,7 +777,7 @@ mod tests {
     #[test]
     fn script_swaps_the_apps_and_opens_the_new_one() {
         let dir = tempfile::tempdir().unwrap();
-        let (status, opened) = run_swap(dir.path(), true, true);
+        let (status, opened) = run_swap(dir.path(), true, true, true);
         assert!(status.success());
         let app = dir.path().join("Applications/Somme.app");
         assert_eq!(std::fs::read_to_string(app.join("Contents/MacOS/Somme")).unwrap(), "new");
@@ -780,7 +794,7 @@ mod tests {
     fn script_puts_the_old_app_back_when_the_new_one_fails() {
         for (with_new, open_works) in [(false, true), (true, false)] {
             let dir = tempfile::tempdir().unwrap();
-            let (status, opened) = run_swap(dir.path(), with_new, open_works);
+            let (status, opened) = run_swap(dir.path(), with_new, open_works, true);
             assert!(!status.success());
             let app = dir.path().join("Applications/Somme.app");
             assert_eq!(std::fs::read_to_string(app.join("Contents/MacOS/Somme")).unwrap(), "old");
@@ -789,5 +803,25 @@ mod tests {
             assert_eq!(left, ["Somme.app"]);
             assert!(!dir.path().join("updates/1").exists());
         }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn on_quit_the_new_app_goes_in_place_and_nothing_opens() {
+        let dir = tempfile::tempdir().unwrap();
+        let (status, opened) = run_swap(dir.path(), true, true, false);
+        assert!(status.success());
+        let app = dir.path().join("Applications/Somme.app");
+        assert_eq!(std::fs::read_to_string(app.join("Contents/MacOS/Somme")).unwrap(), "new");
+        assert_eq!(opened, "", "the user quit, so nothing opens");
+        let left: Vec<_> = std::fs::read_dir(dir.path().join("Applications")).unwrap().map(|e| e.unwrap().file_name()).collect();
+        assert_eq!(left, ["Somme.app"]);
+        assert!(!dir.path().join("updates/1").exists());
+        // With no new app, the old one stays, and still nothing opens.
+        let dir = tempfile::tempdir().unwrap();
+        let (status, opened) = run_swap(dir.path(), false, true, false);
+        assert!(!status.success());
+        assert_eq!(std::fs::read_to_string(dir.path().join("Applications/Somme.app/Contents/MacOS/Somme")).unwrap(), "old");
+        assert_eq!(opened, "");
     }
 }

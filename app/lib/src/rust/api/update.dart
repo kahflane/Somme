@@ -14,6 +14,10 @@ part 'update.freezed.dart';
 /// Points the updater at a stand-in for GitHub on this computer. Tests only.
 void updateUseFake({required String base}) => RustLib.instance.api.crateApiUpdateUpdateUseFake(base: base);
 
+/// Asks GitHub now, because the user asked to: Check for Updates. False
+/// when GitHub could not be asked; `update_last` says why.
+Future<bool> updateCheckNow() => RustLib.instance.api.crateApiUpdateUpdateCheckNow();
+
 /// Asks GitHub now. False when it could not be asked.
 Future<bool> updateCheck() => RustLib.instance.api.crateApiUpdateUpdateCheck();
 
@@ -25,6 +29,14 @@ UpdateDto? updateShown() => RustLib.instance.api.crateApiUpdateUpdateShown();
 /// apps. True when it started: the app must quit now, so it can. What went
 /// wrong is in the stage.
 Future<bool> updateInstall() => RustLib.instance.api.crateApiUpdateUpdateInstall();
+
+/// When GitHub was last asked, and why it didn't answer. None before the
+/// first check.
+UpdateLastDto? updateLast() => RustLib.instance.api.crateApiUpdateUpdateLast();
+
+/// Somme is quitting: a downloaded update goes in place once it is gone,
+/// when updates install by themselves. True when that started.
+bool updateInstallOnQuit() => RustLib.instance.api.crateApiUpdateUpdateInstallOnQuit();
 
 /// A newer Somme that is out.
 class UpdateDto {
@@ -74,6 +86,24 @@ class UpdateDto {
           stage == other.stage;
 }
 
+/// When GitHub was last asked.
+class UpdateLastDto {
+  /// Milliseconds since 1970.
+  final int atMs;
+
+  /// Why it didn't answer, in plain words. None when it did.
+  final String? error;
+
+  const UpdateLastDto({required this.atMs, this.error});
+
+  @override
+  int get hashCode => atMs.hashCode ^ error.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) || other is UpdateLastDto && runtimeType == other.runtimeType && atMs == other.atMs && error == other.error;
+}
+
 @freezed
 sealed class UpdateStage with _$UpdateStage {
   const UpdateStage._();
@@ -83,6 +113,9 @@ sealed class UpdateStage with _$UpdateStage {
 
   /// The download is being checked.
   const factory UpdateStage.checking() = UpdateStage_Checking;
+
+  /// Downloaded and checked: it goes in place when Somme quits.
+  const factory UpdateStage.ready() = UpdateStage_Ready;
 
   /// The new app is ready: Somme must quit now.
   const factory UpdateStage.restarting() = UpdateStage_Restarting;

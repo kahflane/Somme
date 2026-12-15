@@ -104,6 +104,13 @@ class Core {
           } on Object {
             // What was written before stays.
           }
+          // A downloaded update goes in place once Somme is gone. It
+          // opens the next time Somme does.
+          try {
+            updates.installOnQuit();
+          } on Object {
+            // The update waits for the next quit.
+          }
           try {
             await api.shutdown().timeout(const Duration(seconds: 3));
           } on Object {

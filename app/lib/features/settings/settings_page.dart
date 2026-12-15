@@ -18,6 +18,7 @@ import '../../widgets/motion.dart';
 import '../../widgets/pressable.dart';
 import '../github/github_widgets.dart' show Busy, GhAvatar;
 import '../library/common.dart';
+import '../update/update.dart' show updates;
 import '../voice/voice.dart';
 import 'agents_settings.dart';
 import 'ai_settings.dart';
@@ -443,8 +444,19 @@ class _SettingsPageState extends State<SettingsPage> {
         ],
       ),
       _Group('About', [
-        _Row('Somme version', const [], SettingRow(title: 'Somme', note: 'Version ${core.info.version}', control: const SizedBox.shrink())),
-        toggle('Check for updates', 'checkUpdates', note: 'Asks GitHub for a new version every few hours. Nothing is downloaded until you choose to update.'),
+        _Row('Somme version updates check now', const [], const _VersionRow()),
+        toggle(
+          'Check for updates',
+          'checkUpdates',
+          note: os.isMac ? 'Asks GitHub for a new version every few hours.' : 'Asks GitHub for a new version every few hours, and shows where to get it.',
+        ),
+        // Only a Mac can put a new app in place by itself so far.
+        if (os.isMac)
+          toggle(
+            'Install updates by themselves',
+            'autoUpdate',
+            note: 'Downloads a new version as soon as it is out, and puts it in place when you quit Somme.',
+          ),
         row(
           'Where Somme keeps its files',
           note: core.info.dataDir,
@@ -947,6 +959,28 @@ class _Swatch extends StatelessWidget {
               style: t.caption.copyWith(color: picked ? t.tx : t.t2),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Somme's version, when GitHub was last asked for a newer one, and a way
+/// to ask now.
+class _VersionRow extends StatelessWidget {
+  const _VersionRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: updates,
+      builder: (context, _) => SettingRow(
+        title: 'Somme',
+        note: ['Version ${core.info.version}.', ?updates.lastText(context)].join(' '),
+        control: WButton(
+          label: updates.checking ? 'Checking…' : 'Check Now',
+          height: 28,
+          onTap: updates.checking ? null : () => updates.checkNow(context),
         ),
       ),
     );

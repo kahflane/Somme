@@ -297,6 +297,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UpdateDto dco_decode_box_autoadd_update_dto(dynamic raw);
 
   @protected
+  UpdateLastDto dco_decode_box_autoadd_update_last_dto(dynamic raw);
+
+  @protected
   VoiceDownloadDto dco_decode_box_autoadd_voice_download_dto(dynamic raw);
 
   @protected
@@ -870,6 +873,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UpdateDto? dco_decode_opt_box_autoadd_update_dto(dynamic raw);
 
   @protected
+  UpdateLastDto? dco_decode_opt_box_autoadd_update_last_dto(dynamic raw);
+
+  @protected
   VoiceDownloadDto? dco_decode_opt_box_autoadd_voice_download_dto(dynamic raw);
 
   @protected
@@ -1000,6 +1006,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UpdateDto dco_decode_update_dto(dynamic raw);
+
+  @protected
+  UpdateLastDto dco_decode_update_last_dto(dynamic raw);
 
   @protected
   UpdateStage dco_decode_update_stage(dynamic raw);
@@ -1285,6 +1294,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UpdateDto sse_decode_box_autoadd_update_dto(SseDeserializer deserializer);
+
+  @protected
+  UpdateLastDto sse_decode_box_autoadd_update_last_dto(SseDeserializer deserializer);
 
   @protected
   VoiceDownloadDto sse_decode_box_autoadd_voice_download_dto(SseDeserializer deserializer);
@@ -1860,6 +1872,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   UpdateDto? sse_decode_opt_box_autoadd_update_dto(SseDeserializer deserializer);
 
   @protected
+  UpdateLastDto? sse_decode_opt_box_autoadd_update_last_dto(SseDeserializer deserializer);
+
+  @protected
   VoiceDownloadDto? sse_decode_opt_box_autoadd_voice_download_dto(SseDeserializer deserializer);
 
   @protected
@@ -1990,6 +2005,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   UpdateDto sse_decode_update_dto(SseDeserializer deserializer);
+
+  @protected
+  UpdateLastDto sse_decode_update_last_dto(SseDeserializer deserializer);
 
   @protected
   UpdateStage sse_decode_update_stage(SseDeserializer deserializer);
@@ -2275,6 +2293,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_update_dto(UpdateDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_update_last_dto(UpdateLastDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_voice_download_dto(VoiceDownloadDto self, SseSerializer serializer);
@@ -2850,6 +2871,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_update_dto(UpdateDto? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_update_last_dto(UpdateLastDto? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_voice_download_dto(VoiceDownloadDto? self, SseSerializer serializer);
 
   @protected
@@ -2980,6 +3004,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_update_dto(UpdateDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_update_last_dto(UpdateLastDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_update_stage(UpdateStage self, SseSerializer serializer);

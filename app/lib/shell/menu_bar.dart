@@ -10,6 +10,7 @@ import '../features/editor/editor_model.dart';
 import '../features/terminal/term_tab.dart';
 import '../features/terminal/side_panel.dart';
 import '../features/terminal/term_controller.dart';
+import '../features/update/update.dart' show updates;
 import '../platform/platform_info.dart' as os;
 import 'app_shell.dart';
 
@@ -122,7 +123,12 @@ class AppMenuBar extends StatelessWidget {
             PlatformMenu(
               label: 'Somme',
               menus: [
-                const PlatformMenuItemGroup(members: [PlatformProvidedMenuItem(type: PlatformProvidedMenuItemType.about)]),
+                PlatformMenuItemGroup(
+                  members: [
+                    const PlatformProvidedMenuItem(type: PlatformProvidedMenuItemType.about),
+                    item('Check for Updates…', when(open, () => updates.checkNow(context))),
+                  ],
+                ),
                 PlatformMenuItemGroup(members: [item('Settings…', when(open, () => go(Section.settings)), key: cmd(LogicalKeyboardKey.comma))]),
                 const PlatformMenuItemGroup(members: [PlatformProvidedMenuItem(type: PlatformProvidedMenuItemType.servicesSubmenu)]),
                 const PlatformMenuItemGroup(

@@ -55,13 +55,14 @@ extension UpdateStagePatterns on UpdateStage {
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UpdateStage_Idle value)?  idle,TResult Function( UpdateStage_Downloading value)?  downloading,TResult Function( UpdateStage_Checking value)?  checking,TResult Function( UpdateStage_Restarting value)?  restarting,TResult Function( UpdateStage_Failed value)?  failed,required TResult orElse(),}){
+@optionalTypeArgs TResult maybeMap<TResult extends Object?>({TResult Function( UpdateStage_Idle value)?  idle,TResult Function( UpdateStage_Downloading value)?  downloading,TResult Function( UpdateStage_Checking value)?  checking,TResult Function( UpdateStage_Ready value)?  ready,TResult Function( UpdateStage_Restarting value)?  restarting,TResult Function( UpdateStage_Failed value)?  failed,required TResult orElse(),}){
 final _that = this;
 switch (_that) {
 case UpdateStage_Idle() when idle != null:
 return idle(_that);case UpdateStage_Downloading() when downloading != null:
 return downloading(_that);case UpdateStage_Checking() when checking != null:
-return checking(_that);case UpdateStage_Restarting() when restarting != null:
+return checking(_that);case UpdateStage_Ready() when ready != null:
+return ready(_that);case UpdateStage_Restarting() when restarting != null:
 return restarting(_that);case UpdateStage_Failed() when failed != null:
 return failed(_that);case _:
   return orElse();
@@ -81,13 +82,14 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UpdateStage_Idle value)  idle,required TResult Function( UpdateStage_Downloading value)  downloading,required TResult Function( UpdateStage_Checking value)  checking,required TResult Function( UpdateStage_Restarting value)  restarting,required TResult Function( UpdateStage_Failed value)  failed,}){
+@optionalTypeArgs TResult map<TResult extends Object?>({required TResult Function( UpdateStage_Idle value)  idle,required TResult Function( UpdateStage_Downloading value)  downloading,required TResult Function( UpdateStage_Checking value)  checking,required TResult Function( UpdateStage_Ready value)  ready,required TResult Function( UpdateStage_Restarting value)  restarting,required TResult Function( UpdateStage_Failed value)  failed,}){
 final _that = this;
 switch (_that) {
 case UpdateStage_Idle():
 return idle(_that);case UpdateStage_Downloading():
 return downloading(_that);case UpdateStage_Checking():
-return checking(_that);case UpdateStage_Restarting():
+return checking(_that);case UpdateStage_Ready():
+return ready(_that);case UpdateStage_Restarting():
 return restarting(_that);case UpdateStage_Failed():
 return failed(_that);}
 }
@@ -103,13 +105,14 @@ return failed(_that);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UpdateStage_Idle value)?  idle,TResult? Function( UpdateStage_Downloading value)?  downloading,TResult? Function( UpdateStage_Checking value)?  checking,TResult? Function( UpdateStage_Restarting value)?  restarting,TResult? Function( UpdateStage_Failed value)?  failed,}){
+@optionalTypeArgs TResult? mapOrNull<TResult extends Object?>({TResult? Function( UpdateStage_Idle value)?  idle,TResult? Function( UpdateStage_Downloading value)?  downloading,TResult? Function( UpdateStage_Checking value)?  checking,TResult? Function( UpdateStage_Ready value)?  ready,TResult? Function( UpdateStage_Restarting value)?  restarting,TResult? Function( UpdateStage_Failed value)?  failed,}){
 final _that = this;
 switch (_that) {
 case UpdateStage_Idle() when idle != null:
 return idle(_that);case UpdateStage_Downloading() when downloading != null:
 return downloading(_that);case UpdateStage_Checking() when checking != null:
-return checking(_that);case UpdateStage_Restarting() when restarting != null:
+return checking(_that);case UpdateStage_Ready() when ready != null:
+return ready(_that);case UpdateStage_Restarting() when restarting != null:
 return restarting(_that);case UpdateStage_Failed() when failed != null:
 return failed(_that);case _:
   return null;
@@ -128,12 +131,13 @@ return failed(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function( int done,  int total)?  downloading,TResult Function()?  checking,TResult Function()?  restarting,TResult Function( String field0)?  failed,required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>({TResult Function()?  idle,TResult Function( int done,  int total)?  downloading,TResult Function()?  checking,TResult Function()?  ready,TResult Function()?  restarting,TResult Function( String field0)?  failed,required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case UpdateStage_Idle() when idle != null:
 return idle();case UpdateStage_Downloading() when downloading != null:
 return downloading(_that.done,_that.total);case UpdateStage_Checking() when checking != null:
-return checking();case UpdateStage_Restarting() when restarting != null:
+return checking();case UpdateStage_Ready() when ready != null:
+return ready();case UpdateStage_Restarting() when restarting != null:
 return restarting();case UpdateStage_Failed() when failed != null:
 return failed(_that.field0);case _:
   return orElse();
@@ -153,12 +157,13 @@ return failed(_that.field0);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function( int done,  int total)  downloading,required TResult Function()  checking,required TResult Function()  restarting,required TResult Function( String field0)  failed,}) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>({required TResult Function()  idle,required TResult Function( int done,  int total)  downloading,required TResult Function()  checking,required TResult Function()  ready,required TResult Function()  restarting,required TResult Function( String field0)  failed,}) {final _that = this;
 switch (_that) {
 case UpdateStage_Idle():
 return idle();case UpdateStage_Downloading():
 return downloading(_that.done,_that.total);case UpdateStage_Checking():
-return checking();case UpdateStage_Restarting():
+return checking();case UpdateStage_Ready():
+return ready();case UpdateStage_Restarting():
 return restarting();case UpdateStage_Failed():
 return failed(_that.field0);}
 }
@@ -174,12 +179,13 @@ return failed(_that.field0);}
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function( int done,  int total)?  downloading,TResult? Function()?  checking,TResult? Function()?  restarting,TResult? Function( String field0)?  failed,}) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>({TResult? Function()?  idle,TResult? Function( int done,  int total)?  downloading,TResult? Function()?  checking,TResult? Function()?  ready,TResult? Function()?  restarting,TResult? Function( String field0)?  failed,}) {final _that = this;
 switch (_that) {
 case UpdateStage_Idle() when idle != null:
 return idle();case UpdateStage_Downloading() when downloading != null:
 return downloading(_that.done,_that.total);case UpdateStage_Checking() when checking != null:
-return checking();case UpdateStage_Restarting() when restarting != null:
+return checking();case UpdateStage_Ready() when ready != null:
+return ready();case UpdateStage_Restarting() when restarting != null:
 return restarting();case UpdateStage_Failed() when failed != null:
 return failed(_that.field0);case _:
   return null;
@@ -313,6 +319,38 @@ int get hashCode => runtimeType.hashCode;
 @override
 String toString() {
   return 'UpdateStage.checking()';
+}
+
+
+}
+
+
+
+
+/// @nodoc
+
+
+class UpdateStage_Ready extends UpdateStage {
+  const UpdateStage_Ready(): super._();
+  
+
+
+
+
+
+
+@override
+bool operator ==(Object other) {
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is UpdateStage_Ready);
+}
+
+
+@override
+int get hashCode => runtimeType.hashCode;
+
+@override
+String toString() {
+  return 'UpdateStage.ready()';
 }
 
 

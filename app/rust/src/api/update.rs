@@ -2,6 +2,7 @@
 //! Nothing is downloaded before that.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use flutter_rust_bridge::frb;
 use parking_lot::Mutex;
@@ -16,12 +17,18 @@ use crate::state::{self, App};
 /// The app's one updater. None until the app started.
 static UPDATES: Mutex<Option<Arc<Updates>>> = Mutex::new(None);
 
+/// The user checked by hand: what that finds shows even with the checks
+/// every few hours turned off.
+static ASKED: AtomicBool = AtomicBool::new(false);
+
 /// Where installing is.
 pub enum UpdateStage {
     Idle,
     Downloading { done: u64, total: u64 },
     /// The download is being checked.
     Checking,
+    /// Downloaded and checked: it goes in place when Somme quits.
+    Ready,
     /// The new app is ready: Somme must quit now.
     Restarting,
     /// What went wrong, in plain words.
@@ -43,6 +50,14 @@ pub struct UpdateDto {
     /// Why it can't install it itself.
     pub why: Option<String>,
     pub stage: UpdateStage,
+}
+
+/// When GitHub was last asked.
+pub struct UpdateLastDto {
+    /// Milliseconds since 1970.
+    pub at_ms: i64,
+    /// Why it didn't answer, in plain words. None when it did.
+    pub error: Option<String>,
 }
 
 /// The version of this copy of Somme.
@@ -71,8 +86,15 @@ pub(crate) fn start(app: &'static App) {
     runtime::handle().spawn(async move {
         tokio::time::sleep(update::FIRST_CHECK).await;
         loop {
-            let wait = if app.settings.get().check_updates {
+            let settings = app.settings.get();
+            let wait = if settings.check_updates {
                 if updates.check().await {
+                    // Downloaded now, so it goes in place when Somme quits.
+                    // One put off with Later is left alone.
+                    let found = updates.shown(app.settings.get().update_later.as_deref());
+                    if let Some(found) = found.filter(|_| settings.auto_update) {
+                        updates.download(&found).await;
+                    }
                     update::EVERY
                 } else {
                     update::RETRY
@@ -98,6 +120,13 @@ pub fn update_use_fake(base: String) -> Result<(), ApiError> {
     Ok(())
 }
 
+/// Asks GitHub now, because the user asked to: Check for Updates. False
+/// when GitHub could not be asked; `update_last` says why.
+pub async fn update_check_now() -> bool {
+    ASKED.store(true, Ordering::Relaxed);
+    update_check().await
+}
+
 /// Asks GitHub now. False when it could not be asked.
 pub async fn update_check() -> bool {
     let Some(updates) = updates() else { return false };
@@ -109,7 +138,7 @@ pub async fn update_check() -> bool {
 #[frb(sync)]
 pub fn update_shown() -> Option<UpdateDto> {
     let settings = state::app().ok()?.settings.get();
-    if !settings.check_updates {
+    if !settings.check_updates && !ASKED.load(Ordering::Relaxed) {
         return None;
     }
     let updates = updates()?;
@@ -129,6 +158,7 @@ pub fn update_shown() -> Option<UpdateDto> {
             Stage::Idle => UpdateStage::Idle,
             Stage::Downloading { done, total } => UpdateStage::Downloading { done, total },
             Stage::Checking => UpdateStage::Checking,
+            Stage::Ready => UpdateStage::Ready,
             Stage::Restarting => UpdateStage::Restarting,
             Stage::Failed(why) => UpdateStage::Failed(why),
         },
@@ -147,4 +177,31 @@ pub async fn update_install() -> Result<bool, ApiError> {
     let Some(updates) = updates() else { return Ok(false) };
     let Some(found) = updates.shown(app.settings.get().update_later.as_deref()) else { return Ok(false) };
     Ok(run(async move { updates.install(&found).await }).await)
+}
+
+/// When GitHub was last asked, and why it didn't answer. None before the
+/// first check.
+#[frb(sync)]
+pub fn update_last() -> Option<UpdateLastDto> {
+    let checked = updates()?.checked()?;
+    let at = checked.at.duration_since(std::time::UNIX_EPOCH).ok()?;
+    Some(UpdateLastDto {
+        at_ms: i64::try_from(at.as_millis()).ok()?,
+        error: checked.error,
+    })
+}
+
+/// Somme is quitting: a downloaded update goes in place once it is gone,
+/// when updates install by themselves. True when that started.
+#[frb(sync)]
+pub fn update_install_on_quit() -> bool {
+    if state::test_mode() {
+        return false;
+    }
+    let Ok(app) = state::app() else { return false };
+    let settings = app.settings.get();
+    if !settings.check_updates || !settings.auto_update {
+        return false;
+    }
+    updates().is_some_and(|updates| updates.install_on_quit())
 }

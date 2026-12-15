@@ -289,10 +289,11 @@ void main() {
     final releases = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     addTearDown(() => releases.close(force: true));
     final releaseAsks = <String>[];
+    var newest = 'v99.1.0';
     releases.listen((request) async {
       releaseAsks.add(request.uri.path);
       request.response.headers.contentType = ContentType.json;
-      request.response.write(jsonEncode({'tag_name': 'v99.1.0', 'body': "## What's new\n- Faster starts\n- A **new** look", 'assets': <Object>[]}));
+      request.response.write(jsonEncode({'tag_name': newest, 'body': "## What's new\n- Faster starts\n- A **new** look", 'assets': <Object>[]}));
       await request.response.close();
     });
     expect(find.byWidgetPredicate((w) => w is SidebarRow && w.label.startsWith('Update to')), findsNothing);
@@ -325,6 +326,45 @@ void main() {
     expect(rail('Update to 99.1.0'), findsNothing);
     // A test installs nothing.
     await expectLater(up.updateInstall(), throwsA(anything));
+    expect(up.updateInstallOnQuit(), isFalse);
+
+    step('check for updates by hand');
+    // Settings says when GitHub was last asked, and can ask now. Asked by
+    // hand, one put off with Later shows again.
+    core.work.go(Section.settings);
+    settingsTab.value = 0;
+    await settle(tester, 500);
+    final checkNow = find.widgetWithText(WButton, 'Check Now');
+    await tester.ensureVisible(checkNow);
+    await settle(tester, 300);
+    expect(find.textContaining('Last checked today at'), findsOneWidget);
+    expect(find.text('Install updates by themselves'), Platform.isMacOS ? findsOneWidget : findsNothing);
+    await shot(tester, '14e-update-settings');
+    await tester.tap(checkNow);
+    await waitFor(tester, find.text('Somme 99.1.0 is out'));
+    expect(core.settings['updateLater'], isNull);
+    await tester.tap(find.text('Later'));
+    await waitUntil(tester, () => find.text('Later').evaluate().isEmpty, why: 'the update sheet to close');
+    // Nothing newer: it says so.
+    newest = 'v${core.info.version}';
+    await tester.tap(checkNow);
+    await waitFor(tester, find.text("You're up to date"));
+    expect(find.text('Somme ${core.info.version} is the newest version.'), findsOneWidget);
+    await shot(tester, '14f-update-newest');
+    await tester.tap(find.widgetWithText(WButton, 'OK'));
+    await waitUntil(tester, () => find.text("You're up to date").evaluate().isEmpty, why: 'the note to close');
+    expect(rail('Update to 99.1.0'), findsNothing);
+    // GitHub can't be reached: it says why, and Settings keeps it.
+    up.updateUseFake(base: 'http://127.0.0.1:9');
+    await tester.tap(checkNow);
+    await waitFor(tester, find.text("Couldn't check for updates"));
+    expect(find.text("Couldn't reach GitHub. Check your internet connection."), findsOneWidget);
+    await shot(tester, '14g-update-failed');
+    await tester.tap(find.widgetWithText(WButton, 'OK'));
+    await waitFor(tester, find.textContaining('Last check failed today at'));
+    up.updateUseFake(base: 'http://127.0.0.1:${releases.port}');
+    newest = 'v99.1.0';
+    core.settings.set({'updateLater': '99.1.0'});
 
     step('AI settings');
     // Everything AI talks to is a stand-in on this computer.
