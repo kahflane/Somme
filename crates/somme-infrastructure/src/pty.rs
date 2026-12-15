@@ -330,22 +330,23 @@ mod tests {
             }
             panic!("waited 60 s for {what:?} in {:?}", text());
         };
+        let runtime = tokio::runtime::Builder::new_current_thread().build().unwrap();
         let dir = std::env::temp_dir();
         let term = NativePtyGateway
             .spawn(TermSize { cols: 120, rows: 30 }, ShellOptions { dir: Some(&dir), marks: Some("abc123") }, seen.clone())
             .unwrap();
         wait("\x1b]6973;abc123;A;0;");
         // As the command box types it: Ctrl+U drops what was in the line.
-        futures::executor::block_on(term.write(b"stray")).unwrap();
-        futures::executor::block_on(term.write(b"\x15echo somme-hooks-work\r")).unwrap();
+        runtime.block_on(term.write(b"stray")).unwrap();
+        runtime.block_on(term.write(b"\x15echo somme-hooks-work\r")).unwrap();
         wait("\x1b]6973;abc123;C;echo somme-hooks-work\x07");
         wait("somme-hooks-work\r\n");
         let after = text();
         let ran = after.find(";C;echo somme-hooks-work").unwrap();
         assert!(after[ran..].contains("\x1b]6973;abc123;A;0;"), "a new prompt after the command: {after:?}");
         // A failed command gives its exit code.
-        futures::executor::block_on(term.write(b"cmd /c exit 3\r")).unwrap();
+        runtime.block_on(term.write(b"cmd /c exit 3\r")).unwrap();
         wait(";A;3;");
-        futures::executor::block_on(term.close());
+        runtime.block_on(term.close());
     }
 }

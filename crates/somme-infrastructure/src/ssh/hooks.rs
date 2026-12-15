@@ -128,6 +128,7 @@ mod tests {
 
     /// Runs the setup script and the start script with the local /bin/sh,
     /// the way a server would.
+    #[cfg(unix)]
     #[test]
     fn setup_writes_a_private_folder_the_shell_starts_from() {
         use std::io::Write as _;
