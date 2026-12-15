@@ -299,7 +299,7 @@ void main() {
     up.updateUseFake(base: 'http://127.0.0.1:${releases.port}');
     expect(await up.updateCheck(), isTrue);
     await waitFor(tester, rail('Update to 99.1.0'));
-    expect(releaseAsks, ['/repos/kahflane/Somme/releases/latest']);
+    expect(releaseAsks, ['/repos/mjm918/Somme/releases/latest']);
     await settle(tester, 400);
     await shot(tester, '14c-update-row');
     await tester.tap(rail('Update to 99.1.0'));

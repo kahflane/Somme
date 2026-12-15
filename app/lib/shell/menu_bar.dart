@@ -13,7 +13,7 @@ import '../features/terminal/term_controller.dart';
 import '../platform/platform_info.dart' as os;
 import 'app_shell.dart';
 
-const _repository = 'https://github.com/kahflane/Somme';
+const _repository = 'https://github.com/mjm918/Somme';
 
 /// The menu bar at the top of the screen on a Mac. Other systems have no
 /// such bar: there the same things are done with keys, the palette and the

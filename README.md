@@ -6,8 +6,8 @@
   <p><strong>A native SSH client and terminal, with a Rust core and a Flutter face.<br />Hosts, keys, SFTP, port forwarding, a code editor and git, in one fast app.</strong></p>
 
   <p>
-    <a href="https://github.com/kahflane/Somme/releases/latest"><img src="https://img.shields.io/github/v/release/kahflane/Somme?style=for-the-badge&color=3B82F6&label=release" alt="Latest release" /></a>
-    <a href="https://github.com/kahflane/Somme/releases"><img src="https://img.shields.io/github/downloads/kahflane/Somme/total?style=for-the-badge&color=22C55E" alt="Downloads" /></a>
+    <a href="https://github.com/mjm918/Somme/releases/latest"><img src="https://img.shields.io/github/v/release/mjm918/Somme?style=for-the-badge&color=3B82F6&label=release" alt="Latest release" /></a>
+    <a href="https://github.com/mjm918/Somme/releases"><img src="https://img.shields.io/github/downloads/mjm918/Somme/total?style=for-the-badge&color=22C55E" alt="Downloads" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-AGPL--3.0-8B5CF6?style=for-the-badge" alt="AGPL-3.0" /></a>
   </p>
   <p>
@@ -125,14 +125,14 @@
 
 ## Install
 
-Download the latest build from [**Releases**](https://github.com/kahflane/Somme/releases/latest).
+Download the latest build from [**Releases**](https://github.com/mjm918/Somme/releases/latest).
 
 | System | File | How |
 |---|---|---|
 | macOS (Apple chip and Intel) | `Somme-<version>-macos-universal.dmg` | Open it, then drag Somme to Applications. |
 | Windows 10 and 11 (64-bit) | `Somme-<version>-windows-x86_64-setup.exe` | Run it. It installs for you only, with no administrator. Windows may say it doesn't know the app: click **More info**, then **Run anyway**. |
 
-The Windows build is new: tell us what doesn't work in [Issues](https://github.com/kahflane/Somme/issues). Linux builds of the new app are not out yet. Until they are, the last one is in [0.2.3](https://github.com/kahflane/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
+The Windows build is new: tell us what doesn't work in [Issues](https://github.com/mjm918/Somme/issues). Linux builds of the new app are not out yet. Until they are, the last one is in [0.2.3](https://github.com/mjm918/Somme/releases/tag/v0.2.3), or you can build Somme from source (below).
 
 Somme checks for new versions by itself and shows a button when one is ready.
 
@@ -171,7 +171,7 @@ Mac builds are signed with our Apple Developer ID and notarized by Apple. Window
 You need Rust 1.88 or newer and [Flutter](https://docs.flutter.dev/get-started/install) 3.41 or newer, set up for desktop.
 
 ```sh
-git clone https://github.com/kahflane/Somme.git
+git clone https://github.com/mjm918/Somme.git
 cd Somme/app
 flutter run -d macos      # or: -d windows, -d linux
 ```
@@ -205,10 +205,10 @@ Every library Somme ships with is listed in the app, under Settings › Credits.
 
 ## Contributing
 
-Bug reports, ideas and pull requests are welcome. Open an [issue](https://github.com/kahflane/Somme/issues) first for big changes.
+Bug reports, ideas and pull requests are welcome. Open an [issue](https://github.com/mjm918/Somme/issues) first for big changes.
 
-<a href="https://github.com/kahflane/Somme/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=kahflane/Somme" alt="Contributors" />
+<a href="https://github.com/mjm918/Somme/graphs/contributors">
+  <img src="https://contrib.rocks/image?repo=mjm918/Somme" alt="Contributors" />
 </a>
 
 ## License

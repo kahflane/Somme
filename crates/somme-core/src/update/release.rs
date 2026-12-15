@@ -10,7 +10,7 @@ use reqwest::header;
 use serde::Deserialize;
 
 /// Where Somme is published.
-pub const REPO: &str = "kahflane/Somme";
+pub const REPO: &str = "mjm918/Somme";
 /// Where GitHub's API is.
 pub const API: &str = "https://api.github.com";
 /// More than any release's details need.
@@ -206,7 +206,7 @@ mod tests {
             "html_url": "https://evil.example.test/",
             "body": "## What's new\n\n- Faster **SFTP**\n- See [the docs](https://example.test/docs)\n",
             "assets": [
-                {"name": "SHA256SUMS", "size": 120, "browser_download_url": "https://github.com/kahflane/Somme/releases/download/v0.2.0/SHA256SUMS"},
+                {"name": "SHA256SUMS", "size": 120, "browser_download_url": "https://github.com/mjm918/Somme/releases/download/v0.2.0/SHA256SUMS"},
             ],
         })
         .to_string()
@@ -220,7 +220,7 @@ mod tests {
         assert_eq!(release.asset("SHA256SUMS").map(|asset| asset.size), Some(120));
         assert_eq!(release.asset("SHA256SUMS.sig"), None);
         // The page is Somme's own, whatever the answer says.
-        assert_eq!(release.page(), "https://github.com/kahflane/Somme/releases/tag/v0.2.0");
+        assert_eq!(release.page(), "https://github.com/mjm918/Somme/releases/tag/v0.2.0");
         assert_eq!(release.mac_zip(), "Somme-0.2.0-macos-universal.zip");
         assert_eq!(Release::parse(&release_json("v0.2.0", true, false)), None);
         assert_eq!(Release::parse(&release_json("v0.2.0", false, true)), None);

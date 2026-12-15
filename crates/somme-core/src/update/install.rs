@@ -430,7 +430,7 @@ mod tests {
                 .map(|name| Asset {
                     name: (*name).to_owned(),
                     size: 10,
-                    browser_download_url: format!("https://github.com/kahflane/Somme/releases/download/v0.2.0/{name}"),
+                    browser_download_url: format!("https://github.com/mjm918/Somme/releases/download/v0.2.0/{name}"),
                 })
                 .collect(),
         }
@@ -519,10 +519,10 @@ mod tests {
     #[test]
     fn only_github_downloads() {
         let ok = |url: &str| allowed(&Url::parse(url).unwrap());
-        assert!(ok("https://github.com/kahflane/Somme/releases/download/v0.2.0/SHA256SUMS"));
+        assert!(ok("https://github.com/mjm918/Somme/releases/download/v0.2.0/SHA256SUMS"));
         assert!(ok("https://objects.githubusercontent.com/github-production-release-asset/1"));
         assert!(ok("https://release-assets.githubusercontent.com/github-production-release-asset/1"));
-        assert!(!ok("http://github.com/kahflane/Somme/releases/download/v0.2.0/SHA256SUMS"));
+        assert!(!ok("http://github.com/mjm918/Somme/releases/download/v0.2.0/SHA256SUMS"));
         assert!(!ok("https://github.com.example.test/x"));
         assert!(!ok("https://evil.example.test/github.com"));
         assert!(!ok("https://user@github.com/x"));
