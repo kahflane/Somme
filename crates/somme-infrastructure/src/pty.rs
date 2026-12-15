@@ -87,6 +87,48 @@ impl Terminal for LocalTerminal {
 
 const ZSHENV: &str = include_str!("../shell/zsh/zshenv");
 const ZSH_HOOKS: &str = include_str!("../shell/zsh/somme.zsh");
+const POWERSHELL_HOOKS: &str = include_str!("../shell/powershell/somme.ps1");
+
+/// The hooks as PowerShell's `-EncodedCommand`: UTF-16 in base64. A command,
+/// unlike a script file, runs whatever the execution policy says.
+fn powershell_command(script: &str) -> String {
+    use base64::Engine as _;
+    let bytes: Vec<u8> = script.replace("\r\n", "\n").encode_utf16().flat_map(u16::to_le_bytes).collect();
+    base64::engine::general_purpose::STANDARD.encode(bytes)
+}
+
+/// The shell a terminal runs. On Windows, PowerShell, as Windows Terminal
+/// starts: PowerShell 7 when it is installed, else the Windows PowerShell
+/// every Windows has. Elsewhere, and if neither is found, the user's shell.
+fn shell_command() -> CommandBuilder {
+    #[cfg(windows)]
+    if let Some(powershell) = powershell() {
+        let mut cmd = CommandBuilder::new(powershell);
+        cmd.args(["-NoLogo", "-NoExit"]);
+        return cmd;
+    }
+    CommandBuilder::new_default_prog()
+}
+
+#[cfg(windows)]
+fn powershell() -> Option<PathBuf> {
+    let path = std::env::var_os("PATH").unwrap_or_default();
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("pwsh.exe"))
+        .find(|exe| exe.is_file())
+        .or_else(|| {
+            let exe = PathBuf::from(std::env::var_os("SystemRoot")?).join(r"System32\WindowsPowerShell\v1.0\powershell.exe");
+            exe.is_file().then_some(exe)
+        })
+}
+
+/// The name of the shell `cmd` starts, as `zsh` or `pwsh`.
+fn shell_name(cmd: &CommandBuilder) -> String {
+    let program = if cmd.is_default_prog() { cmd.get_shell() } else { cmd.get_argv()[0].to_string_lossy().into_owned() };
+    // Split by hand: a Windows path, as C:\…\pwsh.exe, is read the same everywhere.
+    let file = program.rsplit(['/', '\\']).next().unwrap_or_default().to_ascii_lowercase();
+    file.strip_suffix(".exe").unwrap_or(&file).to_owned()
+}
 
 fn write_if_changed(path: &Path, text: &str) -> std::io::Result<()> {
     if std::fs::read_to_string(path).is_ok_and(|old| old == text) {
@@ -109,12 +151,19 @@ fn zsh_hooks_dir() -> std::io::Result<PathBuf> {
 }
 
 /// Makes zsh load the hooks: zsh reads `.zshenv` from ZDOTDIR first, and ours
-/// loads the user's own config before adding the hooks. Other shells start
-/// plain. Returns whether the hooks will load.
+/// loads the user's own config before adding the hooks. PowerShell runs them
+/// after the user's profile. Other shells start plain. Returns whether the
+/// hooks will load.
 fn add_shell_hooks(cmd: &mut CommandBuilder, token: &str) -> bool {
-    let shell = cmd.get_shell();
-    if Path::new(&shell).file_name().and_then(|name| name.to_str()) != Some("zsh") {
-        return false;
+    match shell_name(cmd).as_str() {
+        "zsh" => {}
+        "pwsh" | "powershell" => {
+            cmd.env("SOMME_MARK_TOKEN", token);
+            cmd.arg("-EncodedCommand");
+            cmd.arg(powershell_command(POWERSHELL_HOOKS));
+            return true;
+        }
+        _ => return false,
     }
     let dir = match zsh_hooks_dir() {
         Ok(dir) => dir,
@@ -162,7 +211,7 @@ impl PtyGateway for NativePtyGateway {
         let pair = native_pty_system()
             .openpty(pty_size(size))
             .map_err(session_error)?;
-        let mut cmd = CommandBuilder::new_default_prog();
+        let mut cmd = shell_command();
         for name in launcher_settings(std::env::vars_os().map(|(name, _)| name)) {
             cmd.env_remove(name);
         }
@@ -231,5 +280,72 @@ mod tests {
         );
         // Started some other way, the user's own settings all stay.
         assert!(launcher_settings(names(&["HOME", "GIT_EDITOR", "CLAUDE_CODE_USE_BEDROCK"])).is_empty());
+    }
+
+    #[test]
+    fn powershell_gets_the_hooks_as_one_command() {
+        use base64::Engine as _;
+        let encoded = powershell_command("a\r\nb ✓\n");
+        let bytes = base64::engine::general_purpose::STANDARD.decode(encoded).unwrap();
+        let units: Vec<u16> = bytes.chunks(2).map(|pair| u16::from_le_bytes([pair[0], pair[1]])).collect();
+        assert_eq!(String::from_utf16(&units).unwrap(), "a\nb ✓\n");
+        // Windows' command line holds 32,767 characters.
+        assert!(powershell_command(POWERSHELL_HOOKS).len() < 30_000);
+        // Windows PowerShell 5.1 knows no `e.
+        assert!(POWERSHELL_HOOKS.lines().filter(|line| !line.trim_start().starts_with('#')).all(|line| !line.contains("`e")));
+    }
+
+    #[test]
+    fn hooks_load_into_zsh_and_powershell_only() {
+        let mut pwsh = CommandBuilder::new(r"C:\Program Files\PowerShell\7\pwsh.exe");
+        assert!(add_shell_hooks(&mut pwsh, "abc"));
+        assert_eq!(pwsh.get_env("SOMME_MARK_TOKEN"), Some(std::ffi::OsStr::new("abc")));
+        assert!(pwsh.get_argv().iter().any(|arg| arg == "-EncodedCommand"));
+        let mut cmd = CommandBuilder::new("cmd.exe");
+        assert!(!add_shell_hooks(&mut cmd, "abc"));
+    }
+
+    /// Starts the real PowerShell and runs a command in it, as a Windows
+    /// terminal in Somme does.
+    #[cfg(windows)]
+    #[test]
+    fn powershell_marks_each_prompt_and_command() {
+        #[derive(Default)]
+        struct Seen(Mutex<Vec<u8>>);
+        impl OutputSink for Seen {
+            fn data(&self, bytes: &[u8]) {
+                self.0.lock().unwrap().extend_from_slice(bytes);
+            }
+            fn closed(&self, _: Option<String>) {}
+        }
+        let seen = Arc::new(Seen::default());
+        let text = || String::from_utf8_lossy(&seen.0.lock().unwrap()).into_owned();
+        let wait = |what: &str| {
+            let end = std::time::Instant::now() + std::time::Duration::from_secs(60);
+            while std::time::Instant::now() < end {
+                if text().contains(what) {
+                    return;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(100));
+            }
+            panic!("waited 60 s for {what:?} in {:?}", text());
+        };
+        let dir = std::env::temp_dir();
+        let term = NativePtyGateway
+            .spawn(TermSize { cols: 120, rows: 30 }, ShellOptions { dir: Some(&dir), marks: Some("abc123") }, seen.clone())
+            .unwrap();
+        wait("\x1b]6973;abc123;A;0;");
+        // As the command box types it: Ctrl+U drops what was in the line.
+        futures::executor::block_on(term.write(b"stray")).unwrap();
+        futures::executor::block_on(term.write(b"\x15echo somme-hooks-work\r")).unwrap();
+        wait("\x1b]6973;abc123;C;echo somme-hooks-work\x07");
+        wait("somme-hooks-work\r\n");
+        let after = text();
+        let ran = after.find(";C;echo somme-hooks-work").unwrap();
+        assert!(after[ran..].contains("\x1b]6973;abc123;A;0;"), "a new prompt after the command: {after:?}");
+        // A failed command gives its exit code.
+        futures::executor::block_on(term.write(b"cmd /c exit 3\r")).unwrap();
+        wait(";A;3;");
+        futures::executor::block_on(term.close());
     }
 }

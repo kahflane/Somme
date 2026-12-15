@@ -47,6 +47,12 @@ jobs:
       - name: Install language servers for real
         run: cargo test --locked -p somme-core --lib -- editor::servers editor::lsp --include-ignored
 
+      # Starts the real PowerShell with Somme's hooks, and checks the scripts
+      # sent to servers kept Unix line ends in a Windows checkout.
+      - name: Test the Windows shell
+        if: runner.os == 'Windows'
+        run: cargo test --locked -p somme-infrastructure --lib -- pty ssh::hooks
+
   # The shared core's own tests, then the whole app driven as a user would:
   # a real window, a real shell, stand-ins for everything on the network.
   app:
