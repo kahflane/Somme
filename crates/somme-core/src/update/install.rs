@@ -52,10 +52,12 @@ pub enum Way {
 /// the UI thread.
 pub fn way(release: &Release) -> Way {
     let exe = std::env::current_exe().ok().map(|exe| std::fs::canonicalize(&exe).unwrap_or(exe));
-    way_for(release, cfg!(target_os = "macos"), verify::public_key(), exe.as_deref())
+    way_for(release, cfg!(target_os = "macos"), cfg!(target_arch = "aarch64"), verify::public_key(), exe.as_deref())
 }
 
-fn way_for(release: &Release, mac: bool, key: Option<VerifyingKey>, exe: Option<&Path>) -> Way {
+/// `apple_silicon` is the chip this copy runs on: one under Rosetta counts
+/// as Intel, and so takes an app for both chips only.
+fn way_for(release: &Release, mac: bool, apple_silicon: bool, key: Option<VerifyingKey>, exe: Option<&Path>) -> Way {
     if !mac {
         return Way::Page("Download it from the release page.");
     }
@@ -69,7 +71,7 @@ fn way_for(release: &Release, mac: bool, key: Option<VerifyingKey>, exe: Option<
         return Way::Page("Somme can't change the folder its app is in.");
     }
     let (Some(zip), Some(sums), Some(signature)) =
-        (release.asset(&release.mac_zip()), release.asset(SUMS), release.asset(SIGNATURE))
+        (release.mac_zip(apple_silicon), release.asset(SUMS), release.asset(SIGNATURE))
     else {
         return Way::Page("This release has no signed download for this Mac.");
     };
@@ -485,20 +487,40 @@ mod tests {
         let key = Some(test_key().verifying_key());
         let full = release(&["Somme-0.2.0-macos-universal.zip", SUMS, SIGNATURE]);
 
-        assert!(page(way_for(&full, false, key, Some(&exe))).contains("release page"));
-        assert!(page(way_for(&full, true, None, Some(&exe))).contains("can't check"));
-        assert!(page(way_for(&full, true, key, Some(Path::new("/tmp/somme-desktop")))).contains("isn't running from its app"));
+        assert!(page(way_for(&full, false, true, key, Some(&exe))).contains("release page"));
+        assert!(page(way_for(&full, true, true, None, Some(&exe))).contains("can't check"));
+        assert!(page(way_for(&full, true, true, key, Some(Path::new("/tmp/somme-desktop")))).contains("isn't running from its app"));
         let unsigned = release(&["Somme-0.2.0-macos-universal.zip", SUMS]);
-        assert!(page(way_for(&unsigned, true, key, Some(&exe))).contains("no signed download"));
+        assert!(page(way_for(&unsigned, true, true, key, Some(&exe))).contains("no signed download"));
         let per_chip = release(&["Somme-0.2.0-macos-aarch64.zip", "Somme-0.2.0-macos-x86_64.zip", SUMS, SIGNATURE]);
-        assert!(page(way_for(&per_chip, true, key, Some(&exe))).contains("no signed download"));
+        assert!(page(way_for(&per_chip, true, true, key, Some(&exe))).contains("no signed download"));
         let mut huge = full.clone();
         huge.assets.iter_mut().for_each(|asset| asset.size = MAX_ZIP + 1);
-        assert!(page(way_for(&huge, true, key, Some(&exe))).contains("too big"));
+        assert!(page(way_for(&huge, true, true, key, Some(&exe))).contains("too big"));
 
-        let Way::Install(plan) = way_for(&full, true, key, Some(&exe)) else { panic!("expected install") };
+        let Way::Install(plan) = way_for(&full, true, true, key, Some(&exe)) else { panic!("expected install") };
         assert_eq!(plan.bundle, app);
-        assert_eq!(plan.zip.name, full.mac_zip());
+        assert_eq!(plan.zip.name, "Somme-0.2.0-macos-universal.zip");
+    }
+
+    #[test]
+    fn apple_silicon_takes_its_own_app_and_intel_only_one_for_both() {
+        let dir = tempfile::tempdir().unwrap();
+        let exe = fake_app(dir.path(), "0.1.0", "old").join("Contents/MacOS/Somme");
+        let key = Some(test_key().verifying_key());
+        let zip = |way: Way| match way {
+            Way::Install(plan) => plan.zip.name,
+            Way::Page(why) => panic!("expected install: {why}"),
+        };
+        let both = release(&["Somme-0.2.0-macos-universal.zip", "Somme-0.2.0-macos-arm64.zip", SUMS, SIGNATURE]);
+        assert_eq!(zip(way_for(&both, true, true, key, Some(&exe))), "Somme-0.2.0-macos-arm64.zip");
+        assert_eq!(zip(way_for(&both, true, false, key, Some(&exe))), "Somme-0.2.0-macos-universal.zip");
+        let universal = release(&["Somme-0.2.0-macos-universal.zip", SUMS, SIGNATURE]);
+        assert_eq!(zip(way_for(&universal, true, true, key, Some(&exe))), "Somme-0.2.0-macos-universal.zip");
+        // An app for Apple silicon only would not open on Intel.
+        let arm = release(&["Somme-0.2.0-macos-arm64.zip", SUMS, SIGNATURE]);
+        assert_eq!(zip(way_for(&arm, true, true, key, Some(&exe))), "Somme-0.2.0-macos-arm64.zip");
+        assert!(page(way_for(&arm, true, false, key, Some(&exe))).contains("no signed download"));
     }
 
     #[cfg(unix)]
@@ -511,7 +533,7 @@ mod tests {
         let app = fake_app(&locked, "0.1.0", "old");
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o555)).unwrap();
         let full = release(&["Somme-0.2.0-macos-universal.zip", SUMS, SIGNATURE]);
-        let why = page(way_for(&full, true, Some(test_key().verifying_key()), Some(&app.join("Contents/MacOS/Somme"))));
+        let why = page(way_for(&full, true, true, Some(test_key().verifying_key()), Some(&app.join("Contents/MacOS/Somme"))));
         std::fs::set_permissions(&locked, std::fs::Permissions::from_mode(0o755)).unwrap();
         assert!(why.contains("can't change"), "{why}");
     }
