@@ -952,8 +952,7 @@ class _NoteLine extends StatelessWidget {
 /// Opens the repository's labels under the button of [context], to put one
 /// on or take it off. The list scrolls when there are many.
 Future<void> _pickLabels(BuildContext context, List<gh.GhLabel> labels, Set<String> on, ValueChanged<String> toggle) {
-  final box = context.findRenderObject()! as RenderBox;
-  final anchor = box.localToGlobal(Offset.zero) & box.size;
+  final anchor = popupAnchorOf(context);
   return Navigator.of(context, rootNavigator: true).push(_LabelRoute(anchor: anchor, labels: labels, on: on, toggle: toggle));
 }
 

@@ -123,6 +123,8 @@ impl Disk {
                 Some(
                     entries
                         .flatten()
+                        // A DirEntry's own metadata costs nothing on Windows, and isn't read elsewhere.
+                        .filter(|entry| !cfg!(windows) || !entry.metadata().is_ok_and(|meta| windows_hides(&meta)))
                         .filter_map(|entry| entry.file_name().into_string().ok().map(|name| (name, entry.path())))
                         .filter(|(name, _)| keep(name))
                         .take(limit)
@@ -357,7 +359,11 @@ fn upload(files: &dyn RemoteFs, local: &Path, dir: &str, depth: usize) -> Result
     let _ = block(files.mkdir(&target));
     let mut count = 0;
     for entry in std::fs::read_dir(local)? {
-        count += upload(files, &entry?.path(), &target, depth + 1)?;
+        let entry = entry?;
+        if cfg!(windows) && entry.metadata().is_ok_and(|meta| windows_hides(&meta)) {
+            continue;
+        }
+        count += upload(files, &entry.path(), &target, depth + 1)?;
     }
     Ok(count)
 }
@@ -385,6 +391,23 @@ fn is_runnable(meta: &std::fs::Metadata) -> bool {
 #[cfg(not(unix))]
 fn is_runnable(meta: &std::fs::Metadata) -> bool {
     meta.is_file()
+}
+
+/// Windows' own hidden system items, like the old "My Music" link in
+/// Documents that no one may open, not even an admin. Explorer leaves them
+/// out, and so does Somme. `meta` is the item's own, not what it links to.
+pub fn windows_hides(meta: &std::fs::Metadata) -> bool {
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt as _;
+        const HIDDEN_AND_SYSTEM: u32 = 0x2 | 0x4;
+        meta.file_attributes() & HIDDEN_AND_SYSTEM == HIDDEN_AND_SYSTEM
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = meta;
+        false
+    }
 }
 
 #[cfg(test)]
