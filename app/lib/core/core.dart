@@ -165,6 +165,7 @@ class Core {
   void _onEvent(api.AppEvent event) {
     switch (event) {
       case api.AppEvent_DataChanged():
+        vault.recheck();
         library.reload();
         // Themes and fonts can arrive from another device too.
         unawaited(pullLook());
@@ -393,7 +394,19 @@ class VaultModel extends ChangeNotifier {
   }
 
   /// Each gives null when it worked, else why it did not.
-  Future<String?> setup(String password, {required bool remember}) => _do(api.vaultSetup(password: password, remember: remember));
+  Future<String?> setup(String password, {required bool remember}) async {
+    final failed = await _do(api.vaultSetup(password: password, remember: remember));
+    // A vault may be set after all, as when sync brought the account's in
+    // after the screen first looked: then the screen asks to unlock it.
+    if (failed != null) await refresh();
+    return failed;
+  }
+
+  /// Synced data came in. If the screen still thinks no vault is set, the
+  /// account's vault may be among it.
+  void recheck() {
+    if (ready && !(status?.initialized ?? true)) unawaited(refresh());
+  }
   Future<String?> unlock(String password, {required bool remember}) async {
     final failed = await _do(api.vaultUnlock(password: password, remember: remember));
     if (failed == null) unawaited(_mergePrevious(password));

@@ -50,8 +50,16 @@ impl VaultService {
     }
 
     pub async fn setup(&self, password: &str, remember: bool) -> AppResult<VaultStatus> {
-        if self.repo.load().await?.is_some() {
-            return Err(AppError::VaultAlreadyInitialized);
+        // The screen can think no vault is set yet when it read too early,
+        // as while sync was still bringing the account in. Then the password
+        // already set simply opens it, and any other one is turned away.
+        if let Some(meta) = self.repo.load().await? {
+            let key = self.crypto.derive_key(password, &meta.salt)?;
+            if !self.opens_check(&key, &meta) {
+                return Err(AppError::VaultAlreadyInitialized);
+            }
+            self.activate(key, remember)?;
+            return self.status().await;
         }
         if password.chars().count() < MIN_PASSWORD_LEN {
             return Err(DomainError::Invalid(format!(
@@ -261,7 +269,7 @@ mod tests {
         assert!(!status.initialized && !status.unlocked);
         assert!(vault.setup("short", false).await.is_err());
         assert!(vault.setup("long password", false).await.unwrap().unlocked);
-        assert!(matches!(vault.setup("long password", false).await, Err(AppError::VaultAlreadyInitialized)));
+        assert!(matches!(vault.setup("other password", false).await, Err(AppError::VaultAlreadyInitialized)));
         let sealed = vault.seal("secret").unwrap();
         assert_eq!(vault.open(&sealed).unwrap().as_str(), "secret");
         assert!(!vault.lock().await.unwrap().unlocked);
@@ -282,5 +290,28 @@ mod tests {
         assert!(keys.load().is_some());
         let restarted = service(repo, keys);
         assert!(restarted.status().await.unwrap().unlocked);
+    }
+
+    /// The screen read "no vault yet" before sync brought the account's
+    /// vault in, so the user typed their password to make one.
+    #[tokio::test]
+    async fn making_a_vault_that_came_in_meanwhile_opens_it() {
+        let repo = Arc::new(MemoryVault::default());
+        let keys = Arc::new(MemoryKeys::default());
+        let vault = service(repo.clone(), keys.clone());
+        assert!(!vault.status().await.unwrap().initialized);
+        // Sync brings in the vault another computer made.
+        let other = service(Arc::new(MemoryVault::default()), Arc::new(MemoryKeys::default()));
+        other.setup("long password", false).await.unwrap();
+        let sealed = other.seal("secret").unwrap();
+        let meta = other.repo.load().await.unwrap().unwrap();
+        repo.store(&meta).await.unwrap();
+
+        assert!(matches!(vault.setup("other password", false).await, Err(AppError::VaultAlreadyInitialized)));
+        assert_eq!(repo.load().await.unwrap().unwrap().check.as_str(), meta.check.as_str(), "the vault is not replaced");
+        let status = vault.setup("long password", true).await.unwrap();
+        assert!(status.initialized && status.unlocked);
+        assert_eq!(vault.open(&sealed).unwrap().as_str(), "secret");
+        assert!(keys.load().is_some(), "Keep unlocked is kept");
     }
 }
