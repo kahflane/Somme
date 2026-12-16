@@ -48,19 +48,23 @@ impl SqlRepository {
     }
 }
 
-fn upsert_sql<T: SqlEntity>() -> String {
-    let columns = T::COLUMNS.join(", ");
-    let placeholders = vec!["?"; T::COLUMNS.len()].join(", ");
-    let updates = T::COLUMNS
+/// Updates the row with the item's id. Each value is bound by its place in
+/// `COLUMNS`, so the same values serve this and `insert_sql`.
+fn update_sql<T: SqlEntity>() -> String {
+    let at = |name: &str| T::COLUMNS.iter().position(|c| *c == name).map_or(0, |i| i + 1);
+    let sets = T::COLUMNS
         .iter()
         .filter(|c| **c != "id")
-        .map(|c| format!("{c} = excluded.{c}"))
+        .map(|c| format!("{c} = ?{}", at(c)))
         .collect::<Vec<_>>()
         .join(", ");
-    format!(
-        "INSERT INTO {} ({columns}) VALUES ({placeholders}) ON CONFLICT(id) DO UPDATE SET {updates}",
-        T::TABLE
-    )
+    format!("UPDATE {} SET {sets} WHERE id = ?{}", T::TABLE, at("id"))
+}
+
+fn insert_sql<T: SqlEntity>() -> String {
+    let columns = T::COLUMNS.join(", ");
+    let placeholders = vec!["?"; T::COLUMNS.len()].join(", ");
+    format!("INSERT INTO {} ({columns}) VALUES ({placeholders})", T::TABLE)
 }
 
 #[async_trait]
@@ -77,8 +81,20 @@ impl<T: SqlEntity> Repository<T> for SqlRepository {
             .next())
     }
 
+    /// Updates first and inserts only a new row. Not one `INSERT ... ON
+    /// CONFLICT DO UPDATE`: with sync on, turso 0.8.3 broke that on synced
+    /// hosts ("TEXT value contains invalid UTF-8", "Payload too small for
+    /// indicated header size") while a plain UPDATE of the same row worked.
     async fn save(&self, item: &T) -> Result<(), RepositoryError> {
-        self.execute(&upsert_sql::<T>(), item.values()).await
+        let values = item.values();
+        {
+            let conn = self.store.conn().await;
+            if conn.execute(update_sql::<T>(), values.clone()).await.map_err(storage)? == 0 {
+                conn.execute(insert_sql::<T>(), values).await.map_err(storage)?;
+            }
+        }
+        self.store.mark_changed();
+        Ok(())
     }
 
     async fn delete(&self, id: Id) -> Result<(), RepositoryError> {
