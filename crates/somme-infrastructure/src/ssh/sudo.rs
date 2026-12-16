@@ -54,7 +54,8 @@ const NOT_THERE: &str = r#"if [ -e "$1" ] || [ -L "$1" ]; then echo "${1##*/} is
 /// size on a line, then the file, which waits in a private file while sudo
 /// reads the password. A file that did not arrive whole is never copied. A
 /// file already there keeps its owner and mode; a new one gets the folder's
-/// owner. `install` takes the old file away and makes a new one with that
+/// owner. Only the read, write and run bits are kept: an upload never
+/// becomes a setuid program. `install` takes the old file away and makes a new one with that
 /// owner and mode, so a link put there between the check and the write is
 /// never followed, and nothing is changed by its path afterwards.
 /// `$no_link` is [`NO_LINK`].
@@ -68,6 +69,7 @@ if [ -d "$1" ]; then echo "${1##*/} is a folder." >&2; exit 74; fi
 if [ -e "$1" ]; then
   o=$(stat -c "%u:%g" -- "$1" 2>/dev/null || stat -f "%u:%g" -- "$1" 2>/dev/null)
   m=$(stat -c "%a" -- "$1" 2>/dev/null || stat -f "%Lp" -- "$1" 2>/dev/null)
+  m=$(printf "%o" $(( 0$m & 0777 )))
 else
   o=$(stat -c "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null || stat -f "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null)
   m=$(printf "%o" $(( 0666 & ~$(umask) )))
@@ -547,6 +549,13 @@ exec "$@"
         // A file that was there keeps its mode.
         assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o640);
         assert_eq!(server.temp_files(), 0);
+
+        // A setuid file loses that bit when it is replaced.
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o4755)).unwrap();
+        let out = server.run_args(&script, &[&target], "", b"\n2\nok");
+        assert_eq!(out.status, Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o7777, 0o755);
+        std::fs::write(&target, "new file\n").unwrap();
 
         // One that stopped part way leaves the file as it was.
         let out = server.run_args(&script, &[&target], "", b"\n100\nhalf");
