@@ -35,6 +35,12 @@ pub async fn local_copy(disk: Disk, path: PathBuf) -> Result<PathBuf, DiskError>
     if disk.is_local() {
         return Ok(path);
     }
+    // A file from a server opens in another app only when it is a kind that
+    // can't run anything, like a picture or a PDF. A `.command` or an app
+    // would run as soon as the system opened it.
+    if !opens_outside(&path) {
+        return Err(DiskError::Other("Only pictures, PDFs and files like them open from a server in another app. Download it to open it yourself.".into()));
+    }
     disk.run(move |disk| {
         let name = path.file_name().ok_or_else(|| DiskError::Other("It has no file name.".into()))?;
         // A new folder with a random name that only this user can open, so no
@@ -113,6 +119,11 @@ mod tests {
         assert_eq!(mode, 0o700, "only this user can open the folder");
         #[cfg(target_os = "macos")]
         assert!(String::from_utf8_lossy(&mark.unwrap().stdout).contains(";Somme;"));
+
+        // A file that could run something is not copied to be opened.
+        std::fs::write(root.path().join("home/me/run.command"), b"#!/bin/sh").unwrap();
+        let refused = futures::executor::block_on(local_copy(fake::disk(root.path()), PathBuf::from("/home/me/run.command")));
+        assert!(matches!(refused, Err(DiskError::Other(_))));
     }
 
     #[test]

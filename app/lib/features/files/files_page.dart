@@ -339,7 +339,9 @@ class _PaneViewState extends State<_PaneView> {
         if (!many && pane.opens(e)) MenuEntry('Open', icon: LucideIcons300.folderOpen, hint: '$mod↓', onTap: () => pane.open(e)),
         if (!many && !pane.opens(e)) MenuEntry('Edit', icon: LucideIcons300.filePen, hint: '${mod}E', onTap: () => _edit(e)),
         MenuEntry(sendLabel, icon: sendIcon, hint: '↩\uFE0E', onTap: () => _send(picked)),
-        if (!many && !e.isDir) MenuEntry('Open With Default App', icon: LucideIcons300.externalLink, onTap: () => _openOutside(e)),
+        // From a server, only kinds that can't run anything, as in the editor.
+        if (!many && !e.isDir && (pane.isLocal || ed.editorOpensOutside(path: e.name)))
+          MenuEntry('Open With Default App', icon: LucideIcons300.externalLink, onTap: () => _openOutside(e)),
         if (!many && pane.isLocal) MenuEntry(revealLabel, icon: LucideIcons300.folderSearch, onTap: () => _reveal(e.path)),
         MenuEntry.divider,
         MenuEntry('New Folder…', icon: LucideIcons300.folderPlus, onTap: _newFolder),

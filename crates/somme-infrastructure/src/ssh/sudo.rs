@@ -38,8 +38,14 @@ exit $s"#;
 /// Gives `$1` the owner of the folder it is in, for something new made as
 /// root. GNU `stat` first, then the BSD one. Nothing is said when it fails:
 /// the file is there, owned by root.
-const OWN_LIKE_FOLDER: &str = r#"o=$(stat -c '%u:%g' -- "$(dirname -- "$1")" 2>/dev/null || stat -f '%u:%g' -- "$(dirname -- "$1")" 2>/dev/null) && chown -- "$o" "$1" 2>/dev/null
+/// `chown -h` changes a link itself, never what it points to.
+const OWN_LIKE_FOLDER: &str = r#"o=$(stat -c '%u:%g' -- "$(dirname -- "$1")" 2>/dev/null || stat -f '%u:%g' -- "$(dirname -- "$1")" 2>/dev/null) && chown -h -- "$o" "$1" 2>/dev/null
 :"#;
+
+/// Refuses a `$1` that is a link. As root, writing or changing modes
+/// through a link another user put there would reach any file the link
+/// points at, like /etc/shadow.
+const NO_LINK: &str = r#"if [ -L "$1" ]; then echo "${1##*/} is a link. Somme does not change what a link points to as root." >&2; exit 74; fi"#;
 
 /// Refuses a `$1` that is there already.
 const NOT_THERE: &str = r#"if [ -e "$1" ] || [ -L "$1" ]; then echo "${1##*/} is there already." >&2; exit 73; fi"#;
@@ -47,14 +53,27 @@ const NOT_THERE: &str = r#"if [ -e "$1" ] || [ -L "$1" ]; then echo "${1##*/} is
 /// `$1` is where the file goes. The input is the password line, the file's
 /// size on a line, then the file, which waits in a private file while sudo
 /// reads the password. A file that did not arrive whole is never copied. A
-/// file already there keeps its owner and mode. `$own` is
-/// [`OWN_LIKE_FOLDER`].
+/// file already there keeps its owner and mode; a new one gets the folder's
+/// owner. `install` takes the old file away and makes a new one, so a link
+/// put there between the check and the write is never followed. `$no_link`
+/// is [`NO_LINK`].
 const UPLOAD: &str = r#"IFS= read -r p
 IFS= read -r n
 t=$(mktemp "${TMPDIR:-/tmp}/somme.XXXXXXXX") || exit 70
 if ! cat > "$t"; then rm -f -- "$t"; exit 70; fi
 if [ $(( $(wc -c < "$t") )) -ne "$n" ]; then rm -f -- "$t"; echo "The upload stopped before the end." >&2; exit 71; fi
-s='new=1; [ -e "$2" ] && new=; cat -- "$1" > "$2" || exit; [ -n "$new" ] || exit 0; set -- "$2"; '"$own"
+s='set -- "$2" "$1"; '"$no_link"'
+if [ -d "$1" ]; then echo "${1##*/} is a folder." >&2; exit 74; fi
+if [ -e "$1" ]; then
+  o=$(stat -c "%u:%g" -- "$1" 2>/dev/null || stat -f "%u:%g" -- "$1" 2>/dev/null)
+  m=$(stat -c "%a" -- "$1" 2>/dev/null || stat -f "%Lp" -- "$1" 2>/dev/null)
+else
+  o=$(stat -c "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null || stat -f "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null)
+  m=$(printf "%o" $(( 0666 & ~$(umask) )))
+fi
+install -m "$m" -- "$2" "$1" || exit
+[ -z "$o" ] || chown -h -- "$o" "$1" 2>/dev/null
+:'
 if [ -n "$p" ]; then
   printf '%s\n' "$p" | LC_ALL=C sudo -S -p '' -- sh -c "$s" sh "$t" "$1"
 else
@@ -96,7 +115,7 @@ pub async fn write(conn: &Connection, path: &str, data: &[u8], password: Option<
 pub async fn change(conn: &Connection, change: RootChange<'_>, password: Option<&str>, progress: Option<Progress>) -> Result<(), GatewayError> {
     let out = match change {
         RootChange::Upload { local, remote } => {
-            let script = format!("own={}\n{UPLOAD}", quote(OWN_LIKE_FOLDER));
+            let script = format!("no_link={}\n{UPLOAD}", quote(NO_LINK));
             run_with(conn, &script, &[remote], password, Input::File(local, progress), 0).await?
         }
         other => {
@@ -120,9 +139,14 @@ fn root_script(change: RootChange<'_>) -> (String, Vec<String>) {
         ),
         RootChange::Remove { path, is_dir } => (if is_dir { r#"rm -rf -- "$1""# } else { r#"rm -f -- "$1""# }.to_owned(), vec![path.to_owned()]),
         RootChange::Mkdir { path } => (format!("mkdir -- \"$1\" || exit\n{OWN_LIKE_FOLDER}"), vec![path.to_owned()]),
-        RootChange::Create { path } => (format!("{NOT_THERE}\n: > \"$1\" || exit\n{OWN_LIKE_FOLDER}"), vec![path.to_owned()]),
+        // install makes the file new, never through a link that turns up there.
+        RootChange::Create { path } => (
+            format!("{NOT_THERE}\ninstall -m \"$(printf '%o' $(( 0666 & ~$(umask) )))\" -- /dev/null \"$1\" || exit\n{OWN_LIKE_FOLDER}"),
+            vec![path.to_owned()],
+        ),
+        // chmod -R itself leaves links inside the folder alone, on GNU and BSD.
         RootChange::Chmod { path, mode, recursive } => (
-            if recursive { r#"chmod -R -- "$2" "$1""# } else { r#"chmod -- "$2" "$1""# }.to_owned(),
+            format!("{NO_LINK}\n{}", if recursive { r#"chmod -R -- "$2" "$1""# } else { r#"chmod -- "$2" "$1""# }),
             vec![path.to_owned(), format!("{:o}", mode & 0o7777)],
         ),
         RootChange::Upload { .. } => unreachable!("uploads have a script of their own"),
@@ -480,6 +504,23 @@ exec "$@"
         ok(server.change(RootChange::Chmod { path: &moved, mode: 0o644, recursive: false }));
         assert_eq!(std::fs::metadata(&moved).unwrap().permissions().mode() & 0o777, 0o644);
 
+        // Links: never created through, and their target's mode never changed.
+        let secret = server.path("secret");
+        std::fs::write(&secret, "root only").unwrap();
+        std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let link = format!("{dir}/link");
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        let out = server.change(RootChange::Chmod { path: &link, mode: 0o777, recursive: false });
+        assert_eq!(out.status, Some(74));
+        assert_eq!(std::fs::metadata(&secret).unwrap().permissions().mode() & 0o777, 0o600);
+        let dangling = format!("{dir}/dangling");
+        std::os::unix::fs::symlink(server.path("made-by-root"), &dangling).unwrap();
+        let out = server.change(RootChange::Create { path: &dangling });
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("is there already")));
+        assert!(!Path::new(&server.path("made-by-root")).exists());
+        std::fs::remove_file(&link).unwrap();
+        std::fs::remove_file(&dangling).unwrap();
+
         ok(server.change(RootChange::Remove { path: &other, is_dir: false }));
         assert!(!Path::new(&other).exists());
         ok(server.change(RootChange::Remove { path: &dir, is_dir: true }));
@@ -492,7 +533,7 @@ exec "$@"
         let target = server.path("index.html");
         std::fs::write(&target, "old").unwrap();
         std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o640)).unwrap();
-        let script = format!("own={}\n{UPLOAD}", quote(OWN_LIKE_FOLDER));
+        let script = format!("no_link={}\n{UPLOAD}", quote(NO_LINK));
 
         // The input is the password line, the size, then the file.
         let out = server.run_args(&script, &[&target], "", b"\n9\nnew file\n");
@@ -507,6 +548,17 @@ exec "$@"
         assert_eq!(out.status, Some(71));
         assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("stopped before the end")));
         assert_eq!(std::fs::read_to_string(&target).unwrap(), "new file\n");
+        assert_eq!(server.temp_files(), 0);
+
+        // A link put where the file goes is refused, and what it points at stays.
+        let secret = server.path("secret");
+        std::fs::write(&secret, "root only").unwrap();
+        let link = server.path("link.html");
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        let out = server.run_args(&script, &[&link], "", b"\n4\nevil");
+        assert_eq!(out.status, Some(74), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("is a link")));
+        assert_eq!(std::fs::read_to_string(&secret).unwrap(), "root only");
         assert_eq!(server.temp_files(), 0);
 
         // A new file arrives too.
