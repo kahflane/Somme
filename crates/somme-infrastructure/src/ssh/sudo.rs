@@ -54,9 +54,10 @@ const NOT_THERE: &str = r#"if [ -e "$1" ] || [ -L "$1" ]; then echo "${1##*/} is
 /// size on a line, then the file, which waits in a private file while sudo
 /// reads the password. A file that did not arrive whole is never copied. A
 /// file already there keeps its owner and mode; a new one gets the folder's
-/// owner. `install` takes the old file away and makes a new one, so a link
-/// put there between the check and the write is never followed. `$no_link`
-/// is [`NO_LINK`].
+/// owner. `install` takes the old file away and makes a new one with that
+/// owner and mode, so a link put there between the check and the write is
+/// never followed, and nothing is changed by its path afterwards.
+/// `$no_link` is [`NO_LINK`].
 const UPLOAD: &str = r#"IFS= read -r p
 IFS= read -r n
 t=$(mktemp "${TMPDIR:-/tmp}/somme.XXXXXXXX") || exit 70
@@ -71,9 +72,7 @@ else
   o=$(stat -c "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null || stat -f "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null)
   m=$(printf "%o" $(( 0666 & ~$(umask) )))
 fi
-install -m "$m" -- "$2" "$1" || exit
-[ -z "$o" ] || chown -h -- "$o" "$1" 2>/dev/null
-:'
+if [ -n "$o" ]; then install -o "${o%%:*}" -g "${o##*:}" -m "$m" -- "$2" "$1"; else install -m "$m" -- "$2" "$1"; fi'
 if [ -n "$p" ]; then
   printf '%s\n' "$p" | LC_ALL=C sudo -S -p '' -- sh -c "$s" sh "$t" "$1"
 else
@@ -141,10 +140,16 @@ fn root_script(change: RootChange<'_>) -> (String, Vec<String>) {
         RootChange::Mkdir { path } => (format!("mkdir -- \"$1\" || exit\n{OWN_LIKE_FOLDER}"), vec![path.to_owned()]),
         // install makes the file new, never through a link that turns up there.
         RootChange::Create { path } => (
-            format!("{NOT_THERE}\ninstall -m \"$(printf '%o' $(( 0666 & ~$(umask) )))\" -- /dev/null \"$1\" || exit\n{OWN_LIKE_FOLDER}"),
+            format!(
+                "{NOT_THERE}\no=$(stat -c '%u:%g' -- \"$(dirname -- \"$1\")\" 2>/dev/null || stat -f '%u:%g' -- \"$(dirname -- \"$1\")\" 2>/dev/null)\nm=$(printf '%o' $(( 0666 & ~$(umask) )))\nif [ -n \"$o\" ]; then install -o \"${{o%%:*}}\" -g \"${{o##*:}}\" -m \"$m\" -- /dev/null \"$1\"; else install -m \"$m\" -- /dev/null \"$1\"; fi"
+            ),
             vec![path.to_owned()],
         ),
         // chmod -R itself leaves links inside the folder alone, on GNU and BSD.
+        // Linux has no chmod that refuses to follow a link, so a link swapped
+        // in between NO_LINK and chmod would still be followed: only someone
+        // who can write in that folder could, in that instant. Acting as the
+        // file's owner instead of root would close it, where sudo allows it.
         RootChange::Chmod { path, mode, recursive } => (
             format!("{NO_LINK}\n{}", if recursive { r#"chmod -R -- "$2" "$1""# } else { r#"chmod -- "$2" "$1""# }),
             vec![path.to_owned(), format!("{:o}", mode & 0o7777)],
