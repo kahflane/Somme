@@ -272,6 +272,16 @@ pub struct Settings {
     pub trusted_folders: Vec<String>,
     /// Opens the editor files left open last time, scratch files too.
     pub reopen_files: bool,
+    /// A double click on a file in Files opens it in the editor. Off, it is
+    /// copied to the other side, as FileZilla does.
+    pub edit_on_double_click: bool,
+    /// The columns Files shows for this computer, by name, like `size`.
+    /// Unset, it shows the ones FileZilla shows.
+    pub files_columns_local: Option<Vec<String>>,
+    /// The columns Files shows for a host.
+    pub files_columns_remote: Option<Vec<String>>,
+    /// Files shows the folder tree above each list.
+    pub files_tree: bool,
     /// Lists Somme in the system's "Open With" for text files and folders.
     /// Unset until the user is asked, which is only on Windows and Linux.
     pub open_with: Option<bool>,
@@ -349,6 +359,10 @@ impl Default for Settings {
             auto_lock_minutes: 0,
             trusted_folders: Vec::new(),
             reopen_files: true,
+            edit_on_double_click: false,
+            files_columns_local: None,
+            files_columns_remote: None,
+            files_tree: true,
             open_with: None,
             line_blame: true,
             agent_access: false,

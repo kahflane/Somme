@@ -17,7 +17,7 @@ use async_trait::async_trait;
 use rustls::client::danger::{HandshakeSignatureValid, ServerCertVerified, ServerCertVerifier};
 use rustls::pki_types::{CertificateDer, ServerName, UnixTime};
 use rustls::{ClientConfig, DigitallySignedStruct, SignatureScheme};
-use somme_application::ports::{GatewayError, RemoteEntry, RemoteFs};
+use somme_application::ports::{GatewayError, Progress, RemoteEntry, RemoteFs};
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader, ReadBuf};
 use tokio::net::TcpStream;
 use tokio::sync::Mutex;
@@ -292,16 +292,37 @@ impl FtpFs {
                         out.extend_from_slice(&buf[..n]);
                     }
                 }
-                Payload::ToFile(file) => {
-                    tokio::time::timeout(Duration::from_secs(60 * 60 * 6), tokio::io::copy(&mut data, file))
-                        .await
-                        .map_err(|_| conn("the transfer took too long"))?
-                        .map_err(io)?;
+                Payload::ToFile(file, progress) => {
+                    let mut buf = vec![0u8; 256 * 1024];
+                    let mut done = 0u64;
+                    loop {
+                        let n = tokio::time::timeout(STALL, data.read(&mut buf)).await.map_err(|_| conn("the transfer stood still"))?.map_err(io)?;
+                        if n == 0 {
+                            break;
+                        }
+                        file.write_all(&buf[..n]).await.map_err(io)?;
+                        done += n as u64;
+                        if !progress(done) {
+                            return Err(GatewayError::Cancelled);
+                        }
+                    }
                     file.flush().await.map_err(io)?;
                 }
                 Payload::From(bytes) => data.write_all(bytes).await.map_err(io)?,
-                Payload::FromFile(file) => {
-                    tokio::io::copy(file, &mut data).await.map_err(io)?;
+                Payload::FromFile(file, progress) => {
+                    let mut buf = vec![0u8; 256 * 1024];
+                    let mut done = 0u64;
+                    loop {
+                        let n = file.read(&mut buf).await.map_err(io)?;
+                        if n == 0 {
+                            break;
+                        }
+                        tokio::time::timeout(STALL, data.write_all(&buf[..n])).await.map_err(|_| conn("the transfer stood still"))?.map_err(io)?;
+                        done += n as u64;
+                        if !progress(done) {
+                            return Err(GatewayError::Cancelled);
+                        }
+                    }
                 }
             }
             Ok(())
@@ -342,9 +363,9 @@ impl FtpFs {
 /// What a transfer moves.
 enum Payload<'a> {
     Into(&'a mut Vec<u8>, u64),
-    ToFile(&'a mut tokio::fs::File),
+    ToFile(&'a mut tokio::fs::File, Progress),
     From(&'a [u8]),
-    FromFile(&'a mut tokio::fs::File),
+    FromFile(&'a mut tokio::fs::File, Progress),
 }
 
 use std::future::Future;
@@ -397,27 +418,40 @@ impl RemoteFs for FtpFs {
     }
 
     async fn download(&self, remote: &str, local: &Path) -> Result<(), GatewayError> {
+        self.download_with(remote, local, Arc::new(|_| true)).await
+    }
+
+    async fn upload(&self, local: &Path, remote: &str) -> Result<(), GatewayError> {
+        self.upload_with(local, remote, Arc::new(|_| true)).await
+    }
+
+    async fn download_with(&self, remote: &str, local: &Path, progress: Progress) -> Result<(), GatewayError> {
         let (remote, local) = (remote.to_owned(), local.to_owned());
         self.with(move |c, fs| {
-            let (remote, local) = (remote.clone(), local.clone());
+            let (remote, local, progress) = (remote.clone(), local.clone(), progress.clone());
             Box::pin(async move {
                 let mut file = tokio::fs::File::create(&local).await.map_err(io)?;
-                fs.transfer(c, &format!("RETR {remote}"), Payload::ToFile(&mut file)).await
+                fs.transfer(c, &format!("RETR {remote}"), Payload::ToFile(&mut file, progress)).await
             })
         })
         .await
     }
 
-    async fn upload(&self, local: &Path, remote: &str) -> Result<(), GatewayError> {
+    async fn upload_with(&self, local: &Path, remote: &str, progress: Progress) -> Result<(), GatewayError> {
         let (remote, local) = (remote.to_owned(), local.to_owned());
         self.with(move |c, fs| {
-            let (remote, local) = (remote.clone(), local.clone());
+            let (remote, local, progress) = (remote.clone(), local.clone(), progress.clone());
             Box::pin(async move {
                 let mut file = tokio::fs::File::open(&local).await.map_err(io)?;
-                fs.transfer(c, &format!("STOR {remote}"), Payload::FromFile(&mut file)).await
+                fs.transfer(c, &format!("STOR {remote}"), Payload::FromFile(&mut file, progress)).await
             })
         })
         .await
+    }
+
+    async fn chmod(&self, path: &str, mode: u32) -> Result<(), GatewayError> {
+        // Most Unix servers take it; others say they don't know it.
+        simple(self, format!("SITE CHMOD {:o} {path}", mode & 0o7777), "Changing permissions").await
     }
 
     async fn stat(&self, path: &str) -> Result<RemoteEntry, GatewayError> {
@@ -510,7 +544,7 @@ async fn stat_in(fs: &FtpFs, c: &mut Control, path: &str) -> Result<RemoteEntry,
         }
     }
     if path == "/" || path.is_empty() {
-        return Ok(RemoteEntry { name: "/".into(), path: "/".into(), is_dir: true, is_symlink: false, size: 0, modified_at: None, permissions: None });
+        return Ok(RemoteEntry { name: "/".into(), path: "/".into(), is_dir: true, is_symlink: false, size: 0, modified_at: None, permissions: None, owner: None });
     }
     let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or(path).to_owned();
     fs.list_in(c, &parent)
@@ -627,6 +661,7 @@ fn parse_mlsd(line: &str, dir: &str) -> Option<RemoteEntry> {
     let mut size = 0;
     let mut modified_at = None;
     let mut permissions = None;
+    let (mut user, mut group) = (None, None);
     for fact in facts.split(';') {
         let Some((key, value)) = fact.split_once('=') else { continue };
         match key.to_lowercase().as_str() {
@@ -634,6 +669,8 @@ fn parse_mlsd(line: &str, dir: &str) -> Option<RemoteEntry> {
             "size" => size = value.parse().unwrap_or(0),
             "modify" => modified_at = mlsd_time(value),
             "unix.mode" => permissions = Some(value.to_owned()),
+            "unix.owner" | "unix.uid" if user.is_none() || key.eq_ignore_ascii_case("unix.owner") => user = Some(value.to_owned()),
+            "unix.group" | "unix.gid" if group.is_none() || key.eq_ignore_ascii_case("unix.group") => group = Some(value.to_owned()),
             _ => {}
         }
     }
@@ -642,7 +679,11 @@ fn parse_mlsd(line: &str, dir: &str) -> Option<RemoteEntry> {
         return None;
     }
     let is_symlink = kind.starts_with("os.unix=slink") || kind.starts_with("os.unix=symlink");
-    Some(RemoteEntry { name: name.to_owned(), path: join(dir, name), is_dir: kind == "dir" || kind.contains("slink:dir"), is_symlink, size, modified_at, permissions })
+    let owner = match (user, group) {
+        (Some(user), Some(group)) => Some(format!("{user} {group}")),
+        (one, other) => one.or(other),
+    };
+    Some(RemoteEntry { name: name.to_owned(), path: join(dir, name), is_dir: kind == "dir" || kind.contains("slink:dir"), is_symlink, size, modified_at, permissions, owner })
 }
 
 /// `20240102030405` as milliseconds since 1970, in UTC, as SFTP gives times.
@@ -689,7 +730,7 @@ fn parse_list(line: &str, dir: &str) -> Option<RemoteEntry> {
             return None;
         }
         let is_dir = fields[2].eq_ignore_ascii_case("<DIR>");
-        return Some(RemoteEntry { path: join(dir, &name), name, is_dir, is_symlink: false, size: fields[2].parse().unwrap_or(0), modified_at: None, permissions: None });
+        return Some(RemoteEntry { path: join(dir, &name), name, is_dir, is_symlink: false, size: fields[2].parse().unwrap_or(0), modified_at: None, permissions: None, owner: None });
     }
     // Unix: `drwxr-xr-x  2 sam staff  4096 Jan  2 03:04 name -> target`
     let mut fields = line.split_whitespace();
@@ -736,6 +777,7 @@ fn parse_list(line: &str, dir: &str) -> Option<RemoteEntry> {
         size,
         modified_at: None,
         permissions: Some(mode.get(1..).unwrap_or("").to_owned()),
+        owner: Some(format!("{} {}", rest[1], rest[2])),
     })
 }
 

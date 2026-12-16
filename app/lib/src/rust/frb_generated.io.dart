@@ -70,6 +70,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustStreamSink<SearchEvent> dco_decode_StreamSink_search_event_Sse(dynamic raw);
 
   @protected
+  RustStreamSink<SendEvent> dco_decode_StreamSink_send_event_Sse(dynamic raw);
+
+  @protected
   String dco_decode_String(dynamic raw);
 
   @protected
@@ -128,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AppEvent dco_decode_app_event(dynamic raw);
+
+  @protected
+  AsRoot dco_decode_as_root(dynamic raw);
 
   @protected
   AutoChangedDto dco_decode_auto_changed_dto(dynamic raw);
@@ -191,6 +197,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  AsRoot dco_decode_box_autoadd_as_root(dynamic raw);
 
   @protected
   AutoNextDto dco_decode_box_autoadd_auto_next_dto(dynamic raw);
@@ -281,6 +290,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SelectionView dco_decode_box_autoadd_selection_view(dynamic raw);
+
+  @protected
+  SendFile dco_decode_box_autoadd_send_file(dynamic raw);
 
   @protected
   SyncStatusDto dco_decode_box_autoadd_sync_status_dto(dynamic raw);
@@ -799,6 +811,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  AsRoot? dco_decode_opt_box_autoadd_as_root(dynamic raw);
+
+  @protected
   AutoNextDto? dco_decode_opt_box_autoadd_auto_next_dto(dynamic raw);
 
   @protected
@@ -958,6 +973,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SelectionView dco_decode_selection_view(dynamic raw);
 
   @protected
+  SendEvent dco_decode_send_event(dynamic raw);
+
+  @protected
+  SendFile dco_decode_send_file(dynamic raw);
+
+  @protected
   SnippetDto dco_decode_snippet_dto(dynamic raw);
 
   @protected
@@ -1069,6 +1090,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustStreamSink<SearchEvent> sse_decode_StreamSink_search_event_Sse(SseDeserializer deserializer);
 
   @protected
+  RustStreamSink<SendEvent> sse_decode_StreamSink_send_event_Sse(SseDeserializer deserializer);
+
+  @protected
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
@@ -1127,6 +1151,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   AppEvent sse_decode_app_event(SseDeserializer deserializer);
+
+  @protected
+  AsRoot sse_decode_as_root(SseDeserializer deserializer);
 
   @protected
   AutoChangedDto sse_decode_auto_changed_dto(SseDeserializer deserializer);
@@ -1190,6 +1217,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  AsRoot sse_decode_box_autoadd_as_root(SseDeserializer deserializer);
 
   @protected
   AutoNextDto sse_decode_box_autoadd_auto_next_dto(SseDeserializer deserializer);
@@ -1280,6 +1310,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SelectionView sse_decode_box_autoadd_selection_view(SseDeserializer deserializer);
+
+  @protected
+  SendFile sse_decode_box_autoadd_send_file(SseDeserializer deserializer);
 
   @protected
   SyncStatusDto sse_decode_box_autoadd_sync_status_dto(SseDeserializer deserializer);
@@ -1798,6 +1831,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  AsRoot? sse_decode_opt_box_autoadd_as_root(SseDeserializer deserializer);
+
+  @protected
   AutoNextDto? sse_decode_opt_box_autoadd_auto_next_dto(SseDeserializer deserializer);
 
   @protected
@@ -1957,6 +1993,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SelectionView sse_decode_selection_view(SseDeserializer deserializer);
 
   @protected
+  SendEvent sse_decode_send_event(SseDeserializer deserializer);
+
+  @protected
+  SendFile sse_decode_send_file(SseDeserializer deserializer);
+
+  @protected
   SnippetDto sse_decode_snippet_dto(SseDeserializer deserializer);
 
   @protected
@@ -2068,6 +2110,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_StreamSink_search_event_Sse(RustStreamSink<SearchEvent> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_StreamSink_send_event_Sse(RustStreamSink<SendEvent> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
@@ -2126,6 +2171,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_app_event(AppEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_as_root(AsRoot self, SseSerializer serializer);
 
   @protected
   void sse_encode_auto_changed_dto(AutoChangedDto self, SseSerializer serializer);
@@ -2189,6 +2237,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_as_root(AsRoot self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_auto_next_dto(AutoNextDto self, SseSerializer serializer);
@@ -2279,6 +2330,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_selection_view(SelectionView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_send_file(SendFile self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_sync_status_dto(SyncStatusDto self, SseSerializer serializer);
@@ -2797,6 +2851,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_as_root(AsRoot? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_auto_next_dto(AutoNextDto? self, SseSerializer serializer);
 
   @protected
@@ -2954,6 +3011,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_selection_view(SelectionView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_send_event(SendEvent self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_send_file(SendFile self, SseSerializer serializer);
 
   @protected
   void sse_encode_snippet_dto(SnippetDto self, SseSerializer serializer);

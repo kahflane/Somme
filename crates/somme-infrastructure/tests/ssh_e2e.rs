@@ -223,6 +223,42 @@ async fn sftp_round_trip() {
     let down = work.join("down.txt");
     fs.download(&renamed, &down).await.unwrap();
     assert_eq!(std::fs::read(&down).unwrap(), b"somme sftp payload");
+    // Who owns it shows, as the numbers SFTP gives.
+    assert!(fs.list(&remote_dir).await.unwrap()[0].owner.as_deref().is_some_and(|owner| owner.contains(' ')));
+
+    // Big files tell how far they got, and stop when asked.
+    let big = work.join("big.bin");
+    std::fs::write(&big, vec![7u8; 3 * 1024 * 1024 + 5]).unwrap();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let told = seen.clone();
+    let remote_big = format!("{remote_dir}/big.bin");
+    fs.upload_with(&big, &remote_big, Arc::new(move |done| {
+        told.lock().unwrap().push(done);
+        true
+    }))
+    .await
+    .unwrap();
+    assert_eq!(seen.lock().unwrap().last().copied(), Some(3 * 1024 * 1024 + 5));
+    assert!(seen.lock().unwrap().len() > 2);
+    let back = work.join("back.bin");
+    let stopped = fs.download_with(&remote_big, &back, Arc::new(|done| done < 1024 * 1024)).await;
+    assert!(matches!(stopped, Err(GatewayError::Cancelled)), "{stopped:?}");
+    fs.download_with(&remote_big, &back, Arc::new(|_| true)).await.unwrap();
+    assert_eq!(std::fs::read(&back).unwrap(), std::fs::read(&big).unwrap());
+
+    // Permissions change.
+    fs.chmod(&renamed, 0o600).await.unwrap();
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        assert_eq!(std::fs::metadata(&renamed).unwrap().permissions().mode() & 0o777, 0o600);
+    }
+    // A file the login user may not change is refused as such, so the app can offer sudo.
+    let locked = format!("{remote_dir}/locked");
+    fs.mkdir(&locked).await.unwrap();
+    fs.chmod(&locked, 0o500).await.unwrap();
+    let refused = fs.upload(&local, &format!("{locked}/up.txt")).await;
+    assert!(matches!(refused, Err(GatewayError::PermissionDenied)), "{refused:?}");
+    fs.chmod(&locked, 0o700).await.unwrap();
     fs.remove(&remote_dir, true).await.unwrap();
     assert!(!PathBuf::from(&remote_dir).exists());
     fs.close().await;

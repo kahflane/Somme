@@ -105,6 +105,16 @@ impl SftpService {
         }
     }
 
+    /// The open session's files themselves.
+    pub fn fs(&self, id: Id) -> AppResult<Arc<dyn RemoteFs>> {
+        self.get(id)
+    }
+
+    /// Forgets a session without closing it, for whoever still uses its files.
+    pub fn take(&self, id: Id) -> Option<Arc<dyn RemoteFs>> {
+        self.sessions.remove(&id).map(|(_, fs)| fs)
+    }
+
     fn get(&self, id: Id) -> AppResult<Arc<dyn RemoteFs>> {
         self.sessions
             .get(&id)

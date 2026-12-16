@@ -323,6 +323,7 @@ pub struct SftpEntryView {
     pub size: u64,
     pub modified_at: Option<i64>,
     pub permissions: Option<String>,
+    pub owner: Option<String>,
 }
 
 impl From<RemoteEntry> for SftpEntryView {
@@ -335,6 +336,7 @@ impl From<RemoteEntry> for SftpEntryView {
             size: e.size,
             modified_at: e.modified_at,
             permissions: e.permissions,
+            owner: e.owner,
         }
     }
 }

@@ -374,6 +374,12 @@ class _SettingsPageState extends State<SettingsPage> {
           note: 'The files you had open in tabs when you last quit, new ones not saved yet too.',
           words: 'reopen editor',
         ),
+        toggle(
+          'Double-click a file to edit it',
+          'editOnDoubleClick',
+          note: 'On the Files page. Off, a double click copies the file to the other side.',
+          words: 'files sftp ftp transfer open',
+        ),
         // The Mac app says by itself what it opens. Putting this one back
         // would make Somme ask again, so it has no way back.
         if (OpenWith.asks)

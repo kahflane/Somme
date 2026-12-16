@@ -9,12 +9,16 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'editor.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `apply_tool`, `disk_of`, `md_image`, `refusal`, `run_jq`
+// These functions are ignored because they are not marked as `pub`: `apply_tool`, `disk_of`, `in_use`, `linger_or_close`, `md_image`, `refusal`, `run_jq`
 
 /// The disk a terminal's shell runs on, as a number to open its files with:
 /// 0 for this computer. The number stays good after the terminal closes, so
 /// a file from it can still be saved, until [`editor_disk_close`].
 Future<int> editorDisk({required int term}) => RustLib.instance.api.crateApiEditorEditorDisk(term: term);
+
+/// The files of a session opened on the file screen, as a number to open
+/// them with in the editor.
+Future<int> editorFilesDisk({required String session}) => RustLib.instance.api.crateApiEditorEditorFilesDisk(session: session);
 
 /// Lets go of a server once no editor shows a file from it.
 void editorDiskClose({required int disk}) => RustLib.instance.api.crateApiEditorEditorDiskClose(disk: disk);

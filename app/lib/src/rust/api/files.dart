@@ -9,12 +9,14 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 import 'package:freezed_annotation/freezed_annotation.dart' hide protected;
 part 'files.freezed.dart';
 
-// These functions are ignored because they are not marked as `pub`: `endpoint`, `failed`
-// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `fmt`, `fmt`, `from`, `from`
+// These functions are ignored because they are not marked as `pub`: `endpoint`, `refused`, `send`, `sudo_of`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`, `clone`, `clone`, `fmt`, `fmt`, `fmt`, `from`, `from`
 
 /// Connects to a host for files. May ask for a password or to trust its key.
 Future<FileSession> filesOpen({required String hostId}) => RustLib.instance.api.crateApiFilesFilesOpen(hostId: hostId);
 
+/// Closes a file session. One whose files are open in an editor stays
+/// connected until the editor lets go of them.
 Future<void> filesClose({required String session}) => RustLib.instance.api.crateApiFilesFilesClose(session: session);
 
 /// The user's home folder on this computer.
@@ -32,18 +34,53 @@ FileEntry? filesLocalEntry({required String path}) => RustLib.instance.api.crate
 
 Future<List<FileEntry>> filesList({required Place place, required String path}) => RustLib.instance.api.crateApiFilesFilesList(place: place, path: path);
 
-Future<void> filesMkdir({required Place place, required String path}) => RustLib.instance.api.crateApiFilesFilesMkdir(place: place, path: path);
+/// Everything inside a folder, folders before what is in them. Links are
+/// listed but not followed.
+Future<List<FileEntry>> filesWalk({required Place place, required FileEntry dir}) => RustLib.instance.api.crateApiFilesFilesWalk(place: place, dir: dir);
 
-Future<void> filesRename({required Place place, required String from, required String to}) =>
-    RustLib.instance.api.crateApiFilesFilesRename(place: place, from: from, to: to);
+/// What is at `path`, or None when nothing is there.
+Future<FileEntry?> filesStat({required Place place, required String path}) => RustLib.instance.api.crateApiFilesFilesStat(place: place, path: path);
 
-/// Deletes a file, or a folder with everything in it.
-Future<void> filesRemove({required Place place, required FileEntry entry}) => RustLib.instance.api.crateApiFilesFilesRemove(place: place, entry: entry);
+Future<void> filesMkdir({required Place place, required String path, AsRoot? asRoot}) =>
+    RustLib.instance.api.crateApiFilesFilesMkdir(place: place, path: path, asRoot: asRoot);
 
-/// Copies a file or folder into `dest_dir` of `to`. Files with the same name
-/// are replaced. Returns how many files were copied.
-Future<int> filesCopy({required Place from, required FileEntry entry, required Place to, required String destDir}) =>
-    RustLib.instance.api.crateApiFilesFilesCopy(from: from, entry: entry, to: to, destDir: destDir);
+/// Makes an empty file. Refuses a name that is taken.
+Future<void> filesCreate({required Place place, required String path, AsRoot? asRoot}) =>
+    RustLib.instance.api.crateApiFilesFilesCreate(place: place, path: path, asRoot: asRoot);
+
+Future<void> filesRename({required Place place, required String from, required String to, AsRoot? asRoot}) =>
+    RustLib.instance.api.crateApiFilesFilesRename(place: place, from: from, to: to, asRoot: asRoot);
+
+/// Deletes a file, or a folder with everything in it. On this computer it
+/// goes to the Trash.
+Future<void> filesRemove({required Place place, required FileEntry entry, AsRoot? asRoot}) =>
+    RustLib.instance.api.crateApiFilesFilesRemove(place: place, entry: entry, asRoot: asRoot);
+
+/// Sets permissions, `mode` like `0o644`. With `recursive`, on everything
+/// inside a folder too.
+Future<void> filesChmod({required Place place, required FileEntry entry, required int mode, required bool recursive, AsRoot? asRoot}) =>
+    RustLib.instance.api.crateApiFilesFilesChmod(place: place, entry: entry, mode: mode, recursive: recursive, asRoot: asRoot);
+
+/// Copies one file and tells how far it got. `job` is the app's own number
+/// for it, for [`files_stop`].
+Stream<SendEvent> filesSend({required int job, required SendFile file}) => RustLib.instance.api.crateApiFilesFilesSend(job: job, file: file);
+
+/// Stops a copy. It ends with `Failed` of kind `cancelled`.
+void filesStop({required int job}) => RustLib.instance.api.crateApiFilesFilesStop(job: job);
+
+/// How a change is made: as the login user, or as root with sudo on a
+/// server. `password` is for when sudo asks for one.
+class AsRoot {
+  final String? password;
+
+  const AsRoot({this.password});
+
+  @override
+  int get hashCode => password.hashCode;
+
+  @override
+  bool operator ==(Object other) => identical(this, other) || other is AsRoot && runtimeType == other.runtimeType && password == other.password;
+}
 
 class FileEntry {
   final String name;
@@ -55,8 +92,11 @@ class FileEntry {
   /// Milliseconds since 1970.
   final int? modifiedAt;
 
-  /// Like `drwxr-xr-x`.
+  /// Like `drwxr-xr-x`, `rwxr-xr-x` or `0755`, as the place gives it.
   final String? permissions;
+
+  /// Who owns it, like `www-data www-data` or `1000 1000`.
+  final String? owner;
 
   const FileEntry({
     required this.name,
@@ -66,10 +106,12 @@ class FileEntry {
     required this.size,
     this.modifiedAt,
     this.permissions,
+    this.owner,
   });
 
   @override
-  int get hashCode => name.hashCode ^ path.hashCode ^ isDir.hashCode ^ isSymlink.hashCode ^ size.hashCode ^ modifiedAt.hashCode ^ permissions.hashCode;
+  int get hashCode =>
+      name.hashCode ^ path.hashCode ^ isDir.hashCode ^ isSymlink.hashCode ^ size.hashCode ^ modifiedAt.hashCode ^ permissions.hashCode ^ owner.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -82,7 +124,8 @@ class FileEntry {
           isSymlink == other.isSymlink &&
           size == other.size &&
           modifiedAt == other.modifiedAt &&
-          permissions == other.permissions;
+          permissions == other.permissions &&
+          owner == other.owner;
 }
 
 /// An open file session on a host.
@@ -92,13 +135,17 @@ class FileSession {
   /// The folder the host starts in.
   final String home;
 
-  const FileSession({required this.id, required this.home});
+  /// Changes refused to the login user can be made with sudo.
+  final bool hasSudo;
+
+  const FileSession({required this.id, required this.home, required this.hasSudo});
 
   @override
-  int get hashCode => id.hashCode ^ home.hashCode;
+  int get hashCode => id.hashCode ^ home.hashCode ^ hasSudo.hashCode;
 
   @override
-  bool operator ==(Object other) => identical(this, other) || other is FileSession && runtimeType == other.runtimeType && id == other.id && home == other.home;
+  bool operator ==(Object other) =>
+      identical(this, other) || other is FileSession && runtimeType == other.runtimeType && id == other.id && home == other.home && hasSudo == other.hasSudo;
 }
 
 @freezed
@@ -107,4 +154,51 @@ sealed class Place with _$Place {
 
   const factory Place.local() = Place_Local;
   const factory Place.remote({required String session}) = Place_Remote;
+}
+
+@freezed
+sealed class SendEvent with _$SendEvent {
+  const SendEvent._();
+
+  /// How many bytes have moved so far.
+  const factory SendEvent.moved({required int bytes}) = SendEvent_Moved;
+  const factory SendEvent.done() = SendEvent_Done;
+
+  /// `kind` as an [`ApiError`]'s: `denied` when sudo may still do it.
+  const factory SendEvent.failed({required String kind, required String message}) = SendEvent_Failed;
+}
+
+/// One file to copy.
+class SendFile {
+  final Place from;
+  final String source;
+  final int size;
+  final Place to;
+
+  /// The whole path it goes to. What is there is replaced.
+  final String target;
+
+  /// Nothing was at `target`, so a stopped copy takes away what it wrote.
+  final bool fresh;
+
+  /// Written on the server as root.
+  final AsRoot? asRoot;
+
+  const SendFile({required this.from, required this.source, required this.size, required this.to, required this.target, required this.fresh, this.asRoot});
+
+  @override
+  int get hashCode => from.hashCode ^ source.hashCode ^ size.hashCode ^ to.hashCode ^ target.hashCode ^ fresh.hashCode ^ asRoot.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SendFile &&
+          runtimeType == other.runtimeType &&
+          from == other.from &&
+          source == other.source &&
+          size == other.size &&
+          to == other.to &&
+          target == other.target &&
+          fresh == other.fresh &&
+          asRoot == other.asRoot;
 }

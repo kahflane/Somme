@@ -504,6 +504,7 @@ pub mod fake {
             size: meta.len(),
             modified_at: None,
             permissions: None,
+            owner: None,
         }
     }
 

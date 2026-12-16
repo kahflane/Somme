@@ -236,6 +236,55 @@ class WSwitch extends StatelessWidget {
   }
 }
 
+/// Mac check box, with its label beside it. The label clicks it too.
+class WCheck extends StatelessWidget {
+  const WCheck({super.key, required this.value, required this.onChanged, required this.label, this.mixed = false});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  final String label;
+
+  /// Some of what it stands for is on, some off: a dash shows.
+  final bool mixed;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.tk;
+    final on = value || mixed;
+    return Pressable(
+      onTap: () => onChanged(!value),
+      radius: 4,
+      label: label,
+      builder: (context, s) => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AnimatedContainer(
+            duration: Motion.fast,
+            curve: Motion.smooth,
+            width: 15,
+            height: 15,
+            decoration: BoxDecoration(
+              color: on ? t.accent : (s.hovered ? t.f3 : t.f2),
+              borderRadius: BorderRadius.circular(4),
+              border: on ? null : Border.all(color: t.line2, width: .5),
+            ),
+            child: AnimatedOpacity(
+              duration: Motion.fast,
+              curve: Motion.smooth,
+              opacity: on ? 1 : 0,
+              child: Icon(mixed && !value ? LucideIcons300.minus : LucideIcons300.check, size: 11, color: t.onAccent),
+            ),
+          ),
+          const SizedBox(width: 7),
+          Flexible(
+            child: Text(label, style: TextStyle(fontSize: 12.5 * t.uiScale, height: 1.2, color: t.tx), maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Text field shell with the soft fill and a blue ring on focus.
 class WField extends StatefulWidget {
   const WField({
