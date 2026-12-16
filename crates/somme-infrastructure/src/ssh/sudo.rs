@@ -3,8 +3,11 @@
 //! the sudo password, when there is one, as its first line of input and hands
 //! only that line to sudo, so a wrong password cannot eat the file's bytes.
 
+use std::path::Path;
+
 use russh::ChannelMsg;
-use somme_application::ports::GatewayError;
+use somme_application::ports::{GatewayError, Progress, RootChange};
+use tokio::io::AsyncReadExt as _;
 use zeroize::Zeroizing;
 
 use crate::ssh::connect::Connection;
@@ -27,6 +30,55 @@ if [ -n "$p" ]; then
   printf '%s\n' "$p" | LC_ALL=C sudo -S -p '' -- sh -c 'cat -- "$1" > "$2"' sh "$t" "$1"
 else
   LC_ALL=C sudo -n -- sh -c 'cat -- "$1" > "$2"' sh "$t" "$1"
+fi
+s=$?
+rm -f -- "$t"
+exit $s"#;
+
+/// Gives `$1` the owner of the folder it is in, for something new made as
+/// root. GNU `stat` first, then the BSD one. Nothing is said when it fails:
+/// the file is there, owned by root.
+/// `chown -h` changes a link itself, never what it points to.
+const OWN_LIKE_FOLDER: &str = r#"o=$(stat -c '%u:%g' -- "$(dirname -- "$1")" 2>/dev/null || stat -f '%u:%g' -- "$(dirname -- "$1")" 2>/dev/null) && chown -h -- "$o" "$1" 2>/dev/null
+:"#;
+
+/// Refuses a `$1` that is a link. As root, writing or changing modes
+/// through a link another user put there would reach any file the link
+/// points at, like /etc/shadow.
+const NO_LINK: &str = r#"if [ -L "$1" ]; then echo "${1##*/} is a link. Somme does not change what a link points to as root." >&2; exit 74; fi"#;
+
+/// Refuses a `$1` that is there already.
+const NOT_THERE: &str = r#"if [ -e "$1" ] || [ -L "$1" ]; then echo "${1##*/} is there already." >&2; exit 73; fi"#;
+
+/// `$1` is where the file goes. The input is the password line, the file's
+/// size on a line, then the file, which waits in a private file while sudo
+/// reads the password. A file that did not arrive whole is never copied. A
+/// file already there keeps its owner and mode; a new one gets the folder's
+/// owner. Only the read, write and run bits are kept: an upload never
+/// becomes a setuid program. `install` takes the old file away and makes a new one with that
+/// owner and mode, so a link put there between the check and the write is
+/// never followed, and nothing is changed by its path afterwards.
+/// `$no_link` is [`NO_LINK`].
+const UPLOAD: &str = r#"IFS= read -r p
+IFS= read -r n
+t=$(mktemp "${TMPDIR:-/tmp}/somme.XXXXXXXX") || exit 70
+if ! cat > "$t"; then rm -f -- "$t"; exit 70; fi
+if [ $(( $(wc -c < "$t") )) -ne "$n" ]; then rm -f -- "$t"; echo "The upload stopped before the end." >&2; exit 71; fi
+s='set -- "$2" "$1"; '"$no_link"'
+if [ -d "$1" ]; then echo "${1##*/} is a folder." >&2; exit 74; fi
+if [ -e "$1" ]; then
+  o=$(stat -c "%u:%g" -- "$1" 2>/dev/null || stat -f "%u:%g" -- "$1" 2>/dev/null)
+  m=$(stat -c "%a" -- "$1" 2>/dev/null || stat -f "%Lp" -- "$1" 2>/dev/null)
+  m=$(printf "%o" $(( 0$m & 0777 )))
+else
+  o=$(stat -c "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null || stat -f "%u:%g" -- "$(dirname -- "$1")" 2>/dev/null)
+  m=$(printf "%o" $(( 0666 & ~$(umask) )))
+fi
+if [ -n "$o" ]; then install -o "${o%%:*}" -g "${o##*:}" -m "$m" -- "$2" "$1"; else install -m "$m" -- "$2" "$1"; fi'
+if [ -n "$p" ]; then
+  printf '%s\n' "$p" | LC_ALL=C sudo -S -p '' -- sh -c "$s" sh "$t" "$1"
+else
+  LC_ALL=C sudo -n -- sh -c "$s" sh "$t" "$1"
 fi
 s=$?
 rm -f -- "$t"
@@ -60,6 +112,76 @@ pub async fn write(conn: &Connection, path: &str, data: &[u8], password: Option<
     }
 }
 
+/// Makes a change as root. See [`RootChange`].
+pub async fn change(conn: &Connection, change: RootChange<'_>, password: Option<&str>, progress: Option<Progress>) -> Result<(), GatewayError> {
+    let out = match change {
+        RootChange::Upload { local, remote } => {
+            let script = format!("no_link={}\n{UPLOAD}", quote(NO_LINK));
+            run_with(conn, &script, &[remote], password, Input::File(local, progress), 0).await?
+        }
+        other => {
+            let (inner, args) = root_script(other);
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            run_with(conn, &as_root(&inner), &refs, password, Input::None, 0).await?
+        }
+    };
+    match out.status {
+        Some(0) => Ok(()),
+        _ => Err(failure(&out)),
+    }
+}
+
+/// What root runs for a change other than an upload, and its arguments.
+fn root_script(change: RootChange<'_>) -> (String, Vec<String>) {
+    match change {
+        RootChange::Rename { from, to } => (
+            format!("set -- \"$2\" \"$1\"\n{NOT_THERE}\nmv -- \"$2\" \"$1\""),
+            vec![from.to_owned(), to.to_owned()],
+        ),
+        RootChange::Remove { path, is_dir } => (if is_dir { r#"rm -rf -- "$1""# } else { r#"rm -f -- "$1""# }.to_owned(), vec![path.to_owned()]),
+        RootChange::Mkdir { path } => (format!("mkdir -- \"$1\" || exit\n{OWN_LIKE_FOLDER}"), vec![path.to_owned()]),
+        // install makes the file new, never through a link that turns up there.
+        RootChange::Create { path } => (
+            format!(
+                "{NOT_THERE}\no=$(stat -c '%u:%g' -- \"$(dirname -- \"$1\")\" 2>/dev/null || stat -f '%u:%g' -- \"$(dirname -- \"$1\")\" 2>/dev/null)\nm=$(printf '%o' $(( 0666 & ~$(umask) )))\nif [ -n \"$o\" ]; then install -o \"${{o%%:*}}\" -g \"${{o##*:}}\" -m \"$m\" -- /dev/null \"$1\"; else install -m \"$m\" -- /dev/null \"$1\"; fi"
+            ),
+            vec![path.to_owned()],
+        ),
+        // chmod -R itself leaves links inside the folder alone, on GNU and BSD.
+        // Linux has no chmod that refuses to follow a link, so a link swapped
+        // in between NO_LINK and chmod would still be followed: only someone
+        // who can write in that folder could, in that instant. Acting as the
+        // file's owner instead of root would close it, where sudo allows it.
+        RootChange::Chmod { path, mode, recursive } => (
+            format!("{NO_LINK}\n{}", if recursive { r#"chmod -R -- "$2" "$1""# } else { r#"chmod -- "$2" "$1""# }),
+            vec![path.to_owned(), format!("{:o}", mode & 0o7777)],
+        ),
+        RootChange::Upload { .. } => unreachable!("uploads have a script of their own"),
+    }
+}
+
+/// A script that reads the password line and runs `inner` as root, with
+/// the script's own arguments.
+fn as_root(inner: &str) -> String {
+    let inner = quote(inner);
+    format!(
+        r#"IFS= read -r p
+if [ -n "$p" ]; then
+  printf '%s\n' "$p" | LC_ALL=C sudo -S -p '' -- sh -c {inner} sh "$@"
+else
+  LC_ALL=C sudo -n -- sh -c {inner} sh "$@"
+fi"#
+    )
+}
+
+/// What follows the password line on a script's input.
+enum Input<'a> {
+    None,
+    Bytes(&'a [u8]),
+    /// A file of this computer, sent piece by piece.
+    File(&'a Path, Option<Progress>),
+}
+
 /// Runs `script` with `path` as `$1`, the password line and `input` on its
 /// input. Output past `limit` bytes stops it.
 async fn run(
@@ -70,12 +192,51 @@ async fn run(
     input: &[u8],
     limit: usize,
 ) -> Result<Output, GatewayError> {
+    run_with(conn, script, &[path], password, Input::Bytes(input), limit).await
+}
+
+/// Runs `script` with `args` as `$1`, `$2` and on, the password line and
+/// `input` on its input. Output past `limit` bytes stops it.
+async fn run_with(
+    conn: &Connection,
+    script: &str,
+    args: &[&str],
+    password: Option<&str>,
+    input: Input<'_>,
+    limit: usize,
+) -> Result<Output, GatewayError> {
     let mut channel = conn.target().channel_open_session().await.map_err(connection_error)?;
-    channel.exec(true, command(script, path)).await.map_err(session_error)?;
+    channel.exec(true, command_args(script, args)).await.map_err(session_error)?;
     let line = Zeroizing::new(format!("{}\n", password.unwrap_or_default()));
     channel.data(line.as_bytes()).await.map_err(session_error)?;
-    if !input.is_empty() {
-        channel.data(input).await.map_err(session_error)?;
+    match input {
+        Input::None => {}
+        Input::Bytes(bytes) => {
+            if !bytes.is_empty() {
+                channel.data(bytes).await.map_err(session_error)?;
+            }
+        }
+        Input::File(local, progress) => {
+            let mut file = tokio::fs::File::open(local).await.map_err(|err| GatewayError::Transfer(err.to_string()))?;
+            let size = file.metadata().await.map_err(|err| GatewayError::Transfer(err.to_string()))?.len();
+            channel.data(format!("{size}\n").as_bytes()).await.map_err(session_error)?;
+            let mut buf = vec![0u8; 256 * 1024];
+            let mut done = 0u64;
+            loop {
+                let n = file.read(&mut buf).await.map_err(|err| GatewayError::Transfer(err.to_string()))?;
+                if n == 0 {
+                    break;
+                }
+                channel.data(&buf[..n]).await.map_err(session_error)?;
+                done += n as u64;
+                if progress.as_ref().is_some_and(|tell| !tell(done)) {
+                    // The script finds the file short and leaves the one
+                    // there as it was.
+                    let _ = channel.close().await;
+                    return Err(GatewayError::Cancelled);
+                }
+            }
+        }
     }
     channel.eof().await.map_err(session_error)?;
     let mut out = Output::default();
@@ -100,8 +261,20 @@ async fn run(
 
 /// The command line for the login shell: `script` run by `/bin/sh`, with
 /// `path` as `$1`.
+#[cfg(test)]
 fn command(script: &str, path: &str) -> String {
-    format!("/bin/sh -c {} sh {}", quote(script), quote(path))
+    command_args(script, &[path])
+}
+
+/// The command line for the login shell: `script` run by `/bin/sh`, with
+/// `args` as `$1`, `$2` and on.
+fn command_args(script: &str, args: &[&str]) -> String {
+    let mut line = format!("/bin/sh -c {} sh", quote(script));
+    for arg in args {
+        line.push(' ');
+        line.push_str(&quote(arg));
+    }
+    line
 }
 
 /// `text` in single quotes, for any POSIX shell.
@@ -212,6 +385,38 @@ exec "$@"
             }
         }
 
+        /// Runs a script with several arguments, like [`Server::run`].
+        fn run_args(&self, script: &str, args: &[&str], sudo_password: &str, input: &[u8]) -> Output {
+            let bin = self.dir.path().join("bin");
+            let mut child = Command::new("/bin/sh")
+                .arg("-c")
+                .arg(command_args(script, args))
+                .env("PATH", format!("{}:/usr/bin:/bin", bin.display()))
+                .env("TMPDIR", self.dir.path().join("tmp"))
+                .env("FAKE_SUDO_PASSWORD", sudo_password)
+                .stdin(Stdio::piped())
+                .stdout(Stdio::piped())
+                .stderr(Stdio::piped())
+                .spawn()
+                .unwrap();
+            let mut stdin = child.stdin.take().unwrap();
+            stdin.write_all(input).unwrap();
+            drop(stdin);
+            let done = child.wait_with_output().unwrap();
+            Output {
+                status: done.status.code().and_then(|code| u32::try_from(code).ok()),
+                stdout: done.stdout,
+                stderr: done.stderr,
+            }
+        }
+
+        /// Makes a root change the way [`change`] sends it, with no sudo password.
+        fn change(&self, change: RootChange<'_>) -> Output {
+            let (inner, args) = root_script(change);
+            let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+            self.run_args(&as_root(&inner), &refs, "", b"\n")
+        }
+
         fn temp_files(&self) -> usize {
             std::fs::read_dir(self.dir.path().join("tmp")).unwrap().count()
         }
@@ -272,5 +477,108 @@ exec "$@"
             ..Output::default()
         };
         assert!(matches!(failure(&not_allowed), GatewayError::Session(reason) if reason.contains("may not use sudo")));
+    }
+
+    #[test]
+    fn root_changes_make_rename_and_remove() {
+        let server = Server::new();
+        let dir = server.path("site");
+        let ok = |out: Output| assert_eq!(out.status, Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        ok(server.change(RootChange::Mkdir { path: &dir }));
+        assert!(Path::new(&dir).is_dir());
+
+        let file = format!("{dir}/it's new.txt");
+        ok(server.change(RootChange::Create { path: &file }));
+        assert_eq!(std::fs::read(&file).unwrap(), b"");
+        // A name that is taken is refused, and the file stays.
+        std::fs::write(&file, "kept").unwrap();
+        let out = server.change(RootChange::Create { path: &file });
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("is there already")), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "kept");
+
+        let other = format!("{dir}/other.txt");
+        std::fs::write(&other, "other").unwrap();
+        let out = server.change(RootChange::Rename { from: &file, to: &other });
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("other.txt is there already")));
+        assert_eq!(std::fs::read_to_string(&other).unwrap(), "other");
+        let moved = format!("{dir}/moved.txt");
+        ok(server.change(RootChange::Rename { from: &file, to: &moved }));
+        assert_eq!(std::fs::read_to_string(&moved).unwrap(), "kept");
+
+        ok(server.change(RootChange::Chmod { path: &dir, mode: 0o750, recursive: true }));
+        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o750);
+        assert_eq!(std::fs::metadata(&moved).unwrap().permissions().mode() & 0o777, 0o750);
+        ok(server.change(RootChange::Chmod { path: &moved, mode: 0o644, recursive: false }));
+        assert_eq!(std::fs::metadata(&moved).unwrap().permissions().mode() & 0o777, 0o644);
+
+        // Links: never created through, and their target's mode never changed.
+        let secret = server.path("secret");
+        std::fs::write(&secret, "root only").unwrap();
+        std::fs::set_permissions(&secret, std::fs::Permissions::from_mode(0o600)).unwrap();
+        let link = format!("{dir}/link");
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        let out = server.change(RootChange::Chmod { path: &link, mode: 0o777, recursive: false });
+        assert_eq!(out.status, Some(74));
+        assert_eq!(std::fs::metadata(&secret).unwrap().permissions().mode() & 0o777, 0o600);
+        let dangling = format!("{dir}/dangling");
+        std::os::unix::fs::symlink(server.path("made-by-root"), &dangling).unwrap();
+        let out = server.change(RootChange::Create { path: &dangling });
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("is there already")));
+        assert!(!Path::new(&server.path("made-by-root")).exists());
+        std::fs::remove_file(&link).unwrap();
+        std::fs::remove_file(&dangling).unwrap();
+
+        ok(server.change(RootChange::Remove { path: &other, is_dir: false }));
+        assert!(!Path::new(&other).exists());
+        ok(server.change(RootChange::Remove { path: &dir, is_dir: true }));
+        assert!(!Path::new(&dir).exists());
+    }
+
+    #[test]
+    fn root_upload_replaces_whole_files_only() {
+        let server = Server::new();
+        let target = server.path("index.html");
+        std::fs::write(&target, "old").unwrap();
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o640)).unwrap();
+        let script = format!("no_link={}\n{UPLOAD}", quote(NO_LINK));
+
+        // The input is the password line, the size, then the file.
+        let out = server.run_args(&script, &[&target], "", b"\n9\nnew file\n");
+        assert_eq!(out.status, Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new file\n");
+        // A file that was there keeps its mode.
+        assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o777, 0o640);
+        assert_eq!(server.temp_files(), 0);
+
+        // A setuid file loses that bit when it is replaced.
+        std::fs::set_permissions(&target, std::fs::Permissions::from_mode(0o4755)).unwrap();
+        let out = server.run_args(&script, &[&target], "", b"\n2\nok");
+        assert_eq!(out.status, Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(std::fs::metadata(&target).unwrap().permissions().mode() & 0o7777, 0o755);
+        std::fs::write(&target, "new file\n").unwrap();
+
+        // One that stopped part way leaves the file as it was.
+        let out = server.run_args(&script, &[&target], "", b"\n100\nhalf");
+        assert_eq!(out.status, Some(71));
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("stopped before the end")));
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new file\n");
+        assert_eq!(server.temp_files(), 0);
+
+        // A link put where the file goes is refused, and what it points at stays.
+        let secret = server.path("secret");
+        std::fs::write(&secret, "root only").unwrap();
+        let link = server.path("link.html");
+        std::os::unix::fs::symlink(&secret, &link).unwrap();
+        let out = server.run_args(&script, &[&link], "", b"\n4\nevil");
+        assert_eq!(out.status, Some(74), "{}", String::from_utf8_lossy(&out.stderr));
+        assert!(matches!(failure(&out), GatewayError::Session(reason) if reason.contains("is a link")));
+        assert_eq!(std::fs::read_to_string(&secret).unwrap(), "root only");
+        assert_eq!(server.temp_files(), 0);
+
+        // A new file arrives too.
+        let fresh = server.path("fresh.txt");
+        let out = server.run_args(&script, &[&fresh], "", b"\n2\nhi");
+        assert_eq!(out.status, Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+        assert_eq!(std::fs::read_to_string(&fresh).unwrap(), "hi");
     }
 }

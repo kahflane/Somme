@@ -27,7 +27,7 @@ String _nameOf(String path) {
 }
 
 /// Asks for a secret, like a password. Null when the user stops.
-Future<String?> _askSecret(BuildContext context, {required String title, required String text, required String hint}) {
+Future<String?> askSecret(BuildContext context, {required String title, required String text, required String hint}) {
   final input = TextEditingController();
   return showSheet<String>(
     context,
@@ -73,7 +73,7 @@ Future<T?> _asRoot<T extends Object>(Future<T> Function(String? password) work) 
       if (kind != 'password' && kind != 'password-wrong') rethrow;
       final context = _context;
       if (context == null) return null;
-      final typed = await _askSecret(
+      final typed = await askSecret(
         context,
         title: 'Password for sudo',
         text: kind == 'password-wrong' ? 'That password did not work. Try again.' : "sudo on the server asks for your account's password.",

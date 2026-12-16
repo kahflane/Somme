@@ -185,6 +185,7 @@ impl From<Entry> for RemoteEntry {
             size: entry.size,
             modified_at: entry.modified,
             permissions: entry.mode,
+            owner: None,
         }
     }
 }

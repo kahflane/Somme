@@ -8,8 +8,8 @@ use russh_sftp::client::SftpSession;
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::fs::Metadata;
 use russh_sftp::protocol::StatusCode;
-use somme_application::ports::{GatewayError, RemoteEntry, RemoteFs, RemoteHit};
-use tokio::io::{AsyncReadExt as _, AsyncWriteExt};
+use somme_application::ports::{GatewayError, Progress, RemoteEntry, RemoteFs, RemoteHit, RootChange};
+use tokio::io::{AsyncRead, AsyncReadExt as _, AsyncWrite, AsyncWriteExt};
 
 use crate::ssh::connect::Connection;
 use crate::ssh::{connection_error, search, sudo};
@@ -51,6 +51,43 @@ fn entry(path: &str, meta: &Metadata) -> RemoteEntry {
         size: meta.size.unwrap_or(0),
         modified_at: meta.mtime.map(|t| i64::from(t) * 1000),
         permissions: meta.permissions.map(|_| meta.permissions().to_string()),
+        owner: owner(meta),
+    }
+}
+
+/// Who owns a file. SFTP gives names only in newer versions of the
+/// protocol, so it is mostly the numbers, as `1000 1000`.
+fn owner(meta: &Metadata) -> Option<String> {
+    let user = meta.user.clone().or_else(|| meta.uid.map(|uid| uid.to_string()));
+    let group = meta.group.clone().or_else(|| meta.gid.map(|gid| gid.to_string()));
+    match (user, group) {
+        (Some(user), Some(group)) => Some(format!("{user} {group}")),
+        (one, other) => one.or(other),
+    }
+}
+
+/// How much is read or written at a time while a file is copied. The SFTP
+/// file asks for several pieces at once, whatever this is.
+const CHUNK: usize = 256 * 1024;
+
+/// Copies all of `from` into `to`, telling `progress` how far it got.
+pub(crate) async fn copy_with<R, W>(from: &mut R, to: &mut W, progress: &Progress) -> Result<u64, GatewayError>
+where
+    R: AsyncRead + Unpin + ?Sized,
+    W: AsyncWrite + Unpin + ?Sized,
+{
+    let mut buf = vec![0u8; CHUNK];
+    let mut done = 0u64;
+    loop {
+        let n = from.read(&mut buf).await.map_err(transfer)?;
+        if n == 0 {
+            return Ok(done);
+        }
+        to.write_all(&buf[..n]).await.map_err(transfer)?;
+        done += n as u64;
+        if !progress(done) {
+            return Err(GatewayError::Cancelled);
+        }
     }
 }
 
@@ -95,10 +132,10 @@ impl SftpFs {
                 if entry.is_dir && !entry.is_symlink {
                     self.remove_tree(&entry.path).await?;
                 } else {
-                    self.sftp.remove_file(entry.path).await.map_err(transfer)?;
+                    self.sftp.remove_file(entry.path).await.map_err(file_error)?;
                 }
             }
-            self.sftp.remove_dir(path).await.map_err(transfer)
+            self.sftp.remove_dir(path).await.map_err(file_error)
         })
     }
 }
@@ -125,39 +162,63 @@ impl RemoteFs for SftpFs {
                     size: meta.size.unwrap_or(0),
                     modified_at: meta.mtime.map(|t| i64::from(t) * 1000),
                     permissions: meta.permissions.map(|_| meta.permissions().to_string()),
+                    owner: owner(&meta),
                 }
             })
             .collect())
     }
 
     async fn mkdir(&self, path: &str) -> Result<(), GatewayError> {
-        self.sftp.create_dir(path).await.map_err(transfer)
+        self.sftp.create_dir(path).await.map_err(file_error)
     }
 
     async fn rename(&self, from: &str, to: &str) -> Result<(), GatewayError> {
-        self.sftp.rename(from, to).await.map_err(transfer)
+        self.sftp.rename(from, to).await.map_err(file_error)
     }
 
     async fn remove(&self, path: &str, is_dir: bool) -> Result<(), GatewayError> {
         if is_dir {
             self.remove_tree(path).await
         } else {
-            self.sftp.remove_file(path).await.map_err(transfer)
+            self.sftp.remove_file(path).await.map_err(file_error)
         }
     }
 
     async fn download(&self, remote: &str, local: &Path) -> Result<(), GatewayError> {
-        let mut source = self.sftp.open(remote).await.map_err(transfer)?;
-        let mut target = tokio::fs::File::create(local).await.map_err(transfer)?;
-        tokio::io::copy(&mut source, &mut target).await.map_err(transfer)?;
-        target.flush().await.map_err(transfer)
+        self.download_with(remote, local, Arc::new(|_| true)).await
     }
 
     async fn upload(&self, local: &Path, remote: &str) -> Result<(), GatewayError> {
+        self.upload_with(local, remote, Arc::new(|_| true)).await
+    }
+
+    async fn download_with(&self, remote: &str, local: &Path, progress: Progress) -> Result<(), GatewayError> {
+        let mut source = self.sftp.open(remote).await.map_err(file_error)?;
+        let mut target = tokio::fs::File::create(local).await.map_err(transfer)?;
+        copy_with(&mut source, &mut target, &progress).await?;
+        let _ = source.shutdown().await;
+        target.flush().await.map_err(transfer)
+    }
+
+    async fn upload_with(&self, local: &Path, remote: &str, progress: Progress) -> Result<(), GatewayError> {
         let mut source = tokio::fs::File::open(local).await.map_err(transfer)?;
-        let mut target = self.sftp.create(remote).await.map_err(transfer)?;
-        tokio::io::copy(&mut source, &mut target).await.map_err(transfer)?;
+        let mut target = self.sftp.create(remote).await.map_err(file_error)?;
+        copy_with(&mut source, &mut target, &progress).await?;
         target.shutdown().await.map_err(transfer)
+    }
+
+    async fn chmod(&self, path: &str, mode: u32) -> Result<(), GatewayError> {
+        // Only the permission bits are sent, so the server leaves the rest.
+        let meta = Metadata { permissions: Some(mode & 0o7777), ..Metadata::default() };
+        self.sftp.set_metadata(path, meta).await.map_err(file_error)
+    }
+
+    fn has_sudo(&self) -> bool {
+        true
+    }
+
+    async fn as_root(&self, change: RootChange<'_>, password: Option<&str>, progress: Option<Progress>) -> Result<(), GatewayError> {
+        sudo::change(&self.conn, change, password, progress).await
     }
 
     async fn stat(&self, path: &str) -> Result<RemoteEntry, GatewayError> {

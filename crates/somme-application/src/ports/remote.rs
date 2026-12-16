@@ -114,6 +114,32 @@ pub struct RemoteEntry {
     pub size: u64,
     pub modified_at: Option<i64>,
     pub permissions: Option<String>,
+    /// Who owns it, like `www-data www-data`, or the numbers when the
+    /// server gives no names.
+    pub owner: Option<String>,
+}
+
+/// Told how many bytes of a file have moved so far, now and then while it is
+/// copied. Returning false stops the copy, which then fails with
+/// [`GatewayError::Cancelled`].
+pub type Progress = Arc<dyn Fn(u64) -> bool + Send + Sync>;
+
+/// A change made as root with sudo, for files the login user may not touch.
+#[derive(Debug, Clone, Copy)]
+pub enum RootChange<'a> {
+    /// Refuses a `to` that is there already.
+    Rename { from: &'a str, to: &'a str },
+    /// A folder goes with everything in it.
+    Remove { path: &'a str, is_dir: bool },
+    /// A new folder, owned like the folder it is in.
+    Mkdir { path: &'a str },
+    /// A new empty file, owned like the folder it is in. Refuses a name that is taken.
+    Create { path: &'a str },
+    /// `mode` like `0o755`. With `recursive`, everything inside a folder too.
+    Chmod { path: &'a str, mode: u32, recursive: bool },
+    /// Copies a file of this computer to `remote`. A file already there keeps
+    /// its owner and mode; a new one is owned like the folder it is in.
+    Upload { local: &'a Path, remote: &'a str },
 }
 
 /// How a script run with [`SshGateway::run_script`] went.
@@ -149,6 +175,31 @@ pub trait RemoteFs: Send + Sync {
     async fn remove(&self, path: &str, is_dir: bool) -> Result<(), GatewayError>;
     async fn download(&self, remote: &str, local: &Path) -> Result<(), GatewayError>;
     async fn upload(&self, local: &Path, remote: &str) -> Result<(), GatewayError>;
+    /// [`RemoteFs::download`], telling `progress` how far it got.
+    async fn download_with(&self, remote: &str, local: &Path, progress: Progress) -> Result<(), GatewayError> {
+        let _ = progress;
+        self.download(remote, local).await
+    }
+    /// [`RemoteFs::upload`], telling `progress` how far it got.
+    async fn upload_with(&self, local: &Path, remote: &str, progress: Progress) -> Result<(), GatewayError> {
+        let _ = progress;
+        self.upload(local, remote).await
+    }
+    /// Sets a file's or folder's permissions, `mode` like `0o644`.
+    async fn chmod(&self, path: &str, mode: u32) -> Result<(), GatewayError> {
+        let _ = (path, mode);
+        Err(GatewayError::Session("permissions can't be changed here".into()))
+    }
+    /// Whether [`RemoteFs::as_root`] can work here.
+    fn has_sudo(&self) -> bool {
+        false
+    }
+    /// Makes a change as root, with sudo. `password` is the user's sudo
+    /// password, for when sudo asks for one. `progress` hears about an upload.
+    async fn as_root(&self, change: RootChange<'_>, password: Option<&str>, progress: Option<Progress>) -> Result<(), GatewayError> {
+        let _ = (change, password, progress);
+        Err(GatewayError::Session("sudo is not available here".into()))
+    }
     /// What is at `path`, following links.
     async fn stat(&self, path: &str) -> Result<RemoteEntry, GatewayError>;
     /// A file's bytes. Files over `limit` bytes are refused.

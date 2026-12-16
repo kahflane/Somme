@@ -9,6 +9,7 @@ use flutter_rust_bridge::frb;
 use parking_lot::Mutex;
 use somme_core::editor::tools::Tool;
 use somme_core::editor::{blame, jq, markdown, scratch, system_open, text};
+use somme_application::ports::RemoteFs;
 use somme_core::terminal::disk::{Disk, DiskError};
 
 use super::app::{run, ApiError};
@@ -39,11 +40,58 @@ pub async fn editor_disk(term: u64) -> Result<u64, ApiError> {
     Ok(id)
 }
 
+/// The files of a session opened on the file screen, as a number to open
+/// them with in the editor.
+pub async fn editor_files_disk(session: String) -> Result<u64, ApiError> {
+    let id = super::app::parse_id(&session)?;
+    let files = state::app()?.services.sftp.fs(id)?;
+    let disk = Disk::Remote { files, home: None };
+    let mut disks = DISKS.lock();
+    let disks = disks.get_or_insert_with(HashMap::new);
+    if let Some((id, _)) = disks.iter().find(|(_, known)| known.same(&disk)) {
+        return Ok(*id);
+    }
+    let id = NEXT_DISK.fetch_add(1, Ordering::Relaxed);
+    disks.insert(id, disk);
+    Ok(id)
+}
+
+/// File sessions the file screen closed while an editor still showed a file
+/// from them. Each closes when no editor uses it any more.
+static LINGERING: Mutex<Vec<Arc<dyn RemoteFs>>> = Mutex::new(Vec::new());
+
+fn in_use(files: &Arc<dyn RemoteFs>) -> bool {
+    DISKS.lock().as_ref().is_some_and(|disks| {
+        disks.values().any(|disk| matches!(disk, Disk::Remote { files: used, .. } if Arc::ptr_eq(used, files)))
+    })
+}
+
+/// Closes a file session the file screen is done with, or keeps it open
+/// while an editor shows a file from it.
+#[frb(ignore)]
+pub(crate) async fn linger_or_close(files: Arc<dyn RemoteFs>) {
+    if in_use(&files) {
+        LINGERING.lock().push(files);
+    } else {
+        files.close().await;
+    }
+}
+
 /// Lets go of a server once no editor shows a file from it.
 #[frb(sync)]
 pub fn editor_disk_close(disk: u64) {
     if let Some(disks) = DISKS.lock().as_mut() {
         disks.remove(&disk);
+    }
+    // A file session the file screen closed goes once nothing uses it.
+    let done: Vec<Arc<dyn RemoteFs>> = {
+        let mut lingering = LINGERING.lock();
+        let (done, keep) = lingering.drain(..).partition(|files| !in_use(files));
+        *lingering = keep;
+        done
+    };
+    for files in done {
+        somme_core::runtime::handle().spawn(async move { files.close().await });
     }
 }
 
