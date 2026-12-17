@@ -31,6 +31,10 @@ Future<String> secretValue({required String id}) => RustLib.instance.api.crateAp
 Future<int> secretsImportEnv({String? project, required List<String> envs, required String path}) =>
     RustLib.instance.api.crateApiSecretsSecretsImportEnv(project: project, envs: envs, path: path);
 
+/// Reads pasted `.env` text into a project's environments, or Everywhere.
+Future<int> secretsImportEnvText({String? project, required List<String> envs, required String text}) =>
+    RustLib.instance.api.crateApiSecretsSecretsImportEnvText(project: project, envs: envs, text: text);
+
 /// Writes a project's environment to a `.env` file only its owner can read.
 Future<void> secretsExportEnv({String? project, String? env, required String path}) =>
     RustLib.instance.api.crateApiSecretsSecretsExportEnv(project: project, env: env, path: path);

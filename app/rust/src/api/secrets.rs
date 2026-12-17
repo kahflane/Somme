@@ -143,6 +143,15 @@ pub async fn secrets_import_env(project: Option<String>, envs: Vec<String>, path
     Ok(changed(kept as u32))
 }
 
+/// Reads pasted `.env` text into a project's environments, or Everywhere.
+pub async fn secrets_import_env_text(project: Option<String>, envs: Vec<String>, text: String) -> Result<u32, ApiError> {
+    let secrets = state::app()?.services.secrets.clone();
+    let project = parse_opt_id(project)?;
+    let text = zeroize::Zeroizing::new(text);
+    let kept = run(async move { secrets.import_env(project, envs, &text).await }).await?;
+    Ok(changed(kept as u32))
+}
+
 /// Writes a project's environment to a `.env` file only its owner can read.
 pub async fn secrets_export_env(project: Option<String>, env: Option<String>, path: String) -> Result<(), ApiError> {
     let secrets = state::app()?.services.secrets.clone();
@@ -151,17 +160,33 @@ pub async fn secrets_export_env(project: Option<String>, env: Option<String>, pa
     write_private(&path, text.as_bytes()).map_err(|e| ApiError::new("failed", format!("Could not write {path}: {e}")))
 }
 
+/// Writes a new file only its owner can read, then puts it in place: an
+/// existing file's wider permissions are not kept, and a link at `path` is
+/// replaced rather than followed.
 fn write_private(path: &str, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write as _;
+    let target = std::path::Path::new(path);
+    let dir = target.parent().filter(|d| !d.as_os_str().is_empty()).unwrap_or(std::path::Path::new("."));
+    let name = target.file_name().ok_or_else(|| std::io::Error::other("no file name"))?.to_string_lossy();
+    let temp = dir.join(format!(".{name}.{}.tmp", uuid::Uuid::new_v4().simple()));
     let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
+    options.write(true).create_new(true);
     #[cfg(unix)]
     {
         use std::os::unix::fs::OpenOptionsExt as _;
         options.mode(0o600);
     }
-    let mut file = options.open(path)?;
-    file.write_all(bytes)
+    let written = options.open(&temp).and_then(|mut file| {
+        file.write_all(bytes)?;
+        file.sync_all()
+    });
+    match written.and_then(|()| std::fs::rename(&temp, target)) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&temp);
+            Err(e)
+        }
+    }
 }
 
 /// Loads a project's environment into a terminal, unseen, with the secrets
