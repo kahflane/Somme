@@ -7,6 +7,7 @@ import '../../src/rust/api/notes.dart' as rs;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/pressable.dart';
+import 'note_editor.dart';
 import 'note_text.dart';
 import 'notes_model.dart';
 
@@ -211,11 +212,11 @@ String noteDay(int at) {
   return then.year == now.year ? '${then.day} ${months[then.month - 1]}' : '${then.day} ${months[then.month - 1]} ${then.year}';
 }
 
-/// One note on the Notes page: its title, text and where it shows.
+/// One note on the Notes page: its text, typed straight in, and where it
+/// shows.
 class NoteCard extends StatefulWidget {
-  const NoteCard({super.key, required this.note, required this.onOpen, required this.onMore, required this.onRun});
+  const NoteCard({super.key, required this.note, required this.onMore, required this.onRun});
   final rs.NoteDto note;
-  final VoidCallback onOpen;
   final void Function(BuildContext anchor) onMore;
   final ValueChanged<String> onRun;
 
@@ -225,6 +226,7 @@ class NoteCard extends StatefulWidget {
 
 class _NoteCardState extends State<NoteCard> {
   bool _hover = false;
+  final _editor = GlobalKey<NoteEditorState>();
 
   @override
   Widget build(BuildContext context) {
@@ -239,7 +241,7 @@ class _NoteCardState extends State<NoteCard> {
       onExit: (_) => setState(() => _hover = false),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onOpen,
+        onTap: () => _editor.currentState?.edit(),
         child: AnimatedContainer(
           duration: Motion.fast,
           curve: Motion.smooth,
@@ -255,19 +257,11 @@ class _NoteCardState extends State<NoteCard> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  // A note without a title starts with its text: the
-                  // corner's buttons sit over its first line's end.
-                  if (title.isNotEmpty) ...[
-                    Padding(
-                      padding: const EdgeInsets.only(top: 3, right: 64),
-                      child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.title),
-                    ),
-                    const SizedBox(height: 7),
-                  ] else
-                    const SizedBox(height: 3),
+                  // The corner's buttons sit over the first line's end.
+                  const SizedBox(height: 3),
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: NoteBody(note: note, onRun: widget.onRun, maxBlocks: 12),
+                    child: NoteEditor(key: _editor, note: note, onRun: widget.onRun, maxBlocks: 12),
                   ),
                   const SizedBox(height: 8),
                   Padding(
@@ -296,7 +290,7 @@ class _NoteCardState extends State<NoteCard> {
               Positioned(
                 top: 0,
                 right: 0,
-                child: _hover
+                child: _hover && note.id.isNotEmpty
                     ? Container(
                         decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(7)),
                         child: Row(

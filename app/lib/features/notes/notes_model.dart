@@ -53,8 +53,60 @@ class StickyNotes extends ChangeNotifier {
     return null;
   }
 
-  /// Saves a note, and shows it saved at once. Returns it as saved.
-  Future<rs.NoteDto?> save(rs.NoteDto note) async {
+  /// A new note, not kept until it has text. It floats over the window,
+  /// and is first on the Notes page.
+  rs.NoteDto? draft;
+  String _draftKey = '';
+  int _drafts = 0;
+
+  /// What each new note was saved as, by id: its paper keeps the key it
+  /// had, so the caret stays in it.
+  final Map<String, String> _keys = {};
+
+  /// The paper that takes the caret when it shows, by [paperKey].
+  String? _focus;
+
+  /// The key a note's paper is drawn under.
+  String paperKey(rs.NoteDto n) => n.id.isEmpty ? _draftKey : (_keys[n.id] ?? n.id);
+
+  /// True once, for the paper that should take the caret now.
+  bool takeFocus(String key) {
+    if (_focus != key) return false;
+    _focus = null;
+    return true;
+  }
+
+  /// A new note with the caret in it, as Windows' Sticky Notes makes one.
+  /// An empty new note on screen is used again.
+  void create({String body = '', bool floating = true}) {
+    final d = draft;
+    if (d != null && body.isEmpty && d.body.isEmpty) {
+      draft = d.copyWith(floating: floating || d.floating);
+    } else {
+      _draftKey = 'new ${++_drafts}';
+      draft = newNote(body: body, floating: floating, color: 'yellow');
+    }
+    _focus = _draftKey;
+    notifyListeners();
+  }
+
+  /// Changes the new note before it is kept: its colour.
+  void setDraft(rs.NoteDto note) {
+    if (draft == null) return;
+    draft = note;
+    notifyListeners();
+  }
+
+  /// Puts the new note away, unkept.
+  void drop() {
+    if (draft == null) return;
+    draft = null;
+    notifyListeners();
+  }
+
+  /// Saves a note, and shows it saved at once. Returns it as saved. A new
+  /// note's [draftKey] stays its paper's key.
+  Future<rs.NoteDto?> save(rs.NoteDto note, {String? draftKey}) async {
     _round++;
     final at = all.indexWhere((n) => n.id == note.id);
     if (note.id.isNotEmpty && at >= 0) {
@@ -63,6 +115,10 @@ class StickyNotes extends ChangeNotifier {
     }
     try {
       final saved = await rs.noteSave(note: note);
+      if (draftKey != null && note.id.isEmpty) {
+        _keys[saved.id] = draftKey;
+        if (_draftKey == draftKey) draft = null;
+      }
       final now = all.indexWhere((n) => n.id == saved.id);
       all = now >= 0 ? ([...all]..[now] = saved) : [saved, ...all];
       notifyListeners();

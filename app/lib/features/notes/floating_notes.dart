@@ -1,12 +1,17 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/notes.dart' as rs;
 import '../../theme/tokens.dart';
+import '../../shell/app_shell.dart' show confirm;
 import '../../widgets/controls.dart';
+import '../../widgets/menu.dart';
 import '../terminal/term_controller.dart';
 import 'note_card.dart';
+import 'note_editor.dart';
 import 'note_sheet.dart';
 import 'note_text.dart';
 import 'notes_model.dart';
@@ -82,15 +87,17 @@ class _FloatingNotesState extends State<FloatingNotes> {
     return ListenableBuilder(
       listenable: Listenable.merge([stickies, core.library]),
       builder: (context, _) {
-        // Over tabs only: a page has the whole window.
-        if (core.work.active == null) return const SizedBox.shrink();
+        // Over every tab and page, as Windows' notes stay on screen; the
+        // Notes page has them as cards.
+        if (core.work.active == null && core.work.section == Section.notes) return const SizedBox.shrink();
         final place = core.work.termTab == null ? null : _place;
         final here = stickies.at(place);
-        final floating = stickies.floating;
+        final draft = stickies.draft;
+        final floating = [if (draft != null && draft.floating) draft, ...stickies.floating];
         if (here.isEmpty && floating.isEmpty) return const SizedBox.shrink();
         final stacked = [
           for (final n in floating)
-            if (!_moved.containsKey(n.id)) n,
+            if (!_moved.containsKey(stickies.paperKey(n))) n,
         ];
         return LayoutBuilder(
           builder: (context, box) => Stack(
@@ -120,9 +127,13 @@ class _FloatingNotesState extends State<FloatingNotes> {
                           ),
                         for (final n in stacked)
                           Padding(
-                            key: ValueKey('float ${n.id}'),
+                            key: ValueKey('float ${stickies.paperKey(n)}'),
                             padding: const EdgeInsets.only(bottom: 8),
-                            child: _FloatNote(note: n, onMove: (d, from) => setState(() => _moved[n.id] = _clamp(_spot(from) - Offset(d.dx, -d.dy), box))),
+                            child: _FloatNote(
+                              note: n,
+                              place: place,
+                              onMove: (d, from) => setState(() => _moved[stickies.paperKey(n)] = _clamp(_spot(from) - Offset(d.dx, -d.dy), box)),
+                            ),
                           ),
                       ],
                     ),
@@ -130,12 +141,16 @@ class _FloatingNotesState extends State<FloatingNotes> {
                 ),
               ),
               for (final n in floating)
-                if (_moved[n.id] case final at?)
+                if (_moved[stickies.paperKey(n)] case final at?)
                   Positioned(
-                    key: ValueKey('moved ${n.id}'),
+                    key: ValueKey('moved ${stickies.paperKey(n)}'),
                     top: at.dy,
                     right: at.dx,
-                    child: _FloatNote(note: n, onMove: (d, _) => setState(() => _moved[n.id] = _clamp(at - Offset(d.dx, -d.dy), box))),
+                    child: _FloatNote(
+                      note: n,
+                      place: place,
+                      onMove: (d, _) => setState(() => _moved[stickies.paperKey(n)] = _clamp(at - Offset(d.dx, -d.dy), box)),
+                    ),
                   ),
             ],
           ),
@@ -169,7 +184,8 @@ class _Panel extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = context.tk;
     final (fill, rim) = notePaper(t, note.color);
-    return Container(
+    return TextFieldTapRegion(
+      child: Container(
       width: 300,
       decoration: BoxDecoration(
         // Over a terminal the paper must hide what is under it.
@@ -196,18 +212,91 @@ class _Panel extends StatelessWidget {
           ),
         ],
       ),
+      ),
     );
   }
 }
 
-/// A floating note: moved by its bar, folded to its title, and its Run
-/// buttons run in the terminal in front.
-class _FloatNote extends StatelessWidget {
-  const _FloatNote({required this.note, required this.onMove});
+/// A floating note, as on Windows: typed straight in, + makes another,
+/// moved by its bar, folded to its first line, and its Run buttons run in
+/// the terminal in front.
+class _FloatNote extends StatefulWidget {
+  const _FloatNote({required this.note, required this.place, required this.onMove});
   final rs.NoteDto note;
+
+  /// Where the terminal in front is, for "Show Only Here".
+  final NotePlace? place;
 
   /// The bar was dragged this far, from here.
   final void Function(Offset delta, BuildContext from) onMove;
+
+  @override
+  State<_FloatNote> createState() => _FloatNoteState();
+}
+
+class _FloatNoteState extends State<_FloatNote> {
+  final _editor = GlobalKey<NoteEditorState>();
+
+  rs.NoteDto get note => widget.note;
+
+  /// What is typed, kept first.
+  Future<rs.NoteDto> _kept() async => await _editor.currentState?.flush() ?? note;
+
+  /// Shuts it: a new note never typed in goes, a kept one stays in Notes.
+  Future<void> _close() async {
+    final now = await _kept();
+    if (now.id.isEmpty) {
+      stickies.drop();
+      return;
+    }
+    await stickies.save(now.copyWith(floating: false));
+    core.notes.show('Closed. It is in Notes.');
+  }
+
+  Future<void> _delete() async {
+    final now = await _kept();
+    if (now.id.isEmpty) {
+      stickies.drop();
+      return;
+    }
+    if (!mounted) return;
+    if (!await confirm(context, title: 'Delete "${now.line}"?', text: 'It goes from every computer you use Somme on. This cannot be undone.', action: 'Delete')) {
+      return;
+    }
+    await stickies.delete(now.id);
+  }
+
+  Future<void> _showHere(NotePlace place) async {
+    final now = await _kept();
+    if (now.id.isEmpty) return;
+    await stickies.save(now.copyWith(floating: false, hosts: [?place.hostId], folder: () => place.folder));
+    core.notes.show('It shows on ${place.label} now');
+  }
+
+  void _more(BuildContext anchor) {
+    final place = widget.place;
+    final kept = note.id.isNotEmpty;
+    showPopMenuBelow(
+      anchor,
+      alignRight: true,
+      width: 240,
+      items: [
+        if (place != null && kept) MenuEntry('Show Only on ${place.label}', icon: place.hostId != null ? LucideIcons300.server : LucideIcons300.folder, onTap: () => _showHere(place)),
+        if (kept)
+          MenuEntry(
+            'More Options…',
+            icon: LucideIcons300.slidersHorizontal,
+            onTap: () async {
+              final now = await _kept();
+              if (mounted) unawaited(openNote(context, note: now));
+            },
+          ),
+        MenuEntry('All Notes', icon: LucideIcons300.stickyNote, onTap: () => core.work.go(Section.notes)),
+        MenuEntry.divider,
+        MenuEntry('Delete Note', icon: LucideIcons300.trash2, danger: true, onTap: _delete),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -216,44 +305,43 @@ class _FloatNote extends StatelessWidget {
     return _Panel(
       note: note,
       bar: GestureDetector(
-        onPanUpdate: (d) => onMove(d.delta, context),
+        onPanUpdate: (d) => widget.onMove(d.delta, context),
         child: MouseRegion(
           cursor: SystemMouseCursors.grab,
           child: Container(
-            height: 34,
-            padding: const EdgeInsets.only(left: 12, right: 4),
+            height: 32,
+            padding: const EdgeInsets.symmetric(horizontal: 4),
             color: const Color(0x00000000),
             child: Row(
               children: [
+                WIconButton(icon: LucideIcons300.plus, label: 'New Note ($quickNoteLabel)', size: 24, iconSize: 14, onTap: () => stickies.create()),
+                const SizedBox(width: 4),
                 Expanded(
-                  child: Text(note.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.label),
+                  child: note.folded ? Text(note.line, maxLines: 1, overflow: TextOverflow.ellipsis, style: t.label) : const SizedBox.shrink(),
                 ),
                 if (checks > 0)
                   Padding(
                     padding: const EdgeInsets.only(right: 4),
                     child: Text('$done of $checks', style: t.caption),
                   ),
-                WIconButton(
-                  icon: note.folded ? LucideIcons300.chevronDown : LucideIcons300.chevronUp,
-                  label: note.folded ? 'Unfold' : 'Fold',
-                  size: 24,
-                  iconSize: 13,
-                  onTap: () => stickies.save(note.copyWith(folded: !note.folded)),
+                if (note.id.isNotEmpty)
+                  WIconButton(
+                    icon: note.folded ? LucideIcons300.chevronDown : LucideIcons300.chevronUp,
+                    label: note.folded ? 'Unfold' : 'Fold',
+                    size: 24,
+                    iconSize: 13,
+                    onTap: () async => stickies.save((await _kept()).copyWith(folded: !note.folded)),
+                  ),
+                Builder(
+                  builder: (context) => WIconButton(icon: LucideIcons300.ellipsis, label: 'More', size: 24, iconSize: 13, onTap: () => _more(context)),
                 ),
-                WIconButton(
-                  icon: LucideIcons300.pencil,
-                  label: 'Edit Note',
-                  size: 24,
-                  iconSize: 13,
-                  onTap: () => openNote(context, note: note),
-                ),
-                WIconButton(icon: LucideIcons300.x, label: 'Stop Floating', size: 24, iconSize: 13, onTap: () => stickies.save(note.copyWith(floating: false))),
+                WIconButton(icon: LucideIcons300.x, label: 'Close Note', size: 24, iconSize: 13, onTap: _close),
               ],
             ),
           ),
         ),
       ),
-      child: note.folded || note.body.trim().isEmpty ? null : NoteBody(note: note, onRun: runFromNote),
+      child: note.folded ? null : NoteEditor(key: _editor, note: note, onRun: runFromNote),
     );
   }
 }
@@ -299,23 +387,7 @@ class _PlaceNote extends StatelessWidget {
           ],
         ),
       ),
-      child: !open
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                NoteBody(note: note, onRun: runFromNote),
-                const SizedBox(height: 6),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: WButton(
-                    label: 'Edit Note',
-                    height: 24,
-                    onTap: () => openNote(context, note: note),
-                  ),
-                ),
-              ],
-            ),
+      child: !open ? null : NoteEditor(key: ValueKey('place ${note.id}'), note: note, onRun: runFromNote),
     );
   }
 }

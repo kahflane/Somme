@@ -1558,7 +1558,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
             'Add to New Note',
             icon: LucideIcons300.stickyNote,
             hint: quickNoteLabel,
-            onTap: () => openNote(context, quote: rs.termSelectionText(id: id), place: stickies.placeOf(term)),
+            onTap: () => quickNote(quote: rs.termSelectionText(id: id)),
           ),
           // The notes in sight here: floating, or on this server or folder.
           for (final note in stickies.near(stickies.placeOf(term)).take(3))

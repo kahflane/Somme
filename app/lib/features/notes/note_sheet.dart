@@ -11,9 +11,9 @@ import '../../src/rust/api/terminal.dart' as term;
 import '../../theme/tokens.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/menu.dart';
-import '../../widgets/pressable.dart';
 import '../library/common.dart';
 import 'note_card.dart';
+import 'note_editor.dart';
 import 'note_text.dart';
 import 'notes_model.dart';
 
@@ -26,14 +26,13 @@ Future<void> openNote(BuildContext context, {rs.NoteDto? note, String? quote, No
   builder: (_) => NoteSheet(note: note, quote: quote, place: place, floating: floating),
 );
 
-/// A new note from anywhere: with the text picked in the terminal in
-/// front, and showing where that terminal is.
-void quickNote() {
-  final context = navKey.currentContext;
-  if (context == null) return;
+/// A new note from anywhere, as on Windows: a blank note on screen with
+/// the caret in it. Text picked in the terminal in front goes in it, under
+/// a line to type about it.
+void quickNote({String? quote}) {
   final pane = core.work.pane;
-  final picked = pane == null ? null : term.termSelectionText(id: pane.id);
-  unawaited(openNote(context, quote: picked, place: pane == null ? null : stickies.placeOf(pane)));
+  final picked = (quote ?? (pane == null ? null : term.termSelectionText(id: pane.id)))?.trimRight() ?? '';
+  stickies.create(body: picked.isEmpty ? '' : '\n${withQuote('', picked)}');
 }
 
 class NoteSheet extends StatefulWidget {
@@ -167,7 +166,7 @@ class _NoteSheetState extends State<NoteSheet> with SheetWork {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                for (final c in ['', ...noteColors]) _Swatch(color: c, on: _color == c, onTap: () => setState(() => _color = c)),
+                for (final c in ['', ...noteColors]) NoteSwatch(color: c, on: _color == c, onTap: () => setState(() => _color = c)),
               ],
             ),
           ),
@@ -219,40 +218,6 @@ class _Chip extends StatelessWidget {
           Text(label, style: t.small.copyWith(color: t.tx)),
           WIconButton(icon: LucideIcons300.x, label: 'Remove $label', size: 24, iconSize: 11, onTap: onRemove),
         ],
-      ),
-    );
-  }
-}
-
-class _Swatch extends StatelessWidget {
-  const _Swatch({required this.color, required this.on, required this.onTap});
-  final String color;
-  final bool on;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final t = context.tk;
-    final plain = color.isEmpty;
-    return Pressable(
-      radius: 12,
-      label: plain ? 'No colour' : color,
-      selected: on,
-      onTap: onTap,
-      builder: (context, s) => Padding(
-        padding: const EdgeInsets.all(3),
-        child: AnimatedContainer(
-          duration: Motion.fast,
-          curve: Motion.smooth,
-          width: 18,
-          height: 18,
-          decoration: BoxDecoration(
-            color: plain ? t.card : noteColor(t, color),
-            shape: BoxShape.circle,
-            border: Border.all(color: on ? t.tx : (plain ? t.line2 : t.line), width: on ? 2 : 1),
-          ),
-          child: plain ? Icon(LucideIcons300.ban, size: 10, color: t.t3) : null,
-        ),
       ),
     );
   }

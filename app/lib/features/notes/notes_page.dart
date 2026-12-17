@@ -74,7 +74,22 @@ class _NotesPageState extends State<NotesPage> {
     super.dispose();
   }
 
-  void _new() => openNote(context, floating: _view == _View.floating);
+  /// A blank card first on the page, with the caret in it.
+  void _new() {
+    _search.clear();
+    if (_view != _View.floating && _view != _View.all) setState(() => _view = _View.all);
+    stickies.create(floating: _view == _View.floating);
+  }
+
+  @override
+  void deactivate() {
+    // A new note never typed in goes with the page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final d = stickies.draft;
+      if (d != null && !d.floating && core.work.section != Section.notes) stickies.drop();
+    });
+    super.deactivate();
+  }
 
   Future<void> _delete(rs.NoteDto n) async {
     if (!await confirm(context, title: 'Delete "${n.line}"?', text: 'It goes from every computer you use Somme on. This cannot be undone.', action: 'Delete')) {
@@ -89,8 +104,8 @@ class _NotesPageState extends State<NotesPage> {
     width: 220,
     items: [
       MenuEntry(
-        'Edit…',
-        icon: LucideIcons300.pencil,
+        'More Options…',
+        icon: LucideIcons300.slidersHorizontal,
         onTap: () => openNote(context, note: n),
       ),
       if (!n.archived) ...[
@@ -121,10 +136,15 @@ class _NotesPageState extends State<NotesPage> {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: Listenable.merge([stickies, core.library, _asList]),
+      listenable: Listenable.merge([stickies, core.library, _asList, core.work]),
       builder: (context, _) {
         final q = _search.text.trim().toLowerCase();
+        // The page stays built under the tabs: the new note is drawn here
+        // only while the page is in sight, else it floats.
+        final inSight = core.work.active == null && core.work.section == Section.notes;
+        final draft = inSight ? stickies.draft : null;
         final notes = [
+          if (draft != null && (_view == _View.all || _view == _View.floating)) draft,
           for (final n in _view.of(stickies))
             if (_matches(n, q)) n,
         ];
@@ -233,11 +253,10 @@ class _NotesPageState extends State<NotesPage> {
           children: [
             for (final n in list)
               SizedBox(
-                key: ValueKey(n.id),
+                key: ValueKey(stickies.paperKey(n)),
                 width: cardWidth,
                 child: NoteCard(
                   note: n,
-                  onOpen: () => openNote(context, note: n),
                   onMore: (anchor) => _more(anchor, n),
                   onRun: core.work.runInLast,
                 ),
