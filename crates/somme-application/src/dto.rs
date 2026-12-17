@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use somme_domain::{Group, Host, Id, Identity, KnownHost, PortForward, Snippet, SshKey};
+use somme_domain::{Group, Host, Id, Identity, KnownHost, Note, PortForward, Snippet, SshKey};
 
 use crate::ports::{KeyboardPrompt, PromptAnswer, PromptKind, RemoteEntry, SyncState};
 
@@ -242,6 +242,57 @@ pub struct SnippetInput {
     pub id: Option<Id>,
     pub label: String,
     pub script: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteView {
+    pub id: Id,
+    pub title: String,
+    pub body: String,
+    pub color: String,
+    pub pinned: bool,
+    pub floating: bool,
+    pub folded: bool,
+    pub archived: bool,
+    pub hosts: Vec<Id>,
+    pub folder: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+impl From<Note> for NoteView {
+    fn from(n: Note) -> Self {
+        Self {
+            id: n.id,
+            title: n.title,
+            body: n.body,
+            color: n.color,
+            pinned: n.pinned,
+            floating: n.floating,
+            folded: n.folded,
+            archived: n.archived,
+            hosts: n.hosts,
+            folder: n.folder,
+            created_at: n.created_at,
+            updated_at: n.updated_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteInput {
+    pub id: Option<Id>,
+    pub title: String,
+    pub body: String,
+    pub color: String,
+    pub pinned: bool,
+    pub floating: bool,
+    pub folded: bool,
+    pub archived: bool,
+    pub hosts: Vec<Id>,
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

@@ -21,6 +21,7 @@ import 'api/files.dart';
 import 'api/git.dart';
 import 'api/github.dart';
 import 'api/lsp.dart';
+import 'api/notes.dart';
 import 'api/open_with.dart';
 import 'api/search.dart';
 import 'api/settings.dart';
@@ -265,6 +266,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MdImage dco_decode_box_autoadd_md_image(dynamic raw);
+
+  @protected
+  NoteDto dco_decode_box_autoadd_note_dto(dynamic raw);
 
   @protected
   PickAsk dco_decode_box_autoadd_pick_ask(dynamic raw);
@@ -684,6 +688,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MdBlock> dco_decode_list_md_block(dynamic raw);
 
   @protected
+  List<NoteDto> dco_decode_list_note_dto(dynamic raw);
+
+  @protected
   List<OpenEntry> dco_decode_list_open_entry(dynamic raw);
 
   @protected
@@ -799,6 +806,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MouseKind dco_decode_mouse_kind(dynamic raw);
+
+  @protected
+  NoteDto dco_decode_note_dto(dynamic raw);
 
   @protected
   OpenEntry dco_decode_open_entry(dynamic raw);
@@ -1287,6 +1297,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MdImage sse_decode_box_autoadd_md_image(SseDeserializer deserializer);
 
   @protected
+  NoteDto sse_decode_box_autoadd_note_dto(SseDeserializer deserializer);
+
+  @protected
   PickAsk sse_decode_box_autoadd_pick_ask(SseDeserializer deserializer);
 
   @protected
@@ -1704,6 +1717,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<MdBlock> sse_decode_list_md_block(SseDeserializer deserializer);
 
   @protected
+  List<NoteDto> sse_decode_list_note_dto(SseDeserializer deserializer);
+
+  @protected
   List<OpenEntry> sse_decode_list_open_entry(SseDeserializer deserializer);
 
   @protected
@@ -1819,6 +1835,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   MouseKind sse_decode_mouse_kind(SseDeserializer deserializer);
+
+  @protected
+  NoteDto sse_decode_note_dto(SseDeserializer deserializer);
 
   @protected
   OpenEntry sse_decode_open_entry(SseDeserializer deserializer);
@@ -2307,6 +2326,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_md_image(MdImage self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_note_dto(NoteDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_pick_ask(PickAsk self, SseSerializer serializer);
 
   @protected
@@ -2724,6 +2746,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_md_block(List<MdBlock> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_note_dto(List<NoteDto> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_open_entry(List<OpenEntry> self, SseSerializer serializer);
 
   @protected
@@ -2839,6 +2864,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_mouse_kind(MouseKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_note_dto(NoteDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_open_entry(OpenEntry self, SseSerializer serializer);

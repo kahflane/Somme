@@ -12,6 +12,7 @@ pub mod editor;
 pub mod git;
 pub mod github;
 pub mod lsp;
+pub mod notes;
 pub mod search;
 pub mod files;
 pub mod settings;

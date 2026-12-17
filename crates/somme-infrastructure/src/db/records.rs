@@ -1,5 +1,5 @@
 use somme_domain::{
-    Automation, Group, Host, Id, Identity, KnownHost, PortForward, Protocol, RepositoryError, Sealed, Snippet, SshKey,
+    Automation, Group, Host, Id, Identity, KnownHost, Note, PortForward, Protocol, RepositoryError, Sealed, Snippet, SshKey,
 };
 use turso::{Row, Value};
 
@@ -354,6 +354,62 @@ impl SqlEntity for Snippet {
             script: r.text(2)?,
             created_at: r.int(3)?,
             updated_at: r.int(4)?,
+        })
+    }
+}
+
+impl SqlEntity for Note {
+    const TABLE: &'static str = "notes";
+    const COLUMNS: &'static [&'static str] = &[
+        "id",
+        "title",
+        "body",
+        "color",
+        "pinned",
+        "floating",
+        "folded",
+        "archived",
+        "hosts",
+        "folder",
+        "created_at",
+        "updated_at",
+    ];
+
+    fn id(&self) -> Id {
+        self.id
+    }
+
+    fn values(&self) -> Vec<Value> {
+        vec![
+            id(self.id),
+            text(&self.title),
+            text(&self.body),
+            text(&self.color),
+            int(self.pinned),
+            int(self.floating),
+            int(self.folded),
+            int(self.archived),
+            text(&serde_json::to_string(&self.hosts).unwrap_or_else(|_| "[]".into())),
+            opt_text(self.folder.as_deref()),
+            int(self.created_at),
+            int(self.updated_at),
+        ]
+    }
+
+    fn from_row(r: &RowReader<'_>) -> Result<Self, RepositoryError> {
+        Ok(Self {
+            id: r.id(0)?,
+            title: r.text(1)?,
+            body: r.text(2)?,
+            color: r.text(3)?,
+            pinned: r.int(4)? != 0,
+            floating: r.int(5)? != 0,
+            folded: r.int(6)? != 0,
+            archived: r.int(7)? != 0,
+            hosts: serde_json::from_str(&r.text(8)?).unwrap_or_default(),
+            folder: r.opt_text(9)?,
+            created_at: r.int(10)?,
+            updated_at: r.int(11)?,
         })
     }
 }

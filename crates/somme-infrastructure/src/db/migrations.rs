@@ -11,6 +11,7 @@ pub const DATA_TABLES: &[&str] = &[
     "known_hosts",
     "preferences",
     "automations",
+    "notes",
 ];
 
 const VAULT_TABLES: &[&str] = &[
@@ -68,6 +69,20 @@ CREATE TABLE IF NOT EXISTS snippets (
     id TEXT PRIMARY KEY NOT NULL,
     label TEXT NOT NULL,
     script TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS notes (
+    id TEXT PRIMARY KEY NOT NULL,
+    title TEXT NOT NULL,
+    body TEXT NOT NULL,
+    color TEXT NOT NULL DEFAULT '',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    floating INTEGER NOT NULL DEFAULT 0,
+    folded INTEGER NOT NULL DEFAULT 0,
+    archived INTEGER NOT NULL DEFAULT 0,
+    hosts TEXT NOT NULL DEFAULT '[]',
+    folder TEXT,
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
 );

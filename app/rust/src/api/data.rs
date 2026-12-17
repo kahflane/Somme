@@ -15,7 +15,7 @@ use crate::state;
 
 /// Says saved things changed, so the app reads its lists again. The core
 /// itself only says so when a change comes in from another device.
-fn changed<T>(value: T) -> T {
+pub(crate) fn changed<T>(value: T) -> T {
     state::events().send(AppEvent::DataChanged);
     value
 }

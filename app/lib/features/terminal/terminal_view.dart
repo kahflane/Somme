@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../notes/note_sheet.dart';
+import '../notes/notes_model.dart';
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
 import '../../src/rust/api/terminal.dart' as rs;
@@ -1550,6 +1552,21 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
           hint: os.shortcutLabel('A', shift: !os.isMac),
           onTap: _selectAll,
         ),
+        if (hasSelection) ...[
+          MenuEntry.divider,
+          MenuEntry(
+            'Add to New Note',
+            icon: LucideIcons300.stickyNote,
+            hint: quickNoteLabel,
+            onTap: () => openNote(context, quote: rs.termSelectionText(id: id), place: stickies.placeOf(term)),
+          ),
+          // The notes in sight here: floating, or on this server or folder.
+          for (final note in stickies.near(stickies.placeOf(term)).take(3))
+            MenuEntry('Add to "${note.line}"', onTap: () {
+              final picked = rs.termSelectionText(id: id);
+              if (picked != null) stickies.addQuote(note, picked);
+            }),
+        ],
         if (b != null && !b.startup) ...[
           MenuEntry.divider,
           MenuEntry('Copy command', onTap: () => _copyText(b.command, 'Command copied')),
