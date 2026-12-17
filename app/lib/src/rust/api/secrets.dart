@@ -40,9 +40,9 @@ Future<void> secretsExportEnv({String? project, String? env, required String pat
     RustLib.instance.api.crateApiSecretsSecretsExportEnv(project: project, env: env, path: path);
 
 /// Loads a project's environment into a terminal, unseen, with the secrets
-/// kept Everywhere. Returns the names loaded.
-Future<List<String>> termLoadSecrets({required int id, String? project, String? env, required String label}) =>
-    RustLib.instance.api.crateApiSecretsTermLoadSecrets(id: id, project: project, env: env, label: label);
+/// kept Everywhere, all but the names in `skip`. Returns the names loaded.
+Future<List<String>> termLoadSecrets({required int id, String? project, String? env, required String label, required List<String> skip}) =>
+    RustLib.instance.api.crateApiSecretsTermLoadSecrets(id: id, project: project, env: env, label: label, skip: skip);
 
 /// Takes the loaded secrets out of a terminal's shell.
 void termUnloadSecrets({required int id}) => RustLib.instance.api.crateApiSecretsTermUnloadSecrets(id: id);
@@ -50,8 +50,12 @@ void termUnloadSecrets({required int id}) => RustLib.instance.api.crateApiSecret
 /// The secrets loaded into a terminal, if any.
 LoadedSecretsDto? termLoadedSecrets({required int id}) => RustLib.instance.api.crateApiSecretsTermLoadedSecrets(id: id);
 
-/// A token in pasted text that looks worth keeping as a secret.
-SpottedDto? secretSpot({required String text}) => RustLib.instance.api.crateApiSecretsSecretSpot(text: text);
+/// A token in pasted text that looks worth keeping as a secret: none when
+/// the vault is shut, or the token is kept already.
+Future<SpottedDto?> secretSpot({required String text}) => RustLib.instance.api.crateApiSecretsSecretSpot(text: text);
+
+/// The names of the secrets loaded into each terminal, by terminal id.
+List<LoadedSecretsDto> termsLoadedSecrets({required List<int> ids}) => RustLib.instance.api.crateApiSecretsTermsLoadedSecrets(ids: ids);
 
 /// Secrets loaded into a terminal.
 class LoadedSecretsDto {

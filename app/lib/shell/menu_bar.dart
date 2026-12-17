@@ -336,6 +336,7 @@ class AppMenuBar extends StatelessWidget {
                     item('Known Hosts', when(open, () => go(Section.knownHosts))),
                     item('Automations', when(open, () => go(Section.automations)), key: cmd(LogicalKeyboardKey.digit3, alt: true)),
                     item('Notes', when(open, () => go(Section.notes)), key: cmd(LogicalKeyboardKey.digit4, alt: true)),
+                    item('Secrets', when(open, () => go(Section.secrets)), key: cmd(LogicalKeyboardKey.digit5, alt: true)),
                   ],
                 ),
                 PlatformMenuItemGroup(

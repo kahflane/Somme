@@ -23,6 +23,7 @@ import '../features/terminal/term_tab.dart';
 import '../features/update/update.dart';
 import '../features/voice/voice.dart';
 import '../features/notes/notes_model.dart';
+import '../features/secrets/secrets_model.dart';
 import '../platform/native.dart';
 import '../platform/open_with.dart';
 import '../platform/open_with_ask.dart';
@@ -130,6 +131,8 @@ class Core {
     unawaited(library.reload());
     // Notes are not secret either, and float over terminals.
     unawaited(stickies.reload());
+    // Secrets read once the vault opens, and go when it shuts.
+    secretStore.start();
     unawaited(pullSettings());
     HardwareKeyboard.instance.addHandler((_) {
       touched();
@@ -171,6 +174,7 @@ class Core {
         vault.recheck();
         library.reload();
         stickies.reload();
+        secretStore.reload();
         // Settings can arrive from another device too.
         unawaited(pullSettings());
         // So can other computers. Writes this one only when it is missing.
@@ -555,7 +559,7 @@ class Library extends ChangeNotifier {
 // ---------------------------------------------------------------- pages and tabs
 
 /// The pages in the sidebar.
-enum Section { hosts, files, keychain, forwards, snippets, knownHosts, computers, automations, notes, settings }
+enum Section { hosts, files, keychain, forwards, snippets, knownHosts, computers, automations, notes, secrets, settings }
 
 class Workspace extends ChangeNotifier {
   Section section = Section.hosts;

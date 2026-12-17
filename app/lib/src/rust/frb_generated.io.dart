@@ -537,6 +537,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto dco_decode_link_dto(dynamic raw);
 
   @protected
+  List<int> dco_decode_list_CastedPrimitive_u_64(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -679,6 +682,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Lane> dco_decode_list_lane(dynamic raw);
+
+  @protected
+  List<LoadedSecretsDto> dco_decode_list_loaded_secrets_dto(dynamic raw);
 
   @protected
   List<LogDto> dco_decode_list_log_dto(dynamic raw);
@@ -1605,6 +1611,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto sse_decode_link_dto(SseDeserializer deserializer);
 
   @protected
+  List<int> sse_decode_list_CastedPrimitive_u_64(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -1747,6 +1756,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<Lane> sse_decode_list_lane(SseDeserializer deserializer);
+
+  @protected
+  List<LoadedSecretsDto> sse_decode_list_loaded_secrets_dto(SseDeserializer deserializer);
 
   @protected
   List<LogDto> sse_decode_list_log_dto(SseDeserializer deserializer);
@@ -2673,6 +2685,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_link_dto(LinkDto self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_CastedPrimitive_u_64(List<int> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -2815,6 +2830,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_lane(List<Lane> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_loaded_secrets_dto(List<LoadedSecretsDto> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_log_dto(List<LogDto> self, SseSerializer serializer);

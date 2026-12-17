@@ -190,13 +190,20 @@ fn write_private(path: &str, bytes: &[u8]) -> std::io::Result<()> {
 }
 
 /// Loads a project's environment into a terminal, unseen, with the secrets
-/// kept Everywhere. Returns the names loaded.
-pub async fn term_load_secrets(id: u64, project: Option<String>, env: Option<String>, label: String) -> Result<Vec<String>, ApiError> {
+/// kept Everywhere, all but the names in `skip`. Returns the names loaded.
+pub async fn term_load_secrets(
+    id: u64,
+    project: Option<String>,
+    env: Option<String>,
+    label: String,
+    skip: Vec<String>,
+) -> Result<Vec<String>, ApiError> {
     let app = state::app()?;
     let session = app.terminal(id).ok_or_else(|| ApiError::new("failed", "This terminal has ended."))?;
     let secrets = app.services.secrets.clone();
     let project = parse_opt_id(project)?;
-    let pairs = run(async move { secrets.values_for(project, env.as_deref()).await }).await?;
+    let mut pairs = run(async move { secrets.values_for(project, env.as_deref()).await }).await?;
+    pairs.retain(|(name, _)| !skip.contains(name));
     if pairs.is_empty() {
         return Err(ApiError::new("validation", "There are no secrets there yet."));
     }
@@ -218,8 +225,24 @@ pub fn term_loaded_secrets(id: u64) -> Option<LoadedSecretsDto> {
     session.look(|state| state.secrets.clone()).map(|s| LoadedSecretsDto { label: s.label, names: s.names })
 }
 
-/// A token in pasted text that looks worth keeping as a secret.
+/// A token in pasted text that looks worth keeping as a secret: none when
+/// the vault is shut, or the token is kept already.
+pub async fn secret_spot(text: String) -> Option<SpottedDto> {
+    let found = somme_ai::clean::spot(&text)?;
+    let app = state::app().ok()?;
+    if !app.services.vault.is_unlocked() {
+        return None;
+    }
+    let secrets = app.services.secrets.clone();
+    let kept = run(async move { secrets.every_value().await }).await.ok()?;
+    if kept.iter().any(|value| value.as_str() == found.value) {
+        return None;
+    }
+    Some(SpottedDto { kind: found.kind.to_owned(), name: found.name.to_owned(), value: found.value })
+}
+
+/// The names of the secrets loaded into each terminal, by terminal id.
 #[frb(sync)]
-pub fn secret_spot(text: String) -> Option<SpottedDto> {
-    somme_ai::clean::spot(&text).map(|s| SpottedDto { kind: s.kind.to_owned(), name: s.name.to_owned(), value: s.value })
+pub fn terms_loaded_secrets(ids: Vec<u64>) -> Vec<LoadedSecretsDto> {
+    ids.into_iter().map(|id| term_loaded_secrets(id).unwrap_or(LoadedSecretsDto { label: String::new(), names: Vec::new() })).collect()
 }

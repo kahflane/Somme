@@ -481,6 +481,7 @@ class _PaletteState extends State<_Palette> {
     Section.hosts => os.appShortcutLabel('H', shift: true),
     Section.automations => os.appShortcutLabel('3', alt: true),
     Section.notes => os.appShortcutLabel('4', alt: true),
+    Section.secrets => os.appShortcutLabel('5', alt: true),
     Section.settings => os.appShortcutLabel(','),
     _ => '',
   };

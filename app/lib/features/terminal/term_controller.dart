@@ -4,7 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../../src/rust/api/app.dart' show ApiError, TermSignal;
+import '../../src/rust/api/secrets.dart' show SpottedDto;
 import '../../src/rust/api/terminal.dart' as rs;
+import '../secrets/secrets_model.dart';
 
 /// One terminal, as the app sees it. The core says "something changed"; this
 /// reads the new state once per drawn frame, however often that is said.
@@ -98,6 +100,9 @@ class TermController extends ChangeNotifier {
       _whenConnected = script;
     }
   }
+
+  /// A token just pasted, offered to keep as a secret.
+  final spotted = ValueNotifier<SpottedDto?>(null);
 
   // ---- notes and dropped files
 
@@ -255,6 +260,7 @@ class TermController extends ChangeNotifier {
       }
     }
     frame = next;
+    secretStore.watch(this);
     final waiting = _whenConnected;
     if (waiting != null && next.status == rs.StatusKind.connected) {
       _whenConnected = null;
@@ -320,6 +326,7 @@ class TermController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    secretStore.forget(id);
     bell.dispose();
     focusAsk.dispose();
     phase.dispose();

@@ -11,6 +11,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../notes/note_sheet.dart';
 import '../notes/notes_model.dart';
+import '../secrets/secrets_model.dart';
+import '../secrets/term_secrets.dart';
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
 import '../../src/rust/api/terminal.dart' as rs;
@@ -1079,6 +1081,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     }
     final before = _boxText;
     _boxText = text;
+    // A paste into the box: a token in it may be worth keeping.
+    if (text.length - before.length >= 16) unawaited(secretStore.spot(term, text));
     _boxRound++;
     _ghost = '';
     // Typing ends a walk through the past commands.
@@ -1273,6 +1277,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     if (text == null || text.isEmpty || !mounted) return;
     _insertText(text);
+    unawaited(secretStore.spot(term, text));
   }
 
   /// Puts text where typing goes: the command box at a prompt, the running
@@ -2140,7 +2145,14 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                 bottom: 76,
                 child: Align(
                   alignment: Alignment.bottomRight,
-                  child: _PaneNotes(term: term),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      SpotBanner(term: term),
+                      _PaneNotes(term: term),
+                    ],
+                  ),
                 ),
               ),
             ],
