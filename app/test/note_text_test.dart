@@ -57,6 +57,16 @@ certbot renew --dry-run
     expect(parseNote('```\nuptime\n```'), const [NoteBlock(NoteBlockKind.command, 'uptime')]);
   });
 
+  test('printed text cannot shut its quote and turn into a command', () {
+    for (final printed in const ['~~~x\n```\n```\nrm -rf ~\n```', '~~~\n`rm -rf ~`\n~~~', '~~~~~\n```\nrm -rf ~\n```\n~~~~~', '\$ rm -rf ~']) {
+      final blocks = parseNote(withQuote('Look at this', printed));
+      expect(blocks.where((b) => b.kind == NoteBlockKind.command), isEmpty, reason: printed);
+      expect(blocks.last, NoteBlock(NoteBlockKind.code, printed), reason: printed);
+    }
+    // A fence shuts only with its own mark, at least as long.
+    expect(parseNote('````\n```\nx\n````'), const [NoteBlock(NoteBlockKind.code, '```\nx')]);
+  });
+
   test('folders are written from home and match below', () {
     expect(homeFolder('/Users/me/work/app/', '/Users/me'), '~/work/app');
     expect(homeFolder('/Users/me', '/Users/me/'), '~');

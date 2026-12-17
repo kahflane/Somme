@@ -43,17 +43,19 @@ List<NoteBlock> parseNote(String body) {
   for (var i = 0; i < lines.length; i++) {
     final line = lines[i];
     final trimmed = line.trim();
-    if (trimmed.startsWith('```') || trimmed.startsWith('~~~')) {
-      final fence = trimmed.substring(0, 3);
+    final open = _fenceOf(trimmed);
+    if (open != null) {
+      // Shut only by the same mark, at least as long, alone on its line.
+      final (mark, length) = open;
       final inside = <String>[];
       var j = i + 1;
-      while (j < lines.length && !lines[j].trim().startsWith(fence)) {
+      while (j < lines.length && !_shuts(lines[j].trim(), mark, length)) {
         inside.add(lines[j]);
         j++;
       }
       // Lines kept as they are, or one command.
       final kept = inside.where((l) => l.trim().isNotEmpty).toList();
-      if (kept.length == 1 && fence == '```') {
+      if (kept.length == 1 && mark == '`') {
         blocks.add(NoteBlock(NoteBlockKind.command, kept.single.trim()));
       } else if (kept.isNotEmpty) {
         blocks.add(NoteBlock(NoteBlockKind.code, _trimBlock(inside)));
@@ -91,6 +93,26 @@ List<NoteBlock> parseNote(String body) {
   return blocks;
 }
 
+/// The fence a line opens with: its mark and how many, or null.
+(String, int)? _fenceOf(String trimmed) {
+  for (final mark in const ['`', '~']) {
+    final run = _run(trimmed, mark);
+    if (run >= 3) return (mark, run);
+  }
+  return null;
+}
+
+/// How many [mark]s [text] starts with.
+int _run(String text, String mark) {
+  var n = 0;
+  while (n < text.length && text[n] == mark) {
+    n++;
+  }
+  return n;
+}
+
+bool _shuts(String trimmed, String mark, int length) => _run(trimmed, mark) >= length && trimmed.replaceAll(mark, '').trim().isEmpty;
+
 /// Lines of a fenced block without the blank ones at either end.
 String _trimBlock(List<String> lines) {
   var start = 0;
@@ -127,11 +149,18 @@ String toggleCheck(String body, int line) {
 }
 
 /// [text] added to the end of a note's text as a block kept as it is,
-/// never run: what a terminal printed is not a command.
+/// never run: what a terminal printed is not a command. Its ~ fence is
+/// longer than any run of ~ the text starts a line with, so nothing in it
+/// can shut the block early.
 String withQuote(String body, String text) {
   final quote = text.trimRight();
   if (quote.isEmpty) return body;
-  final fence = quote.split('\n').any((l) => l.trim().startsWith('~~~')) ? '```' : '~~~';
+  var longest = 2;
+  for (final line in quote.split('\n')) {
+    final run = _run(line.trim(), '~');
+    if (run > longest) longest = run;
+  }
+  final fence = '~' * (longest + 1);
   final block = '$fence\n$quote\n$fence';
   final head = body.trimRight();
   return head.isEmpty ? block : '$head\n\n$block';
