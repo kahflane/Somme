@@ -21,8 +21,8 @@ Scripts run without a terminal and get no input, so use non-interactive flags (f
 Somme writes every script to a log the user can see. \
 list_automations shows the automations the user lets agents start; run_automation starts one and automation_status tells how it went. \
 list_secrets shows the names of secrets the user lets agents ask for. To use them, name them in run_script's `secrets`: \
-Somme asks the user, then sets them as environment variables for that script only. You never get a value: \
-in the output it shows as ‹NAME›.";
+Somme asks the user, then sets them as environment variables for that script only. \
+Their values show as ‹NAME› in the output.";
 
 /// The longest run_automation waits for a run to end.
 const MAX_WAIT: u64 = 10 * 60;
@@ -70,6 +70,8 @@ pub struct SecretWant {
     pub names: Vec<String>,
     pub project: Option<String>,
     pub environment: Option<String>,
+    /// The connection that asks, for what the user said Always to.
+    pub session: u64,
 }
 
 /// The most secrets one script may ask for.
@@ -118,9 +120,18 @@ pub trait Backend: Send + Sync {
 }
 
 /// One agent's connection.
-#[derive(Default)]
 pub struct Session {
     agent: parking_lot::Mutex<Option<String>>,
+    /// This connection's own number. An agent picks its name, so only the
+    /// connection itself can hold what the user said Always to.
+    id: u64,
+}
+
+impl Default for Session {
+    fn default() -> Self {
+        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+        Self { agent: parking_lot::Mutex::default(), id: NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed) }
+    }
 }
 
 impl Session {
@@ -217,7 +228,7 @@ impl Session {
                 .filter(|s| (1..=MAX_TIMEOUT).contains(s))
                 .ok_or(format!("`timeout_seconds` must be a whole number from 1 to {MAX_TIMEOUT}."))?,
         };
-        let secrets = secret_want(args)?;
+        let secrets = secret_want(args)?.map(|want| SecretWant { session: self.id, ..want });
         let hosts = backend.hosts().await?;
         let host = resolve(&hosts, wanted)?;
         let run = backend.run(&self.agent(), host, script, Duration::from_secs(seconds), secrets.as_ref()).await?;
@@ -306,7 +317,7 @@ fn secret_want(args: &Value) -> Result<Option<SecretWant>, String> {
     if project.is_some() && environment.is_none() {
         return Err("`secrets_environment` is required with `secrets_project`: development, staging or production.".into());
     }
-    Ok(Some(SecretWant { names, project, environment }))
+    Ok(Some(SecretWant { names, project, environment, session: 0 }))
 }
 
 async fn list_secrets(backend: &dyn Backend) -> Result<String, String> {
@@ -563,7 +574,8 @@ mod tests {
         let asked = json!({ "host": "web", "script": "deploy", "secrets": ["STRIPE_KEY"], "secrets_project": "wren", "secrets_environment": "production" });
         assert_eq!(session.handle(&fake, call(2, "run_script", asked)).await.unwrap()["result"]["isError"], false);
         let want = fake.wanted.lock().clone().unwrap();
-        assert_eq!(want, SecretWant { names: vec!["STRIPE_KEY".into()], project: Some("wren".into()), environment: Some("production".into()) });
+        assert_eq!(want, SecretWant { names: vec!["STRIPE_KEY".into()], project: Some("wren".into()), environment: Some("production".into()), session: want.session });
+        assert_ne!(want.session, Session::default().id, "each connection has its own number");
         // A project needs its environment.
         let half = json!({ "host": "web", "script": "deploy", "secrets": ["STRIPE_KEY"], "secrets_project": "wren" });
         assert_eq!(session.handle(&fake, call(3, "run_script", half)).await.unwrap()["result"]["isError"], true);

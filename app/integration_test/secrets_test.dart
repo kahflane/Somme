@@ -238,6 +238,15 @@ void main() {
       expect(again.text, contains('k=‹DEPLOY_KEY›'));
       await settle(tester, 600);
       expect(find.text(asks), findsNothing);
+      // Always is for that connection: another one with the same name is
+      // asked again.
+      final copycat = await FakeAgent.connect(core.info.dataDir);
+      addTearDown(copycat.close);
+      final copied = copycat.call('run_script', args);
+      await waitFor(tester, find.text(asks));
+      await settle(tester, 300);
+      await tester.tap(find.text('Deny'));
+      expect((await copied).failed, isTrue);
       // One agents may not have is refused without asking.
       final not = await agent.call('run_script', {...args, 'secrets': ['API_TOKEN']});
       expect(not.failed, isTrue);

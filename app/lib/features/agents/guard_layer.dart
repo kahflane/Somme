@@ -146,8 +146,9 @@ class _AskSheetState extends State<_AskSheet> {
                             if (secrets != null) ...[
                               const SizedBox(height: 10),
                               Text(
-                                'The value goes into the script only. The agent never reads it, and it is hidden in the output it gets back.',
-                                style: t.caption.copyWith(height: 1.45),
+                                'Allow gives this script the value. Somme hides it in the output, but the script can still send it somewhere else, so read the script first. '
+                                'Always lets this agent have secrets from ${secrets.from} without asking, until it disconnects.',
+                                style: t.small.copyWith(height: 1.45),
                               ),
                             ],
                             const SizedBox(height: 16),

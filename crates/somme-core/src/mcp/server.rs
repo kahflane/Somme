@@ -256,7 +256,9 @@ impl Shared {
             return Err(format!("{missing} is not a secret agents may ask for in {from}. Call list_secrets to see them."));
         }
         allowed.retain(|(name, _)| want.names.contains(name));
-        let trust = (super::agent_name(agent), project.map_or_else(String::new, |p| p.id.to_string()));
+        // Always holds for this connection only: an agent's name is its own
+        // to pick, and another program could give the same one.
+        let trust = (format!("{agent}#{}", want.session), project.map_or_else(String::new, |p| p.id.to_string()));
         if super::trusts_secrets(&trust) {
             return Ok(allowed);
         }
