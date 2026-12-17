@@ -80,7 +80,7 @@ _somme_command() {
 # empty line goes straight back to the prompt commands.
 _somme_preexec() {
   [[ -n ${_somme_ready-} && -z ${COMP_LINE-} && -z ${READLINE_POINT-} ]] || return 0
-  [[ $BASH_COMMAND == _somme_prompt* ]] && return 0
+  [[ $BASH_COMMAND == _somme_prompt* || $BASH_COMMAND == _somme_secrets* ]] && return 0
   _somme_ready=
   local line command=
   line=$(HISTTIMEFORMAT= builtin history 1)
@@ -95,6 +95,25 @@ _somme_preexec() {
 _somme_status() {
   return "$1"
 }
+
+# Loads secrets Somme sends: it types ESC [6973~, the length, a colon and
+# shell text that sets or unsets them. Only this reads that text, so it is
+# never shown, never in history and never in a file. bash 3.2 runs a bound
+# function only from a key of its own, so the sequence types that key.
+_somme_secrets() {
+  local n= c= text=
+  while IFS= builtin read -r -s -n 1 c && [[ $c == [0-9] ]]; do n+=$c; done
+  [[ -n $n ]] || return 0
+  IFS= builtin read -r -s -n "$n" text
+  builtin eval "$text"
+}
+if [[ $- == *i* ]]; then
+  for _somme_map in emacs vi-insert; do
+    builtin bind -m "$_somme_map" -x '"\C-x\C-]": _somme_secrets' 2>/dev/null
+    builtin bind -m "$_somme_map" '"\e[6973~": "\C-x\C-]"' 2>/dev/null
+  done
+  builtin unset _somme_map
+fi
 
 _somme_last=$(HISTTIMEFORMAT= builtin history 1)
 if [[ -n ${bash_preexec_imported-}${__bp_imported-} ]]; then

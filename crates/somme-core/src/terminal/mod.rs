@@ -9,6 +9,7 @@ pub mod keys;
 pub mod links;
 pub mod log;
 pub mod marks;
+pub mod mask;
 pub mod mouse;
 pub mod pick;
 pub mod session;

@@ -33,6 +33,7 @@ use crate::terminal::disk::Disk;
 use crate::terminal::keys::{self, Keystroke, Modifiers};
 use crate::terminal::log::{self, SessionLog};
 use crate::terminal::marks::{Mark, MarkScanner, Piece};
+use crate::terminal::mask::{self, Masker};
 use crate::terminal::mouse::{self, ReportButton, ReportKind};
 
 /// How long a new terminal waits for the shell hooks before showing a classic screen.
@@ -236,6 +237,25 @@ fn moves_git(root: &Path, path: &Path) -> bool {
     }
 }
 
+/// Secrets loaded into a shell: from where, and their names.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct LoadedSecrets {
+    /// Like `wren · Production`.
+    pub label: String,
+    pub names: Vec<String>,
+}
+
+/// Why secrets could not go into a shell.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum LoadError {
+    #[error("This terminal has ended.")]
+    NotRunning,
+    #[error("Secrets load into zsh and bash with Somme's shell hooks. This terminal has none.")]
+    NoHooks,
+    #[error("A command is running. Load secrets at the prompt.")]
+    Busy,
+}
+
 /// The part of a session that changes, behind one lock.
 pub struct State {
     me: Weak<Shared>,
@@ -263,6 +283,10 @@ pub struct State {
     line_buffer: String,
     pub history: Vec<String>,
     scanner: MarkScanner,
+    /// Swaps loaded secrets' values for their names in what is printed.
+    masker: Masker,
+    /// The secrets loaded into this shell, if any.
+    pub secrets: Option<LoadedSecrets>,
     /// Set when command blocks are on; used once the shell's hooks report in.
     pub blocks: Option<Blocks>,
     git_watch: Option<GitWatch>,
@@ -365,6 +389,8 @@ impl Session {
                 line_buffer: String::new(),
                 history: Vec::new(),
                 scanner: MarkScanner::default(),
+                masker: Masker::default(),
+                secrets: None,
                 blocks,
                 git_watch: None,
                 generation: 0,
@@ -593,7 +619,7 @@ impl State {
             let mut batches = output_rx.ready_chunks(256);
             while let Some(batch) = batches.next().await {
                 let Some(shared) = me.upgrade() else { break };
-                shared.with(|state| {
+                let holding = shared.with(|state| {
                     for output in batch {
                         state.handle_output(output);
                     }
@@ -602,7 +628,18 @@ impl State {
                         log.flush();
                     }
                     state.notify();
+                    state.masker.holding()
                 });
+                // The start of a secret came last: show it if no rest follows.
+                if holding {
+                    let me = me.clone();
+                    runtime::handle().spawn(async move {
+                        tokio::time::sleep(std::time::Duration::from_millis(40)).await;
+                        if let Some(shared) = me.upgrade() {
+                            shared.with(State::flush_masked);
+                        }
+                    });
+                }
             }
         });
 
@@ -723,39 +760,64 @@ impl State {
     fn handle_output(&mut self, output: Output) {
         match output {
             Output::Data(bytes) => {
-                if self.status == Status::Connecting {
-                    self.status = Status::Connected;
-                    self.emit(SessionEvent::StatusChanged);
-                }
-                if let Some(log) = self.log.as_mut() {
-                    log.write(&bytes);
-                }
-                if self.blocks.is_some() {
-                    let mut scanner = std::mem::take(&mut self.scanner);
-                    scanner.scan(&bytes, |piece| match piece {
-                        Piece::Output(bytes) => self.feed(bytes),
-                        Piece::Mark(mark) => self.on_mark(mark),
-                    });
-                    self.scanner = scanner;
-                } else {
-                    self.parser.advance(&mut self.term, &bytes);
-                }
-                self.drain_term_events();
+                let bytes = if self.masker.is_empty() { bytes } else { self.masker.mask(&bytes) };
+                self.take_output(bytes);
             }
             Output::Closed(reason) => {
-                self.io = None;
-                self.session_id = None;
-                let size = self.size;
-                if let Some(block) = self.blocks.as_mut().and_then(Blocks::live_mut) {
-                    block.finish(0, size);
+                let held = self.masker.flush();
+                if !held.is_empty() {
+                    self.take_output(held);
                 }
-                if let Some(log) = self.log.as_mut() {
-                    log.note(reason.as_deref().unwrap_or("Session closed"));
-                }
-                self.status = Status::Closed(reason);
-                self.emit(SessionEvent::StatusChanged);
+                self.closed(reason);
             }
         }
+    }
+
+    /// Bytes held back for the rest of a secret, shown once none came.
+    fn flush_masked(&mut self) {
+        let held = self.masker.flush();
+        if !held.is_empty() {
+            self.take_output(held);
+            self.notify();
+        }
+    }
+
+    fn take_output(&mut self, bytes: Vec<u8>) {
+        if bytes.is_empty() {
+            return;
+        }
+        if self.status == Status::Connecting {
+            self.status = Status::Connected;
+            self.emit(SessionEvent::StatusChanged);
+        }
+        if let Some(log) = self.log.as_mut() {
+            log.write(&bytes);
+        }
+        if self.blocks.is_some() {
+            let mut scanner = std::mem::take(&mut self.scanner);
+            scanner.scan(&bytes, |piece| match piece {
+                Piece::Output(bytes) => self.feed(bytes),
+                Piece::Mark(mark) => self.on_mark(mark),
+            });
+            self.scanner = scanner;
+        } else {
+            self.parser.advance(&mut self.term, &bytes);
+        }
+        self.drain_term_events();
+    }
+
+    fn closed(&mut self, reason: Option<String>) {
+        self.io = None;
+        self.session_id = None;
+        let size = self.size;
+        if let Some(block) = self.blocks.as_mut().and_then(Blocks::live_mut) {
+            block.finish(0, size);
+        }
+        if let Some(log) = self.log.as_mut() {
+            log.note(reason.as_deref().unwrap_or("Session closed"));
+        }
+        self.status = Status::Closed(reason);
+        self.emit(SessionEvent::StatusChanged);
     }
 
     fn feed(&mut self, bytes: &[u8]) {
@@ -988,6 +1050,67 @@ impl State {
             bytes.push(b'\r');
         }
         self.input(bytes);
+    }
+
+    /// Sets secrets in the shell, unseen: Somme's hooks read them from keys
+    /// only they take, so nothing is shown, kept in history or written to a
+    /// file. From then on their values show as their names. Only at a
+    /// prompt of a shell with Somme's hooks, zsh or bash.
+    pub fn load_secrets(&mut self, label: &str, pairs: &[(String, zeroize::Zeroizing<String>)]) -> Result<(), LoadError> {
+        self.can_load()?;
+        let pairs: Vec<(&str, &str)> = pairs.iter().map(|(n, v)| (n.as_str(), v.as_str())).collect();
+        self.masker.add(pairs.iter().copied());
+        let mut text = zeroize::Zeroizing::new(mask::export_text(pairs.iter().copied()));
+        // Names loaded before and not now go.
+        let gone: Vec<String> = self
+            .secrets
+            .as_ref()
+            .map(|s| s.names.iter().filter(|n| !pairs.iter().any(|(m, _)| m == n)).cloned().collect())
+            .unwrap_or_default();
+        if !gone.is_empty() {
+            text.push_str(";unset ");
+            text.push_str(&gone.join(" "));
+        }
+        if text.is_empty() {
+            text.push(':');
+        }
+        let keys = zeroize::Zeroizing::new(mask::hook_keys(&text));
+        self.send(keys.to_vec());
+        self.secrets = Some(LoadedSecrets { label: label.to_owned(), names: pairs.iter().map(|(n, _)| (*n).to_owned()).collect() });
+        self.emit(SessionEvent::StatusChanged);
+        self.notify();
+        Ok(())
+    }
+
+    /// Takes the loaded secrets out of the shell. Their values stay hidden
+    /// in what it prints.
+    pub fn unload_secrets(&mut self) -> Result<(), LoadError> {
+        let Some(loaded) = self.secrets.as_ref() else { return Ok(()) };
+        self.can_load()?;
+        let text = format!("unset {}", loaded.names.join(" "));
+        self.send(mask::hook_keys(&text));
+        self.secrets = None;
+        self.emit(SessionEvent::StatusChanged);
+        self.notify();
+        Ok(())
+    }
+
+    fn can_load(&self) -> Result<(), LoadError> {
+        if self.is_replay() || !self.is_running() {
+            return Err(LoadError::NotRunning);
+        }
+        // PowerShell takes no hidden keys yet.
+        if cfg!(windows) && matches!(self.target, SessionTarget::Local) {
+            return Err(LoadError::NoHooks);
+        }
+        match self.blocks.as_ref() {
+            Some(blocks) if blocks.ready => {}
+            _ => return Err(LoadError::NoHooks),
+        }
+        if !self.at_prompt() {
+            return Err(LoadError::Busy);
+        }
+        Ok(())
     }
 
     /// Removes finished blocks.
