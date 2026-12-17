@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,9 +45,29 @@ void main() {
     // The text field with the caret in it.
     final typing = find.byWidgetPredicate((w) => w is EditableText && w.focusNode.hasFocus);
 
-    step('New Note: a blank card with the caret in it, kept as it is typed');
+    step('a blank card goes with Esc, and with its ×');
     await tester.tap(find.text('New Note').first);
     await waitFor(tester, typing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester, 300);
+    expect(stickies.draft, isNull, reason: 'Esc on a blank card puts it away');
+    expect(find.text('Type a note'), findsNothing);
+    await tester.tap(find.text('New Note').first);
+    await waitFor(tester, typing, why: 'the caret in another blank card');
+    final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(gesture.removePointer);
+    await gesture.addPointer(location: Offset.zero);
+    await gesture.moveTo(tester.getCenter(find.text('Not attached')));
+    await settle(tester, 200);
+    await shot(tester, 'n0-discard');
+    await tester.tap(find.byTooltip('Discard Note'));
+    await settle(tester, 300);
+    expect(stickies.draft, isNull, reason: 'the × puts it away');
+    expect(stickies.all, isEmpty);
+
+    step('New Note: a blank card with the caret in it, kept as it is typed');
+    await tester.tap(find.text('New Note').first);
+    await waitFor(tester, typing, why: 'the caret in a blank card');
     await shot(tester, 'n1-new');
     await tester.enterText(typing, '- [ ] tag the release\n`echo note-ran-ok`');
     await waitUntil(tester, () => stickies.all.length == 1, why: 'the note to keep itself');

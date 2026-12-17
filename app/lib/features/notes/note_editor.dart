@@ -15,9 +15,13 @@ import 'notes_model.dart';
 /// with its ticks and Run buttons, and a click there types. It keeps
 /// itself a moment after the typing stops, and when the caret leaves.
 class NoteEditor extends StatefulWidget {
-  const NoteEditor({super.key, required this.note, required this.onRun, this.maxBlocks});
+  const NoteEditor({super.key, required this.note, required this.onRun, this.maxBlocks, this.dropEmpty = false});
   final rs.NoteDto note;
   final ValueChanged<String>? onRun;
+
+  /// A new note left with nothing typed goes when the caret leaves it, as
+  /// a blank card on the Notes page does.
+  final bool dropEmpty;
 
   /// Lines shown while not typing, then how many more.
   final int? maxBlocks;
@@ -116,7 +120,9 @@ class NoteEditorState extends State<NoteEditor> {
       _editing = false;
       _save();
       final empty = _text.text.trim().isEmpty && _title.text.trim().isEmpty;
-      if (empty && _note.id.isNotEmpty) {
+      if (empty && _note.id.isEmpty && widget.dropEmpty) {
+        stickies.drop();
+      } else if (empty && _note.id.isNotEmpty) {
         // A note emptied goes, as one never typed in.
         final id = _note.id;
         _chain = _chain.then((_) => stickies.delete(id));

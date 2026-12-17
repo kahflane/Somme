@@ -261,6 +261,35 @@ impl SecretService {
         Ok(self.repo.delete(id).await?)
     }
 
+    /// Empties Everywhere, or one environment of a project. A project's
+    /// secret also kept for other environments stays in those. Returns how
+    /// many it took out.
+    pub async fn delete_all(&self, project: Option<Id>, env: Option<&str>) -> AppResult<usize> {
+        if project.is_some() && env.is_none_or(|e| !ENVIRONMENTS.contains(&e)) {
+            return Err(invalid("Pick an environment."));
+        }
+        let mut gone = 0;
+        for row in self.rows().await? {
+            let Document::Secret { project: p, envs, .. } = &row.doc else { continue };
+            if *p != project {
+                continue;
+            }
+            match env {
+                Some(env) if !envs.iter().any(|e| e == env) => continue,
+                Some(env) if envs.len() > 1 => {
+                    let mut doc = row.doc.clone();
+                    if let Document::Secret { envs, .. } = &mut doc {
+                        envs.retain(|e| e != env);
+                    }
+                    self.write(Some(row.id), &doc).await?;
+                }
+                _ => self.repo.delete(row.id).await?,
+            }
+            gone += 1;
+        }
+        Ok(gone)
+    }
+
     /// One secret's value, to show or copy.
     pub async fn value(&self, id: Id) -> AppResult<Zeroizing<String>> {
         for row in self.rows().await? {

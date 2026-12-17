@@ -1,6 +1,5 @@
 import 'package:file_selector/file_selector.dart' as picker;
 import 'package:flutter/material.dart';
-import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
 import '../../src/rust/api/secrets.dart' as rs;
@@ -137,7 +136,6 @@ class _SecretSheetState extends State<SecretSheet> with SheetWork {
   late final _name = TextEditingController(text: widget.secret?.name ?? widget.name);
   late final _value = TextEditingController(text: widget.value);
   late final _note = TextEditingController(text: widget.secret?.note ?? '');
-  bool _show = false;
   late Set<String> _envs = widget.secret != null ? {...widget.secret!.envs} : {if (widget.env != null) widget.env!} ;
   late bool _agents = widget.secret?.agents ?? false;
 
@@ -197,7 +195,7 @@ class _SecretSheetState extends State<SecretSheet> with SheetWork {
               'Paste a whole .env instead…',
               onTap: () {
                 Navigator.of(context).pop();
-                showSheet<void>(context, width: 520, builder: (_) => EnvPasteSheet(project: _project, env: widget.env));
+                showSheet<void>(context, width: 560, builder: (_) => EnvPasteSheet(project: _project, env: widget.env));
               },
             ),
       children: [
@@ -209,24 +207,16 @@ class _SecretSheetState extends State<SecretSheet> with SheetWork {
         FormRow(
           'Value',
           note: _editing ? 'Leave it empty to keep the value it has.' : null,
+          // The field has its own show button.
           child: WField(
             controller: _value,
             hint: _editing ? 'Unchanged' : null,
-            obscure: !_show,
+            obscure: true,
             mono: true,
             autofocus: !_editing && widget.name.isNotEmpty && widget.value.isEmpty,
             height: 30,
             radius: 8,
             padding: const EdgeInsets.only(left: 10, right: 2),
-            trailing: [
-              WIconButton(
-                icon: _show ? LucideIcons300.eyeOff : LucideIcons300.eye,
-                label: _show ? 'Hide value' : 'Show value',
-                size: 24,
-                iconSize: 13,
-                onTap: () => setState(() => _show = !_show),
-              ),
-            ],
           ),
         ),
         if (_project != null)
@@ -278,7 +268,8 @@ class _SecretSheetState extends State<SecretSheet> with SheetWork {
   }
 }
 
-/// Adds every line of a pasted `.env`.
+/// Adds every line of a pasted `.env`: Everywhere, into a project, or into
+/// a new one named here.
 class EnvPasteSheet extends StatefulWidget {
   const EnvPasteSheet({super.key, this.project, this.env});
   final String? project;
@@ -288,51 +279,78 @@ class EnvPasteSheet extends StatefulWidget {
   State<EnvPasteSheet> createState() => _EnvPasteSheetState();
 }
 
+/// "New Project…" in the list of places to put them.
+const _newProject = '<new>';
+
 class _EnvPasteSheetState extends State<EnvPasteSheet> with SheetWork {
   final _text = TextEditingController();
-  late Set<String> _envs = {if (widget.env != null) widget.env!};
+  final _name = TextEditingController();
+
+  /// Where they go: none for Everywhere, a project's id, or [_newProject].
+  late String? _into = widget.project;
+  late Set<String> _envs = {widget.env ?? environments.first};
 
   @override
   void dispose() {
     _text.clear();
     _text.dispose();
+    _name.dispose();
     super.dispose();
   }
 
   void _import() => run(() async {
     if (_text.text.trim().isEmpty) throw StateError('Paste the lines of a .env file.');
-    if (widget.project != null && _envs.isEmpty) throw StateError('Pick at least one environment.');
-    final kept = await rs.secretsImportEnvText(
-      project: widget.project,
-      envs: widget.project == null ? const [] : [for (final env in environments) if (_envs.contains(env)) env],
-      text: _text.text,
-    );
+    if (_into != null && _envs.isEmpty) throw StateError('Pick at least one environment.');
+    var project = _into;
+    if (project == _newProject) {
+      final name = _name.text.trim();
+      if (name.isEmpty) throw StateError('Give the new project a name.');
+      final made = await rs.secretProjectSave(project: rs.SecretProjectDto(id: '', name: name, folder: null, auto: null));
+      await secretStore.reload();
+      // Made now: a second try fills it, not another.
+      if (mounted) setState(() => _into = made.id);
+      project = made.id;
+    }
+    final envs = project == null ? const <String>[] : [for (final env in environments) if (_envs.contains(env)) env];
+    final kept = await rs.secretsImportEnvText(project: project, envs: envs, text: _text.text);
     _text.clear();
-    core.notes.show('Kept $kept ${kept == 1 ? 'secret' : 'secrets'}');
+    await secretStore.reload();
+    SecretsPageState.shown?.showProject(project, env: envs.firstOrNull);
+    core.notes.show('Kept $kept ${kept == 1 ? 'secret' : 'secrets'} in ${secretStore.labelFor(project, envs.length == 1 ? envs.first : null)}');
   });
 
   @override
   Widget build(BuildContext context) {
-    final where = widget.project == null ? 'Everywhere' : secretStore.project(widget.project)?.name ?? 'the project';
     return SheetBody(
-      title: 'Paste a .env into $where',
+      title: 'Paste a .env',
       text: 'One NAME=value on each line. Lines starting with # are left out. A name kept already gets the new value.',
       action: 'Add Secrets',
       onAction: _import,
       busy: busy,
       error: error,
       children: [
-        formField(_text, hint: 'DATABASE_URL=postgres://…', mono: true, lines: 9, autofocus: true),
-        if (widget.project != null) ...[
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Text('Used in', style: context.tk.body.copyWith(color: context.tk.t2)),
-              const SizedBox(width: 12),
-              Expanded(child: EnvChecks(on: _envs, onChanged: (v) => setState(() => _envs = v))),
-            ],
+        FormRow(
+          'Put in',
+          note: _into == null ? 'Everywhere: every terminal can load them, whatever the project.' : null,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 220,
+              child: WSelect<String?>(
+                value: _into,
+                choices: [
+                  const Choice(null, 'Everywhere'),
+                  for (final p in secretStore.projects) Choice(p.id, p.name),
+                  const Choice(_newProject, 'New Project…'),
+                ],
+                onChanged: (v) => setState(() => _into = v),
+              ),
+            ),
           ),
-        ],
+        ),
+        if (_into == _newProject) FormRow('Project name', child: formField(_name, hint: 'wren', autofocus: true)),
+        if (_into != null) FormRow('Used in', child: EnvChecks(on: _envs, onChanged: (v) => setState(() => _envs = v))),
+        formField(_text, hint: 'DATABASE_URL=postgres://…', mono: true, lines: 9, autofocus: _into != _newProject),
       ],
     );
   }
@@ -351,12 +369,32 @@ class ProjectSheet extends StatefulWidget {
 class _ProjectSheetState extends State<ProjectSheet> with SheetWork {
   late final _name = TextEditingController(text: widget.project?.name ?? '');
   late final _folder = TextEditingController(text: widget.project?.folder ?? '');
+  final _env = TextEditingController();
   late String? _auto = widget.project?.auto;
+  Set<String> _envs = {environments.first};
+
+  /// The project made here when its secrets then failed: a second try
+  /// fills it rather than making another.
+  String? _made;
+  bool _hasEnv = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _env.addListener(_pasted);
+  }
+
+  void _pasted() {
+    final has = _env.text.trim().isNotEmpty;
+    if (has != _hasEnv) setState(() => _hasEnv = has);
+  }
 
   @override
   void dispose() {
     _name.dispose();
     _folder.dispose();
+    _env.clear();
+    _env.dispose();
     super.dispose();
   }
 
@@ -371,16 +409,24 @@ class _ProjectSheetState extends State<ProjectSheet> with SheetWork {
     final name = _name.text.trim();
     if (name.isEmpty) throw StateError('Give it a name.');
     final folder = _folder.text.trim();
+    if (_hasEnv && _envs.isEmpty) throw StateError('Pick at least one environment for the secrets.');
     final saved = await rs.secretProjectSave(
       project: rs.SecretProjectDto(
-        id: widget.project?.id ?? '',
+        id: widget.project?.id ?? _made ?? '',
         name: name,
         folder: folder.isEmpty ? null : homeFolder(folder, homeDir),
         auto: folder.isEmpty ? null : _auto,
       ),
     );
+    _made = saved.id;
+    final envs = [for (final env in environments) if (_envs.contains(env)) env];
+    if (_hasEnv) {
+      final kept = await rs.secretsImportEnvText(project: saved.id, envs: envs, text: _env.text);
+      _env.clear();
+      core.notes.show('Added $name with $kept ${kept == 1 ? 'secret' : 'secrets'}');
+    }
     await secretStore.reload();
-    SecretsPageState.shown?.showProject(saved.id);
+    SecretsPageState.shown?.showProject(saved.id, env: _hasEnv ? envs.first : null);
   });
 
   @override
@@ -395,6 +441,14 @@ class _ProjectSheetState extends State<ProjectSheet> with SheetWork {
       error: error,
       children: [
         FormRow('Name', child: formField(_name, hint: 'wren', autofocus: !editing)),
+        if (!editing) ...[
+          FormRow(
+            'Secrets',
+            note: 'Optional. Paste a .env: one NAME=value on each line.',
+            child: formField(_env, hint: 'DATABASE_URL=postgres://…', mono: true, lines: 5),
+          ),
+          if (_hasEnv) FormRow('Used in', child: EnvChecks(on: _envs, onChanged: (v) => setState(() => _envs = v))),
+        ],
         FormRow(
           'Folder',
           note: 'Terminals in this folder can load its secrets with one click.',

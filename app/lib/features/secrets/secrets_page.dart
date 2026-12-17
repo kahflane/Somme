@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../core/core.dart';
@@ -60,13 +61,24 @@ class SecretsPageState extends State<SecretsPage> {
     }
     _shownValues.clear();
     _search.dispose();
+    _table.dispose();
     super.dispose();
   }
 
-  void showProject(String? id) => setState(() {
+  /// Shows a project, or Everywhere, and [env] of it when given.
+  void showProject(String? id, {String? env}) => setState(() {
     _project = id;
+    if (env != null) _env = env;
     _picked = null;
   });
+
+  /// The table takes ⌫ for the secret picked.
+  final _table = FocusNode(debugLabel: 'secrets table');
+
+  void _pick(rs.SecretDto s) {
+    setState(() => _picked = s.id);
+    _table.requestFocus();
+  }
 
   Future<void> _reveal(rs.SecretDto s) async {
     if (_shownValues.containsKey(s.id)) {
@@ -137,18 +149,62 @@ class SecretsPageState extends State<SecretsPage> {
     }
   }
 
-  void _more(BuildContext anchor, rs.SecretProjectDto p) => showPopMenuBelow(
-    anchor,
-    width: 220,
-    alignRight: true,
-    items: [
-      MenuEntry('Change Project…', icon: LucideIcons300.pencil, onTap: () => showSheet<void>(context, width: 540, builder: (_) => ProjectSheet(project: p))),
-      MenuEntry('Import .env…', icon: LucideIcons300.fileInput, onTap: () => importEnvFile(p.id, _env)),
-      MenuEntry('Export .env…', icon: LucideIcons300.fileOutput, onTap: () => exportEnvFile(p.id, _env)),
-      MenuEntry.divider,
-      MenuEntry('Delete Project…', icon: LucideIcons300.trash2, onTap: () => _deleteProject(p)),
-    ],
-  );
+  /// Deletes every secret in sight: Everywhere's, or the project's in the
+  /// environment shown.
+  Future<void> _deleteAll(rs.SecretProjectDto? p) async {
+    final n = p == null ? secretStore.everywhere.length : secretStore.inProject(p.id, _env).length;
+    if (n == 0) return;
+    final where = p == null ? 'Everywhere' : '${p.name} · ${envLabel(_env)}';
+    if (!await confirm(
+      context,
+      title: 'Delete all $n ${n == 1 ? 'secret' : 'secrets'} in $where?',
+      text: p == null
+          ? 'They go from your other computers too. Projects keep their own. This cannot be undone.'
+          : 'A secret also kept for another environment stays there. This cannot be undone.',
+      action: 'Delete All',
+    )) {
+      return;
+    }
+    try {
+      final gone = await rs.secretsDeleteAll(project: p?.id, env: p == null ? null : _env);
+      if (mounted) setState(() => _picked = null);
+      core.notes.show('Deleted $gone ${gone == 1 ? 'secret' : 'secrets'}');
+    } on Object catch (e) {
+      core.notes.show(sayError(e), bad: true);
+    }
+  }
+
+  MenuEntry _changeProject(rs.SecretProjectDto p) =>
+      MenuEntry('Change Project…', icon: LucideIcons300.pencil, onTap: () => showSheet<void>(context, width: 540, builder: (_) => ProjectSheet(project: p)));
+
+  MenuEntry _removeProject(rs.SecretProjectDto p) => MenuEntry('Delete Project…', icon: LucideIcons300.trash2, danger: true, onTap: () => _deleteProject(p));
+
+  /// The toolbar's … menu, for Everywhere or the project in sight.
+  void _more(BuildContext anchor, rs.SecretProjectDto? p) {
+    final shown = p == null ? secretStore.everywhere.length : secretStore.inProject(p.id, _env).length;
+    showPopMenuBelow(
+      anchor,
+      width: 240,
+      alignRight: true,
+      items: [
+        if (p != null) ...[_changeProject(p), MenuEntry.divider],
+        MenuEntry('Paste a .env…', icon: LucideIcons300.clipboardPaste, onTap: _paste),
+        MenuEntry('Import .env…', icon: LucideIcons300.fileInput, onTap: () => importEnvFile(p?.id, p == null ? null : _env)),
+        MenuEntry('Export .env…', icon: LucideIcons300.fileOutput, onTap: () => exportEnvFile(p?.id, p == null ? null : _env)),
+        if (shown > 0 || p != null) MenuEntry.divider,
+        if (shown > 0)
+          MenuEntry(
+            p == null ? 'Delete All in Everywhere…' : 'Delete All in ${envLabel(_env)}…',
+            icon: LucideIcons300.trash,
+            danger: true,
+            onTap: () => _deleteAll(p),
+          ),
+        if (p != null) _removeProject(p),
+      ],
+    );
+  }
+
+  void _paste() => showSheet<void>(context, width: 560, builder: (_) => EnvPasteSheet(project: _project, env: _project == null ? null : _env));
 
   void _rowMenu(Offset at, rs.SecretDto s) => showPopMenu(
     context,
@@ -158,7 +214,7 @@ class SecretsPageState extends State<SecretsPage> {
       MenuEntry('Copy Value', icon: LucideIcons300.copy, onTap: () => _copy(s)),
       MenuEntry('Change…', icon: LucideIcons300.pencil, onTap: () => _edit(s)),
       MenuEntry.divider,
-      MenuEntry('Delete…', icon: LucideIcons300.trash2, onTap: () => _delete(s)),
+      MenuEntry('Delete…', icon: LucideIcons300.trash2, danger: true, hint: '⌫', onTap: () => _delete(s)),
     ],
   );
 
@@ -203,10 +259,10 @@ class SecretsPageState extends State<SecretsPage> {
                   }),
                 ),
               ),
-              Builder(
-                builder: (context) => WIconButton(icon: LucideIcons300.ellipsis, label: 'More', size: 28, iconSize: 15, onTap: () => _more(context, project)),
-              ),
             ],
+            Builder(
+              builder: (context) => WIconButton(icon: LucideIcons300.ellipsis, label: 'More', size: 28, iconSize: 15, onTap: () => _more(context, project)),
+            ),
             WButton(label: 'New Secret', icon: LucideIcons300.plus, primary: true, height: 28, onTap: _new),
             PageSearch(controller: _search, hint: 'Search secrets', width: 200),
           ],
@@ -274,7 +330,10 @@ class SecretsPageState extends State<SecretsPage> {
             child: Text('Projects', style: context.tk.captionStrong),
           ),
         for (final p in store.projects)
-          _Place(icon: LucideIcons300.folder, label: p.name, count: store.count(p.id), on: _project == p.id, onTap: () => showProject(p.id)),
+          GestureDetector(
+            onSecondaryTapUp: (d) => showPopMenu(context, at: d.globalPosition, items: [_changeProject(p), MenuEntry.divider, _removeProject(p)]),
+            child: _Place(icon: LucideIcons300.folder, label: p.name, count: store.count(p.id), on: _project == p.id, onTap: () => showProject(p.id)),
+          ),
       ],
     ),
   );
@@ -310,7 +369,17 @@ class SecretsPageState extends State<SecretsPage> {
                   ],
                 ),
               ),
-            WCard(
+            // ⌫ deletes the secret picked, as in Finder.
+            Focus(
+              focusNode: _table,
+              onKeyEvent: (node, event) {
+                final key = event.logicalKey;
+                if (event is! KeyDownEvent || picked == null) return KeyEventResult.ignored;
+                if (key != LogicalKeyboardKey.backspace && key != LogicalKeyboardKey.delete) return KeyEventResult.ignored;
+                _delete(picked);
+                return KeyEventResult.handled;
+              },
+              child: WCard(
               radius: 10,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -349,6 +418,7 @@ class SecretsPageState extends State<SecretsPage> {
                   for (final s in from) ...[const Hairline(), _inheritedRow(s)],
                 ],
               ),
+            ),
             ),
             const SizedBox(height: 8),
             Row(
@@ -392,14 +462,14 @@ class SecretsPageState extends State<SecretsPage> {
     return GestureDetector(
       onDoubleTap: () => _edit(s),
       onSecondaryTapUp: (d) {
-        setState(() => _picked = s.id);
+        _pick(s);
         _rowMenu(d.globalPosition, s);
       },
       child: Pressable(
         radius: 0,
         label: s.name,
         selected: _picked == s.id,
-        onTap: () => setState(() => _picked = s.id),
+        onTap: () => _pick(s),
         builder: (context, st) => AnimatedContainer(
           duration: Motion.fast,
           curve: Motion.smooth,
@@ -431,6 +501,7 @@ class SecretsPageState extends State<SecretsPage> {
                           onTap: () => _reveal(s),
                         ),
                         WIconButton(icon: LucideIcons300.copy, label: 'Copy value', size: 22, iconSize: 13, onTap: () => _copy(s)),
+                        WIconButton(icon: LucideIcons300.trash2, label: 'Delete', size: 22, iconSize: 13, onTap: () => _delete(s)),
                       ],
                     ),
                   ),

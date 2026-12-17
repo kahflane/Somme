@@ -196,7 +196,7 @@ impl SettingsSync {
         if stamps.is_empty() {
             return Ok(());
         }
-        let raw =serde_json::to_string(&doc).map_err(|err| err.to_string())?;
+        let raw = serde_json::to_string(&doc).map_err(|err| err.to_string())?;
         services.preferences.set(KEY, &raw).await.map_err(|err| err.to_string())?;
         if let Some(seen) = self.seen.lock().as_mut() {
             seen.extend(stamps);
@@ -206,8 +206,13 @@ impl SettingsSync {
             let look: serde_json::Map<String, Value> =
                 now.into_iter().filter(|(name, _)| LOOK.contains(&name.as_str())).collect();
             let raw = serde_json::to_string(&look).map_err(|err| err.to_string())?;
-            services.preferences.set(LOOK_KEY, &raw).await.map_err(|err| err.to_string())?;
-            *self.look.lock() = Some(raw);
+            // The change is on the account already. Failing here must not
+            // send it again: each try is a write, and a write syncs, so
+            // the next try came at once, without end.
+            match services.preferences.set(LOOK_KEY, &raw).await {
+                Ok(()) => *self.look.lock() = Some(raw),
+                Err(err) => tracing::warn!(%err, "could not save the look for Somme 0.7.4 and older"),
+            }
         }
         Ok(())
     }

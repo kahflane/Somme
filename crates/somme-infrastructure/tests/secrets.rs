@@ -106,3 +106,42 @@ async fn secrets_are_sealed_and_loaded_by_project_and_environment() {
     assert!(secrets.list().await.is_err());
     assert!(secrets.values_for(None, None).await.is_err());
 }
+
+#[tokio::test]
+async fn delete_all_empties_one_place_and_leaves_the_rest() {
+    let dir = tempfile::tempdir().unwrap();
+    let repo = Arc::new(SqlRepository::new(Arc::new(Store::new(Backend::open_local(&dir.path().join("s.db")).await.unwrap()))));
+    let vault = Arc::new(VaultService::new(repo.clone(), Arc::new(XChaChaVaultCrypto), Arc::new(MemoryKeys::default())));
+    vault.setup("master password", false).await.unwrap();
+    let secrets = SecretService::new(repo.clone(), vault.clone());
+    let app = secrets.save_project(SecretProjectInput { id: None, name: "app".into(), folder: None, auto: None }).await.unwrap();
+    secrets.save(secret("A", "1", None, &[])).await.unwrap();
+    secrets.save(secret("B", "2", None, &[])).await.unwrap();
+    secrets.save(secret("SHARED", "3", Some(app.id), &["staging", "production"])).await.unwrap();
+    secrets.save(secret("PROD_ONLY", "4", Some(app.id), &["production"])).await.unwrap();
+    secrets.save(secret("DEV_ONLY", "5", Some(app.id), &["development"])).await.unwrap();
+
+    // A project needs an environment.
+    assert!(secrets.delete_all(Some(app.id), None).await.is_err());
+
+    // Production: the one only there goes, the shared one stays in staging.
+    assert_eq!(secrets.delete_all(Some(app.id), Some("production")).await.unwrap(), 2);
+    let names = |list: Vec<(String, zeroize::Zeroizing<String>)>| {
+        let mut names = list.into_iter().map(|(n, _)| n).collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    let prod = names(secrets.values_for(Some(app.id), Some("production")).await.unwrap());
+    assert_eq!(prod, vec!["A", "B"], "only Everywhere is left in production");
+    let staging = names(secrets.values_for(Some(app.id), Some("staging")).await.unwrap());
+    assert!(staging.contains(&"SHARED".to_owned()));
+    let dev = names(secrets.values_for(Some(app.id), Some("development")).await.unwrap());
+    assert!(dev.contains(&"DEV_ONLY".to_owned()));
+
+    // Everywhere: its own go, the project's stay.
+    assert_eq!(secrets.delete_all(None, None).await.unwrap(), 2);
+    let view = secrets.list().await.unwrap();
+    assert!(view.secrets.iter().all(|s| s.project == Some(app.id)));
+    assert_eq!(view.secrets.len(), 2);
+    assert_eq!(view.projects.len(), 1);
+}

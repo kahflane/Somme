@@ -261,7 +261,7 @@ class _NoteCardState extends State<NoteCard> {
                   const SizedBox(height: 3),
                   Padding(
                     padding: const EdgeInsets.only(right: 6),
-                    child: NoteEditor(key: _editor, note: note, onRun: widget.onRun, maxBlocks: 12),
+                    child: NoteEditor(key: _editor, note: note, onRun: widget.onRun, maxBlocks: 12, dropEmpty: true),
                   ),
                   const SizedBox(height: 8),
                   Padding(
@@ -290,7 +290,10 @@ class _NoteCardState extends State<NoteCard> {
               Positioned(
                 top: 0,
                 right: 0,
-                child: _hover && note.id.isNotEmpty
+                child: _hover && note.id.isEmpty
+                    // A new note not typed in yet: it can only go.
+                    ? WIconButton(icon: LucideIcons300.x, label: 'Discard Note', size: 24, iconSize: 13, onTap: stickies.drop)
+                    : _hover && note.id.isNotEmpty
                     ? Container(
                         decoration: BoxDecoration(color: fill, borderRadius: BorderRadius.circular(7)),
                         child: Row(

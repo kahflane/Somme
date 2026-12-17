@@ -23,6 +23,10 @@ Future<SecretDto> secretSave({required SecretDto secret, String? value}) => Rust
 
 Future<void> secretDelete({required String id}) => RustLib.instance.api.crateApiSecretsSecretDelete(id: id);
 
+/// Empties Everywhere, or one environment of a project. Returns how many
+/// went.
+Future<int> secretsDeleteAll({String? project, String? env}) => RustLib.instance.api.crateApiSecretsSecretsDeleteAll(project: project, env: env);
+
 /// One secret's value, to show or copy.
 Future<String> secretValue({required String id}) => RustLib.instance.api.crateApiSecretsSecretValue(id: id);
 

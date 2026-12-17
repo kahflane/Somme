@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -9,6 +11,7 @@ import 'package:somme/features/terminal/term_controller.dart';
 import 'package:somme/main.dart';
 import 'package:somme/src/rust/api/data.dart' as data;
 import 'package:somme/src/rust/api/secrets.dart' as rs;
+import 'package:somme/widgets/controls.dart' show WSelect;
 
 import 'fake_agent.dart';
 import 'support.dart';
@@ -165,6 +168,72 @@ void main() {
     expect(text, contains('API_TOKEN='));
     expect(text, contains('SHARED_KEY='));
     expect((await Process.run('stat', ['-f', '%Lp', out])).stdout.toString().trim(), '600');
+
+    step('a .env pasted into a new project, from the … menu');
+    core.work.go(Section.secrets);
+    await waitFor(tester, find.text('Everywhere'), why: 'the Secrets page');
+    await tester.tap(find.text('Everywhere').first);
+    await settle(tester, 300);
+    await tester.tap(find.byTooltip('More').first);
+    await settle(tester);
+    await tester.tap(find.text('Paste a .env…'));
+    await waitFor(tester, find.text('Put in'));
+    expect(find.byTooltip('Show'), findsNothing, reason: 'the paste box is plain text');
+    await tester.tap(find.byWidgetPredicate((w) => w is WSelect<String?>));
+    await settle(tester);
+    await tester.tap(find.text('New Project…').last);
+    await waitFor(tester, find.text('Project name'));
+    await fill(tester, 'wren', 'api');
+    await tester.enterText(find.byWidgetPredicate((w) => w is EditableText && w.maxLines == 9), 'ONE=1\nTWO=2\n');
+    await settle(tester);
+    await shot(tester, 's5-paste-sheet');
+    await tester.tap(find.text('Add Secrets'));
+    await waitUntil(tester, () => secretStore.projects.any((p) => p.name == 'api'), why: 'the new project');
+    final api = secretStore.projects.firstWhere((p) => p.name == 'api');
+    await waitUntil(tester, () => secretStore.inProject(api.id, 'development').length == 2, why: 'both in the new project');
+    expect(secretStore.everywhere.map((s) => s.name), isNot(contains('ONE')));
+    await waitFor(tester, find.text('ONE'));
+    await shot(tester, 's5-pasted-project');
+
+    step('one secret goes with ⌫, after asking');
+    await tester.tap(find.text('ONE'));
+    await settle(tester);
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await waitFor(tester, find.text('Delete ONE?'));
+    await tester.tap(find.text('Delete').last);
+    await waitUntil(tester, () => secretStore.inProject(api.id, 'development').length == 1, why: 'ONE to go');
+
+    step('Delete All in an environment');
+    await tester.tap(find.byTooltip('More').first);
+    await settle(tester);
+    await tester.tap(find.text('Delete All in Development…'));
+    await waitFor(tester, find.text('Delete all 1 secret in api · Development?'));
+    await tester.tap(find.text('Delete All').last);
+    await waitUntil(tester, () => secretStore.inProject(api.id, 'development').isEmpty, why: 'the rest to go');
+
+    step('a project deleted from the list on the side');
+    // The name is in the toolbar too: the side list's is the one on the left.
+    final names = find.text('api');
+    final spots = [for (var i = 0; i < names.evaluate().length; i++) tester.getCenter(names.at(i))]..sort((a, b) => a.dx.compareTo(b.dx));
+    await tester.tapAt(spots.first, buttons: kSecondaryButton);
+    await settle(tester);
+    await tester.tap(find.text('Delete Project…'));
+    await waitFor(tester, find.text('Delete the project api?'));
+    await tester.tap(find.text('Delete').last);
+    await waitUntil(tester, () => secretStore.projects.every((p) => p.name != 'api'), why: 'the project to go');
+
+    step('a project made with its .env pasted in');
+    await tester.tap(find.byTooltip('New Project'));
+    await waitFor(tester, find.text('Add Project'));
+    await fill(tester, 'wren', 'web');
+    await tester.enterText(find.byWidgetPredicate((w) => w is EditableText && w.maxLines == 5), 'WEB_KEY=abc');
+    await settle(tester);
+    await shot(tester, 's6-new-project');
+    await tester.tap(find.text('Add Project'));
+    await waitUntil(tester, () => secretStore.projects.any((p) => p.name == 'web'), why: 'the project');
+    final web = secretStore.projects.firstWhere((p) => p.name == 'web');
+    await waitUntil(tester, () => secretStore.inProject(web.id, 'development').length == 1, why: 'its secret');
+    await rs.secretProjectDelete(id: web.id);
 
     step('an agent asks for a secret: once, no, then always');
     final sshd = await TestSshd.start(tester, dir);

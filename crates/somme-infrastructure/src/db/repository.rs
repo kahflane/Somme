@@ -131,13 +131,26 @@ impl PreferenceRepository for SqlRepository {
         }
     }
 
+    /// Updates first and inserts only a new key, as `save` does: on a synced
+    /// database turso 0.8.3 failed the `ON CONFLICT DO UPDATE` form for
+    /// some values ("Payload too small for indicated header size"), and the
+    /// settings sync then tried again without end.
     async fn set_preference(&self, key: &str, value: &str) -> Result<(), RepositoryError> {
-        self.execute(
-            "INSERT INTO preferences (id, value, updated_at) VALUES (?, ?, ?) \
-             ON CONFLICT(id) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
-            vec![Value::Text(key.into()), Value::Text(value.into()), Value::Integer(now())],
-        )
-        .await
+        let values = vec![Value::Text(key.into()), Value::Text(value.into()), Value::Integer(now())];
+        {
+            let conn = self.store.conn().await;
+            let updated = conn
+                .execute("UPDATE preferences SET value = ?2, updated_at = ?3 WHERE id = ?1", values.clone())
+                .await
+                .map_err(storage)?;
+            if updated == 0 {
+                conn.execute("INSERT INTO preferences (id, value, updated_at) VALUES (?1, ?2, ?3)", values)
+                    .await
+                    .map_err(storage)?;
+            }
+        }
+        self.store.mark_changed();
+        Ok(())
     }
 }
 

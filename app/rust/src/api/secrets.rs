@@ -126,6 +126,15 @@ pub async fn secret_delete(id: String) -> Result<(), ApiError> {
     Ok(changed(run(async move { secrets.delete(id).await }).await?))
 }
 
+/// Empties Everywhere, or one environment of a project. Returns how many
+/// went.
+pub async fn secrets_delete_all(project: Option<String>, env: Option<String>) -> Result<u32, ApiError> {
+    let secrets = state::app()?.services.secrets.clone();
+    let project = parse_opt_id(project)?;
+    let gone = run(async move { secrets.delete_all(project, env.as_deref()).await }).await?;
+    Ok(changed(gone as u32))
+}
+
 /// One secret's value, to show or copy.
 pub async fn secret_value(id: String) -> Result<String, ApiError> {
     let secrets = state::app()?.services.secrets.clone();
