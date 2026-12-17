@@ -296,6 +296,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchPlace dco_decode_box_autoadd_search_place(dynamic raw);
 
   @protected
+  SecretAskDto dco_decode_box_autoadd_secret_ask_dto(dynamic raw);
+
+  @protected
   SecretChange dco_decode_box_autoadd_secret_change(dynamic raw);
 
   @protected
@@ -917,6 +920,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickTarget? dco_decode_opt_box_autoadd_quick_target(dynamic raw);
 
   @protected
+  SecretAskDto? dco_decode_opt_box_autoadd_secret_ask_dto(dynamic raw);
+
+  @protected
   SelectionView? dco_decode_opt_box_autoadd_selection_view(dynamic raw);
 
   @protected
@@ -1008,6 +1014,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchPlace dco_decode_search_place(dynamic raw);
+
+  @protected
+  SecretAskDto dco_decode_secret_ask_dto(dynamic raw);
 
   @protected
   SecretChange dco_decode_secret_change(dynamic raw);
@@ -1368,6 +1377,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchPlace sse_decode_box_autoadd_search_place(SseDeserializer deserializer);
+
+  @protected
+  SecretAskDto sse_decode_box_autoadd_secret_ask_dto(SseDeserializer deserializer);
 
   @protected
   SecretChange sse_decode_box_autoadd_secret_change(SseDeserializer deserializer);
@@ -1991,6 +2003,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickTarget? sse_decode_opt_box_autoadd_quick_target(SseDeserializer deserializer);
 
   @protected
+  SecretAskDto? sse_decode_opt_box_autoadd_secret_ask_dto(SseDeserializer deserializer);
+
+  @protected
   SelectionView? sse_decode_opt_box_autoadd_selection_view(SseDeserializer deserializer);
 
   @protected
@@ -2082,6 +2097,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SearchPlace sse_decode_search_place(SseDeserializer deserializer);
+
+  @protected
+  SecretAskDto sse_decode_secret_ask_dto(SseDeserializer deserializer);
 
   @protected
   SecretChange sse_decode_secret_change(SseDeserializer deserializer);
@@ -2442,6 +2460,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_search_place(SearchPlace self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_secret_ask_dto(SecretAskDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_secret_change(SecretChange self, SseSerializer serializer);
@@ -3065,6 +3086,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_quick_target(QuickTarget? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_secret_ask_dto(SecretAskDto? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_selection_view(SelectionView? self, SseSerializer serializer);
 
   @protected
@@ -3156,6 +3180,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_search_place(SearchPlace self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_secret_ask_dto(SecretAskDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_secret_change(SecretChange self, SseSerializer serializer);

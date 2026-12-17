@@ -48,8 +48,8 @@ class _AskSheetState extends State<_AskSheet> {
   /// What had the keyboard before, so it gets it back.
   final _keyboard = FocusReturn();
 
-  void _answer(bool allow) {
-    agentsModel.answer(widget.ask, allow: allow);
+  void _answer(bool allow, {bool always = false}) {
+    agentsModel.answer(widget.ask, allow: allow, always: always);
     _keyboard.giveBack();
   }
 
@@ -60,8 +60,13 @@ class _AskSheetState extends State<_AskSheet> {
     var shown = ask.script.trim();
     if (shown.characters.length > _shownScript) shown = '${shown.characters.take(_shownScript)}\n[…]';
     final question = ask.question;
-    final title = question ?? 'Allow this command?';
-    final said = question != null ? '${ask.who} asks.' : '${ask.who} wants to run this on ${ask.host}.';
+    final secrets = ask.secrets;
+    final title = secrets != null ? '${ask.who} asks for ${secrets.names.join(', ')}' : question ?? 'Allow this command?';
+    final said = secrets != null
+        ? 'From ${secrets.from}, for a script it wants to run on ${ask.host}.'
+        : question != null
+        ? '${ask.who} asks.'
+        : '${ask.who} wants to run this on ${ask.host}.';
     // Deny is the one Return and Esc pick, so nothing is allowed by accident.
     return FocusScope(
       child: CallbackShortcuts(
@@ -95,7 +100,11 @@ class _AskSheetState extends State<_AskSheet> {
                                   width: 34,
                                   height: 34,
                                   decoration: BoxDecoration(color: t.f2, borderRadius: BorderRadius.circular(9)),
-                                  child: Icon(LucideIcons300.shieldQuestionMark, size: 17, color: t.warn),
+                                  child: Icon(
+                                    secrets != null ? LucideIcons300.keyRound : LucideIcons300.shieldQuestionMark,
+                                    size: 17,
+                                    color: secrets != null ? t.tx : t.warn,
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
@@ -134,11 +143,26 @@ class _AskSheetState extends State<_AskSheet> {
                               const SizedBox(height: 10),
                               Text(ask.reason, style: t.small.copyWith(height: 1.45)),
                             ],
+                            if (secrets != null) ...[
+                              const SizedBox(height: 10),
+                              Text(
+                                'The value goes into the script only. The agent never reads it, and it is hidden in the output it gets back.',
+                                style: t.caption.copyWith(height: 1.45),
+                              ),
+                            ],
                             const SizedBox(height: 16),
                             Row(
                               mainAxisAlignment: MainAxisAlignment.end,
                               children: [
-                                WButton(label: 'Allow', height: 28, onTap: () => _answer(true)),
+                                if (secrets != null) ...[
+                                  WButton(
+                                    label: 'Always for ${secrets.project ?? 'Everywhere'}',
+                                    height: 28,
+                                    onTap: () => _answer(true, always: true),
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
+                                WButton(label: secrets != null ? 'Allow Once' : 'Allow', height: 28, onTap: () => _answer(true)),
                                 const SizedBox(width: 8),
                                 // Deny is the safe default, so it is the main button, last.
                                 WButton(label: 'Deny', height: 28, primary: true, onTap: () => _answer(false)),

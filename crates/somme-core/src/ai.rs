@@ -284,8 +284,22 @@ pub struct GuardAsk {
     pub reason: String,
     /// An Ask me step's own question, asked in place of "Allow this command?".
     pub question: Option<String>,
+    /// An agent asks for secrets to put in the script.
+    pub secrets: Option<SecretAsk>,
     /// True when the user allows it. Dropped when there is no one to ask.
     pub answer: oneshot::Sender<bool>,
+}
+
+/// Secrets an agent wants put in a script's environment.
+#[derive(Clone, Debug)]
+pub struct SecretAsk {
+    pub names: Vec<String>,
+    /// Where they come from, like "wren · Production", or "Everywhere".
+    pub from: String,
+    /// The project's name, for "Always for wren". None for Everywhere.
+    pub project: Option<String>,
+    /// What "Always" trusts: the agent and where the secrets come from.
+    pub trust: (String, String),
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -331,7 +345,7 @@ pub async fn check(services: &Services, action: Action, host: &str, ask: impl Fn
         Decision::Block => Outcome::Blocked,
         Decision::Ask => {
             let (answer, answered) = oneshot::channel();
-            let sent = ask(GuardAsk { who, host: host.to_owned(), script, reason: verdict.reason.clone(), question: None, answer });
+            let sent = ask(GuardAsk { who, host: host.to_owned(), script, reason: verdict.reason.clone(), question: None, secrets: None, answer });
             if sent {
                 match tokio::time::timeout(ASK_TIMEOUT, answered).await {
                     Ok(Ok(true)) => Outcome::Allowed,

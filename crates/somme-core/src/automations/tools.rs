@@ -326,6 +326,7 @@ impl Tools for AppTools {
             script: command.to_owned(),
             reason: why.to_owned(),
             question: None,
+            secrets: None,
             answer: oneshot::channel().0,
         };
         Err(match self.ask_and_wait(ask, ASK_TIMEOUT).await {
@@ -343,6 +344,7 @@ impl Tools for AppTools {
             script: message.to_owned(),
             reason: String::new(),
             question: Some(title.trim().to_owned()),
+            secrets: None,
             answer: oneshot::channel().0,
         };
         match self.ask_and_wait(ask, timeout).await {

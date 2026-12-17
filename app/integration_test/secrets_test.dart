@@ -7,8 +7,10 @@ import 'package:somme/core/core.dart';
 import 'package:somme/features/secrets/secrets_model.dart';
 import 'package:somme/features/terminal/term_controller.dart';
 import 'package:somme/main.dart';
+import 'package:somme/src/rust/api/data.dart' as data;
 import 'package:somme/src/rust/api/secrets.dart' as rs;
 
+import 'fake_agent.dart';
 import 'support.dart';
 
 /// The secret manager: a project with a value for each environment, kept
@@ -163,6 +165,99 @@ void main() {
     expect(text, contains('API_TOKEN='));
     expect(text, contains('SHARED_KEY='));
     expect((await Process.run('stat', ['-f', '%Lp', out])).stdout.toString().trim(), '600');
+
+    step('an agent asks for a secret: once, no, then always');
+    final sshd = await TestSshd.start(tester, dir);
+    if (sshd == null) {
+      step('no sshd on this computer, the agent part left out');
+    } else {
+      addTearDown(sshd.stop);
+      final key = await data.keyImport(label: 'test server', privateKey: sshd.clientKey);
+      final saved = await data.hostSave(
+        draft: data.HostDraft(
+          label: 'prod-api',
+          address: '127.0.0.1',
+          port: sshd.port,
+          username: sshd.user,
+          keyId: key.id,
+          password: const data.SecretChange.keep(),
+          tags: const [],
+        ),
+      );
+      await waitUntil(tester, () => core.library.host(saved.id) != null, why: 'the SSH host');
+      core.work.openHost(core.library.host(saved.id)!);
+      await waitFor(tester, find.text('Trust and connect'), seconds: 30);
+      await tester.tap(find.text('Trust and connect'));
+      final remote = core.work.pane!;
+      await waitUntil(tester, () => remote.frame?.atPrompt ?? false, seconds: 30, why: 'the server prompt');
+      await rs.secretSave(
+        secret: rs.SecretDto(id: '', name: 'DEPLOY_KEY', project: project.id, envs: const ['production'], note: '', agents: true, createdAt: 0, updatedAt: 0),
+        value: "dep'loy-424242",
+      );
+      core.settings.set({'agentAccess': true, 'guardRules': <Object>[]});
+      await waitUntil(tester, () => File('${core.info.dataDir}/agents/mcp.sock').existsSync(), why: 'agents to be let in');
+      final agent = await FakeAgent.connect(core.info.dataDir);
+      addTearDown(agent.close);
+      final names = (await agent.call('list_secrets', {})).text;
+      expect(names, contains('DEPLOY_KEY'));
+      expect(names, isNot(contains('API_TOKEN')), reason: 'only those agents may ask for');
+      final args = {
+        'host': 'prod-api',
+        'script': r'echo "k=$DEPLOY_KEY n=${#DEPLOY_KEY}"',
+        'secrets': ['DEPLOY_KEY'],
+        'secrets_project': 'wren',
+        'secrets_environment': 'production',
+      };
+      const asks = 'test-agent 1.0 asks for DEPLOY_KEY';
+      final once = agent.call('run_script', args);
+      await waitFor(tester, find.text(asks));
+      expect(find.text('From wren · Production, for a script it wants to run on prod-api.'), findsOneWidget);
+      await settle(tester, 400);
+      await shot(tester, 's5-agent-asks');
+      await tester.tap(find.text('Allow Once'));
+      final got = await once;
+      expect(got.failed, isFalse, reason: got.text);
+      expect(got.text, contains('k=‹DEPLOY_KEY› n=14'));
+      expect(got.text, isNot(contains('424242')));
+
+      final no = agent.call('run_script', args);
+      await waitFor(tester, find.text(asks));
+      await settle(tester, 300);
+      await tester.tap(find.text('Deny'));
+      final denied = await no;
+      expect(denied.failed, isTrue);
+      expect(denied.text, contains('did not let you have DEPLOY_KEY'));
+
+      final always = agent.call('run_script', args);
+      await waitFor(tester, find.text(asks));
+      await settle(tester, 300);
+      await tester.tap(find.text('Always for wren'));
+      expect((await always).failed, isFalse);
+      // Not asked again.
+      final again = await agent.call('run_script', args);
+      expect(again.text, contains('k=‹DEPLOY_KEY›'));
+      await settle(tester, 600);
+      expect(find.text(asks), findsNothing);
+      // One agents may not have is refused without asking.
+      final not = await agent.call('run_script', {...args, 'secrets': ['API_TOKEN']});
+      expect(not.failed, isTrue);
+      expect(not.text, contains('list_secrets'));
+    }
+
+    step('no value is anywhere on disk in plain text');
+    for (final f in Directory(core.info.dataDir).listSync(recursive: true).whereType<File>()) {
+      if (f.path == out || f.path.contains('/sshd/')) continue;
+      final String text;
+      try {
+        text = String.fromCharCodes(f.readAsBytesSync());
+      } on FileSystemException {
+        // Gone since the listing, or a socket.
+        continue;
+      }
+      for (final value in ['tok-prod-9876543', 'tok-dev-1234567', 'shared-abcdef1', 'loy-424242', 'ghp_abcdefghijklmnopqrstuvwxyz']) {
+        expect(text.contains(value), isFalse, reason: '$value in ${f.path}');
+      }
+    }
 
     step('locked: nothing to read');
     await core.vault.lock();

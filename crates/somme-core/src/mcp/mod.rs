@@ -24,6 +24,28 @@ use log::{Record, ScriptLog};
 pub use log::{GuardNote, HostRef, Run, RunEnd};
 pub use server::explain;
 
+/// Agents the user said Always to, by agent and where the secrets come
+/// from, until Somme quits.
+static TRUSTED: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// An agent's name without its version: "claude-code 2.1.0" is claude-code.
+pub fn agent_name(agent: &str) -> String {
+    agent.split_whitespace().next().unwrap_or(agent).to_lowercase()
+}
+
+/// The user said Always: the agent gets secrets from there without asking
+/// again, until Somme quits.
+pub fn trust_secrets(trust: (String, String)) {
+    let mut trusted = TRUSTED.lock();
+    if !trusted.contains(&trust) {
+        trusted.push(trust);
+    }
+}
+
+pub fn trusts_secrets(trust: &(String, String)) -> bool {
+    TRUSTED.lock().contains(trust)
+}
+
 use crate::ai::GuardAsk;
 use crate::runtime;
 use crate::services::Services;

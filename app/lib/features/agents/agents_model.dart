@@ -41,16 +41,23 @@ class AgentsModel extends ChangeNotifier {
       case ag.AgentsEvent_Ask(:final field0):
         _asks.add(field0);
         // The user may be in another app.
-        Native.notify('Somme is waiting for you', switch (field0.question) {
-          final question? => '${field0.who} asks: $question',
-          null => '${field0.who} wants to run a command on ${field0.host}.',
+        Native.notify('Somme is waiting for you', switch ((field0.question, field0.secrets)) {
+          (_, final secrets?) => '${field0.who} asks for ${secrets.names.join(', ')}.',
+          (final question?, _) => '${field0.who} asks: $question',
+          _ => '${field0.who} wants to run a command on ${field0.host}.',
         });
         notifyListeners();
     }
   }
 
-  void answer(ag.GuardAskDto ask, {required bool allow}) {
-    ag.guardAnswer(id: ask.id, allow: allow);
+  /// [always]: an agent asking for secrets gets them from there without
+  /// asking again, until Somme quits.
+  void answer(ag.GuardAskDto ask, {required bool allow, bool always = false}) {
+    if (always) {
+      ag.guardAnswerAlways(id: ask.id);
+    } else {
+      ag.guardAnswer(id: ask.id, allow: allow);
+    }
     _asks.remove(ask);
     notifyListeners();
   }

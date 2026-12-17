@@ -19,7 +19,10 @@ const INSTRUCTIONS: &str = "Somme is the user's SSH app. list_hosts shows the se
 run_script runs a shell script on one of them over SSH and returns the exit code and output. \
 Scripts run without a terminal and get no input, so use non-interactive flags (for example `sudo -n`, `apt-get -y`). \
 Somme writes every script to a log the user can see. \
-list_automations shows the automations the user lets agents start; run_automation starts one and automation_status tells how it went.";
+list_automations shows the automations the user lets agents start; run_automation starts one and automation_status tells how it went. \
+list_secrets shows the names of secrets the user lets agents ask for. To use them, name them in run_script's `secrets`: \
+Somme asks the user, then sets them as environment variables for that script only. You never get a value: \
+in the output it shows as ‹NAME›.";
 
 /// The longest run_automation waits for a run to end.
 const MAX_WAIT: u64 = 10 * 60;
@@ -49,6 +52,29 @@ pub struct ScriptRun {
     pub seconds: f64,
 }
 
+/// A secret agents may ask for, by name. Never its value.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct SecretInfo {
+    pub name: String,
+    /// Its project; none is Everywhere, kept for every project.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub project: Option<String>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub environments: Vec<String>,
+}
+
+/// Secrets an agent wants set for a script: names, from a project's
+/// environment or from Everywhere.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SecretWant {
+    pub names: Vec<String>,
+    pub project: Option<String>,
+    pub environment: Option<String>,
+}
+
+/// The most secrets one script may ask for.
+const MAX_SECRETS: usize = 20;
+
 /// An automation agents may start.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct AutomationInfo {
@@ -66,7 +92,14 @@ pub struct AutomationInfo {
 #[async_trait]
 pub trait Backend: Send + Sync {
     async fn hosts(&self) -> Result<Vec<HostInfo>, String>;
-    async fn run(&self, agent: &str, host: &HostInfo, script: &str, timeout: Duration) -> Result<ScriptRun, String>;
+    /// Runs a script; with `secrets`, after the user lets the agent have
+    /// them, set in its environment and hidden in its output.
+    async fn run(&self, agent: &str, host: &HostInfo, script: &str, timeout: Duration, secrets: Option<&SecretWant>) -> Result<ScriptRun, String>;
+
+    /// The secrets the user lets agents ask for.
+    async fn secrets(&self) -> Result<Vec<SecretInfo>, String> {
+        Ok(Vec::new())
+    }
 
     /// The automations the user lets agents start.
     async fn automations(&self) -> Result<Vec<AutomationInfo>, String> {
@@ -161,6 +194,7 @@ impl Session {
         let args = &params["arguments"];
         match params["name"].as_str().unwrap_or_default() {
             "list_hosts" => Ok(tool_result(list_hosts(backend).await)),
+            "list_secrets" => Ok(tool_result(list_secrets(backend).await)),
             "run_script" => Ok(tool_result(self.run_script(backend, args).await)),
             "list_automations" => Ok(tool_result(list_automations(backend).await)),
             "run_automation" => Ok(tool_result(self.run_automation(backend, args).await)),
@@ -183,9 +217,10 @@ impl Session {
                 .filter(|s| (1..=MAX_TIMEOUT).contains(s))
                 .ok_or(format!("`timeout_seconds` must be a whole number from 1 to {MAX_TIMEOUT}."))?,
         };
+        let secrets = secret_want(args)?;
         let hosts = backend.hosts().await?;
         let host = resolve(&hosts, wanted)?;
-        let run = backend.run(&self.agent(), host, script, Duration::from_secs(seconds)).await?;
+        let run = backend.run(&self.agent(), host, script, Duration::from_secs(seconds), secrets.as_ref()).await?;
         Ok(report(&run, seconds))
     }
 }
@@ -246,6 +281,40 @@ async fn list_automations(backend: &dyn Backend) -> Result<String, String> {
 async fn automation_status(backend: &dyn Backend, args: &Value) -> Result<String, String> {
     let run = args["run"].as_str().map(str::trim).filter(|r| !r.is_empty()).ok_or("`run` is required: the run id run_automation gave.")?;
     Ok(backend.automation_status(run).await?.1)
+}
+
+/// The secrets run_script asks for, if any.
+fn secret_want(args: &Value) -> Result<Option<SecretWant>, String> {
+    let names = match &args["secrets"] {
+        Value::Null => return Ok(None),
+        Value::Array(names) => names
+            .iter()
+            .map(|name| name.as_str().map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned))
+            .collect::<Option<Vec<String>>>()
+            .ok_or("`secrets` must be a list of names from list_secrets.")?,
+        _ => return Err("`secrets` must be a list of names from list_secrets.".into()),
+    };
+    if names.is_empty() {
+        return Ok(None);
+    }
+    if names.len() > MAX_SECRETS {
+        return Err(format!("Ask for at most {MAX_SECRETS} secrets at once."));
+    }
+    let text = |key: &str| args[key].as_str().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    let project = text("secrets_project");
+    let environment = text("secrets_environment");
+    if project.is_some() && environment.is_none() {
+        return Err("`secrets_environment` is required with `secrets_project`: development, staging or production.".into());
+    }
+    Ok(Some(SecretWant { names, project, environment }))
+}
+
+async fn list_secrets(backend: &dyn Backend) -> Result<String, String> {
+    let secrets = backend.secrets().await?;
+    if secrets.is_empty() {
+        return Ok("The user has not let agents ask for any secret. They can turn on \"Agents may ask for it\" on one in Somme's Secrets.".to_owned());
+    }
+    serde_json::to_string_pretty(&secrets).map_err(|err| err.to_string())
 }
 
 async fn list_hosts(backend: &dyn Backend) -> Result<String, String> {
@@ -332,12 +401,27 @@ fn tools() -> Value {
                         "maximum": MAX_TIMEOUT,
                         "default": DEFAULT_TIMEOUT,
                         "description": "Stop the script after this many seconds."
-                    }
+                    },
+                    "secrets": {
+                        "type": "array",
+                        "items": { "type": "string" },
+                        "maxItems": MAX_SECRETS,
+                        "description": "Names of secrets from list_secrets to set as environment variables for this script. Somme asks the user first. Use them as $NAME; their values show as ‹NAME› in the output."
+                    },
+                    "secrets_project": { "type": "string", "description": "The project the secrets are in, from list_secrets. Leave it out for secrets kept Everywhere." },
+                    "secrets_environment": { "type": "string", "enum": ["development", "staging", "production"], "description": "The project's environment to take them from." }
                 },
                 "required": ["host", "script"],
                 "additionalProperties": false
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": true }
+        },
+        {
+            "name": "list_secrets",
+            "title": "List secrets",
+            "description": "Lists the names of secrets the user lets agents ask for, with their project and environments. Never their values. Name them in run_script's `secrets` to have them set for a script.",
+            "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false }
         },
         {
             "name": "list_automations",
@@ -394,6 +478,7 @@ mod tests {
     struct Fake {
         ran: Mutex<Vec<(String, String, String, u64)>>,
         started: Mutex<Vec<Started>>,
+        wanted: Mutex<Option<SecretWant>>,
     }
 
     #[async_trait]
@@ -411,8 +496,9 @@ mod tests {
             Ok(vec![host("1", "web"), host("2", "db"), host("3", "db")])
         }
 
-        async fn run(&self, agent: &str, host: &HostInfo, script: &str, timeout: Duration) -> Result<ScriptRun, String> {
+        async fn run(&self, agent: &str, host: &HostInfo, script: &str, timeout: Duration, secrets: Option<&SecretWant>) -> Result<ScriptRun, String> {
             self.ran.lock().push((agent.into(), host.id.clone(), script.into(), timeout.as_secs()));
+            *self.wanted.lock() = secrets.cloned();
             Ok(ScriptRun {
                 exit_status: Some(0),
                 stdout: "up 3 days\n".into(),
@@ -465,7 +551,25 @@ mod tests {
 
         let list = session.handle(&fake, json!({ "jsonrpc": "2.0", "id": 2, "method": "tools/list" })).await.unwrap();
         let names: Vec<&str> = list["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-        assert_eq!(names, ["list_hosts", "run_script", "list_automations", "run_automation", "automation_status"]);
+        assert_eq!(names, ["list_hosts", "run_script", "list_secrets", "list_automations", "run_automation", "automation_status"]);
+    }
+
+    #[tokio::test]
+    async fn scripts_name_the_secrets_they_want() {
+        let fake = Fake::default();
+        let session = Session::default();
+        let none = session.handle(&fake, call(1, "list_secrets", json!({}))).await.unwrap();
+        assert!(text(&none).contains("Agents may ask for it"));
+        let asked = json!({ "host": "web", "script": "deploy", "secrets": ["STRIPE_KEY"], "secrets_project": "wren", "secrets_environment": "production" });
+        assert_eq!(session.handle(&fake, call(2, "run_script", asked)).await.unwrap()["result"]["isError"], false);
+        let want = fake.wanted.lock().clone().unwrap();
+        assert_eq!(want, SecretWant { names: vec!["STRIPE_KEY".into()], project: Some("wren".into()), environment: Some("production".into()) });
+        // A project needs its environment.
+        let half = json!({ "host": "web", "script": "deploy", "secrets": ["STRIPE_KEY"], "secrets_project": "wren" });
+        assert_eq!(session.handle(&fake, call(3, "run_script", half)).await.unwrap()["result"]["isError"], true);
+        let plain = json!({ "host": "web", "script": "uptime" });
+        session.handle(&fake, call(4, "run_script", plain)).await.unwrap();
+        assert!(fake.wanted.lock().is_none());
     }
 
     #[tokio::test]
