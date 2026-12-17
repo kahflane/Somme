@@ -1,5 +1,5 @@
 use serde::{Deserialize, Serialize};
-use somme_domain::{Group, Host, Id, Identity, KnownHost, PortForward, Snippet, SshKey};
+use somme_domain::{Group, Host, Id, Identity, KnownHost, Note, PortForward, Snippet, SshKey};
 
 use crate::ports::{KeyboardPrompt, PromptAnswer, PromptKind, RemoteEntry, SyncState};
 
@@ -214,6 +214,65 @@ pub struct AutomationInput {
     pub document: String,
 }
 
+/// A project of secrets: a name, the folder it is for, and the environment
+/// a terminal there loads by itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretProjectView {
+    pub id: Id,
+    pub name: String,
+    pub folder: Option<String>,
+    pub auto: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretProjectInput {
+    pub id: Option<Id>,
+    pub name: String,
+    pub folder: Option<String>,
+    pub auto: Option<String>,
+}
+
+/// A secret without its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretView {
+    pub id: Id,
+    pub name: String,
+    /// None: Everywhere.
+    pub project: Option<Id>,
+    pub envs: Vec<String>,
+    pub note: String,
+    pub remind_at: Option<i64>,
+    pub agents: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretsView {
+    pub projects: Vec<SecretProjectView>,
+    pub secrets: Vec<SecretView>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretInput {
+    pub id: Option<Id>,
+    pub name: String,
+    /// None keeps the value it has.
+    pub value: Option<String>,
+    pub project: Option<Id>,
+    pub envs: Vec<String>,
+    pub note: String,
+    pub remind_at: Option<i64>,
+    pub agents: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SnippetView {
@@ -242,6 +301,57 @@ pub struct SnippetInput {
     pub id: Option<Id>,
     pub label: String,
     pub script: String,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteView {
+    pub id: Id,
+    pub title: String,
+    pub body: String,
+    pub color: String,
+    pub pinned: bool,
+    pub floating: bool,
+    pub folded: bool,
+    pub archived: bool,
+    pub hosts: Vec<Id>,
+    pub folder: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+impl From<Note> for NoteView {
+    fn from(n: Note) -> Self {
+        Self {
+            id: n.id,
+            title: n.title,
+            body: n.body,
+            color: n.color,
+            pinned: n.pinned,
+            floating: n.floating,
+            folded: n.folded,
+            archived: n.archived,
+            hosts: n.hosts,
+            folder: n.folder,
+            created_at: n.created_at,
+            updated_at: n.updated_at,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NoteInput {
+    pub id: Option<Id>,
+    pub title: String,
+    pub body: String,
+    pub color: String,
+    pub pinned: bool,
+    pub floating: bool,
+    pub folded: bool,
+    pub archived: bool,
+    pub hosts: Vec<Id>,
+    pub folder: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize)]

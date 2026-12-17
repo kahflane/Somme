@@ -5,6 +5,7 @@
 #   C;<command>              the command starts running
 #   P;<path>                 PATH changed, for completing command names
 #   H;<folder>               the home folder, for showing ~ on a server
+# Somme loads secrets with a key only it types (see _somme_secrets).
 # Text is percent-encoded so it cannot end a mark early. Each mark starts with
 # a secret Somme picked for this shell, so program output cannot fake one.
 
@@ -58,6 +59,17 @@ _somme_preexec() {
   _somme_mark "C;$REPLY"
 }
 
+# Loads secrets Somme sends: it types ESC [6973~, the length, a colon and
+# shell text that sets or unsets them. Only this widget reads that text, so
+# it is never shown, never in history and never in a file.
+_somme_secrets() {
+  builtin local n= c= text=
+  while builtin read -k 1 c && [[ $c == [0-9] ]]; do n+=$c; done
+  [[ -n $n ]] || builtin return 0
+  builtin read -k $n text
+  builtin eval "$text"
+}
+
 # Runs at the first prompt, after the user's config, so the prompt hook runs
 # first (it needs the exit code) and the command hook runs last.
 _somme_init() {
@@ -65,6 +77,12 @@ _somme_init() {
   preexec_functions=(${preexec_functions:#_somme_preexec} _somme_preexec)
   builtin autoload -Uz add-zle-hook-widget && add-zle-hook-widget line-finish _somme_line_finish
   builtin unsetopt prompt_sp
+  # Bound here, after the user's config, so a keymap it picks has it too.
+  builtin zle -N _somme_secrets
+  builtin local map
+  for map in emacs viins vicmd; do
+    builtin bindkey -M $map '\e[6973~' _somme_secrets
+  done
   _somme_precmd
 }
 

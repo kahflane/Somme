@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
+import '../features/notes/note_sheet.dart';
+import '../features/notes/notes_model.dart';
 import '../core/core.dart';
 import '../core/work_tab.dart';
 import '../features/editor/editor_actions.dart';
@@ -478,6 +480,8 @@ class _PaletteState extends State<_Palette> {
   String _goKeys(Section s) => switch (s) {
     Section.hosts => os.appShortcutLabel('H', shift: true),
     Section.automations => os.appShortcutLabel('3', alt: true),
+    Section.notes => os.appShortcutLabel('4', alt: true),
+    Section.secrets => os.appShortcutLabel('5', alt: true),
     Section.settings => os.appShortcutLabel(','),
     _ => '',
   };
@@ -519,6 +523,7 @@ class _PaletteState extends State<_Palette> {
         text: 'New Board whiteboard mind map',
         run: work.newBoard,
       ),
+      _Entry(title: 'New Note', detail: quickNoteLabel, kind: 'Command', icon: LucideIcons300.stickyNote, text: 'New Note sticky', run: quickNote),
       _Entry(
         title: 'Show or Hide Sidebar',
         detail: os.isMac ? '⌃⌘S' : os.appShortcutLabel('B'),

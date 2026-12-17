@@ -22,6 +22,17 @@ static SINK: Mutex<Option<StreamSink<AgentsEvent>>> = Mutex::new(None);
 /// Questions the guard waits on, by the number the app knows each by.
 static ASKS: Mutex<Option<HashMap<u64, oneshot::Sender<bool>>>> = Mutex::new(None);
 static NEXT: AtomicU64 = AtomicU64::new(1);
+/// What Always trusts, for questions about secrets, by the same number.
+static TRUST: Mutex<Option<HashMap<u64, (String, String)>>> = Mutex::new(None);
+
+/// An agent asks for secrets to put in a script.
+pub struct SecretAskDto {
+    pub names: Vec<String>,
+    /// Like "wren · Production", or "Everywhere".
+    pub from: String,
+    /// The project's name, for "Always for wren". None for Everywhere.
+    pub project: Option<String>,
+}
 
 /// The guard wants the user to allow something first.
 pub struct GuardAskDto {
@@ -35,6 +46,8 @@ pub struct GuardAskDto {
     pub reason: String,
     /// A step's own question, asked in place of "Allow this command?".
     pub question: Option<String>,
+    /// The secrets an agent asks for, when it asks for some.
+    pub secrets: Option<SecretAskDto>,
 }
 
 pub enum AgentsEvent {
@@ -56,7 +69,11 @@ fn send(event: AgentsEvent) {
 pub fn ask(ask: GuardAsk) {
     let id = NEXT.fetch_add(1, Ordering::Relaxed);
     ASKS.lock().get_or_insert_with(HashMap::new).insert(id, ask.answer);
-    send(AgentsEvent::Ask(GuardAskDto { id, who: ask.who, host: ask.host, script: ask.script, reason: ask.reason, question: ask.question }));
+    let secrets = ask.secrets.map(|s| {
+        TRUST.lock().get_or_insert_with(HashMap::new).insert(id, s.trust);
+        SecretAskDto { names: s.names, from: s.from, project: s.project }
+    });
+    send(AgentsEvent::Ask(GuardAskDto { id, who: ask.who, host: ask.host, script: ask.script, reason: ask.reason, question: ask.question, secrets }));
 }
 
 /// Starts the agents' side of the app. Called once, when the app starts.
@@ -100,10 +117,21 @@ pub fn agents_events(sink: StreamSink<AgentsEvent>) {
 /// The user's answer to a question from the guard.
 #[frb(sync)]
 pub fn guard_answer(id: u64, allow: bool) {
+    TRUST.lock().as_mut().map(|trust| trust.remove(&id));
     let waiting = ASKS.lock().as_mut().and_then(|asks| asks.remove(&id));
     if let Some(answer) = waiting {
         let _ = answer.send(allow);
     }
+}
+
+/// The user said Always to an agent asking for secrets: it gets them from
+/// there without asking again, until Somme quits. Allows this one.
+#[frb(sync)]
+pub fn guard_answer_always(id: u64) {
+    if let Some(trust) = TRUST.lock().as_mut().and_then(|trust| trust.remove(&id)) {
+        somme_core::mcp::trust_secrets(trust);
+    }
+    guard_answer(id, true);
 }
 
 /// How one script went.

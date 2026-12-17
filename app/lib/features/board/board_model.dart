@@ -4,6 +4,8 @@ import 'dart:ui';
 
 import 'package:flutter/foundation.dart';
 
+import '../../widgets/canvas_camera.dart';
+
 /// What a thing on a board is.
 enum ItemKind { sticky, text, shape, arrow, mind, table, chart, frame, widget, image, pen }
 
@@ -244,7 +246,9 @@ String colorHex(int argb) => (argb >> 24) == 0xFF ? '#${(argb & 0xFFFFFF).toRadi
 /// A board: its things, in the order they are drawn, what is picked, and
 /// the history to undo.
 class Board extends ChangeNotifier {
-  Board({List<BoardItem>? items, this.view = Offset.zero, this.zoom = 1}) : _items = items ?? [] {
+  Board({List<BoardItem>? items, Offset view = Offset.zero, double zoom = 1})
+    : _items = items ?? [],
+      camera = CanvasCamera(smallest: minZoom, biggest: maxZoom, pan: -view * zoom, zoom: zoom) {
     _index();
     _saved = _snapshot();
     _history.add(_saved);
@@ -307,10 +311,22 @@ class Board extends ChangeNotifier {
   List<BoardItem> get items => _items;
   BoardItem? item(String? id) => id == null ? null : _byId[id];
 
-  /// Where the board is looked at: the board point at the view's top left,
-  /// and how big it is drawn.
-  Offset view;
-  double zoom;
+  /// Where the board is looked at. A move of it tells only the camera's
+  /// listeners, not the board's: panning draws nothing on the board again.
+  final CanvasCamera camera;
+
+  /// The board point at the view's top left, and how big the board is
+  /// drawn. Setting them moves the camera without telling anyone: call
+  /// `camera.moved()` after.
+  Offset get view => -camera.pan / camera.zoom;
+  set view(Offset at) => camera.pan = -at * camera.zoom;
+  double get zoom => camera.zoom;
+  set zoom(double zoom) {
+    final at = view;
+    camera
+      ..zoom = zoom
+      ..pan = -at * zoom;
+  }
 
   /// What is picked.
   final Set<String> picked = {};

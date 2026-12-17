@@ -10,6 +10,7 @@ somme-domain.workspace = true
 async-trait.workspace = true
 dashmap.workspace = true
 serde.workspace = true
+serde_json.workspace = true
 thiserror.workspace = true
 tokio = { workspace = true, features = ["sync", "macros"] }
 tracing.workspace = true

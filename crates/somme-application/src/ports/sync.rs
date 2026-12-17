@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use somme_domain::{
-    Automation, Group, Host, Identity, KnownHostRepository, PortForward, Repository, Snippet, SshKey, VaultRepository,
+    Automation, Group, Host, Identity, KnownHostRepository, Note, PortForward, Repository, Secret, Snippet, SshKey, VaultRepository,
 };
 
 use crate::ports::GatewayError;
@@ -13,6 +13,8 @@ pub trait VaultData:
     + Repository<Identity>
     + Repository<Snippet>
     + Repository<Automation>
+    + Repository<Secret>
+    + Repository<Note>
     + Repository<Host>
     + Repository<PortForward>
     + KnownHostRepository
@@ -26,6 +28,8 @@ impl<T> VaultData for T where
         + Repository<Identity>
         + Repository<Snippet>
         + Repository<Automation>
+        + Repository<Secret>
+        + Repository<Note>
         + Repository<Host>
         + Repository<PortForward>
         + KnownHostRepository

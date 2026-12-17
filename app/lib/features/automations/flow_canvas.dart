@@ -1,4 +1,6 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 
 import '../../theme/tokens.dart';
+import '../../widgets/canvas_camera.dart';
 import '../../widgets/controls.dart';
 import '../../widgets/menu.dart';
 import '../../widgets/pressable.dart';
@@ -28,11 +31,14 @@ class FlowCanvas extends StatefulWidget {
   State<FlowCanvas> createState() => FlowCanvasState();
 }
 
-class FlowCanvasState extends State<FlowCanvas> {
+class FlowCanvasState extends State<FlowCanvas> with SingleTickerProviderStateMixin {
   final _focus = FocusNode(debugLabel: 'flow canvas');
   final _box = GlobalKey();
-  Offset _pan = Offset.zero;
-  double _zoom = 1;
+
+  /// Where the flow is looked at. Panning and pinching move only it: the
+  /// cards sit on a layer it moves, and are not built again.
+  final _camera = CanvasCamera(smallest: _smallest, biggest: _biggest);
+  late final _motion = CanvasMotion(_camera, this);
   Size _size = Size.zero;
   bool _fitSoon = true;
 
@@ -41,10 +47,9 @@ class FlowCanvasState extends State<FlowCanvas> {
 
   /// The pointer's last place while a card moves.
   Offset? _held;
-  double _lastScale = 1;
 
   FlowEdit get edit => widget.edit;
-  double get zoom => _zoom;
+  double get zoom => _camera.zoom;
 
   @override
   void initState() {
@@ -65,22 +70,35 @@ class FlowCanvasState extends State<FlowCanvas> {
   @override
   void dispose() {
     edit.fit.removeListener(_fitAsked);
+    _motion.dispose();
+    _camera.dispose();
     _focus.dispose();
     super.dispose();
   }
 
   void _fitAsked() => setState(() => _fitSoon = true);
 
-  Offset toView(Offset at) => at * _zoom + _pan;
-  Offset toFlow(Offset at) => (at - _pan) / _zoom;
+  Offset toView(Offset at) => _camera.toView(at);
+  Offset toFlow(Offset at) => _camera.toCanvas(at);
 
-  /// Puts every step in view, no bigger than 100%.
-  void fit() {
+  /// Puts every step in view, no bigger than 100%. Flies there when
+  /// [glide], or is there at once.
+  void fit({bool glide = false}) {
     final nodes = edit.draft.nodes;
     if (_size.isEmpty) return;
+    void go(Offset pan, double zoom) {
+      if (glide) {
+        _motion.flyTo(pan, zoom, _size);
+      } else {
+        _motion.stop();
+        _camera
+          ..pan = pan
+          ..zoom = zoom;
+      }
+    }
+
     if (nodes.isEmpty) {
-      _zoom = 1;
-      _pan = Offset(_size.width / 2 - stepWidth / 2, 56);
+      go(Offset(_size.width / 2 - stepWidth / 2, 56), 1);
       return;
     }
     var bounds = stepAt(nodes.first as Map<String, dynamic>) & const Size(stepWidth, stepHeight);
@@ -89,32 +107,28 @@ class FlowCanvasState extends State<FlowCanvas> {
     }
     const edge = 56.0;
     final room = Size(math.max(_size.width - edge * 2, 80), math.max(_size.height - edge * 2, 80));
-    _zoom = math.min(1.0, math.min(room.width / bounds.width, room.height / bounds.height)).clamp(_smallest, _biggest).toDouble();
-    final middle = Offset(_size.width / 2 - bounds.center.dx * _zoom, _size.height / 2 - bounds.center.dy * _zoom);
+    final zoom = math.min(1.0, math.min(room.width / bounds.width, room.height / bounds.height)).clamp(_smallest, _biggest).toDouble();
+    final middle = Offset(_size.width / 2 - bounds.center.dx * zoom, _size.height / 2 - bounds.center.dy * zoom);
     // A short flow starts near the top, not in the middle.
-    _pan = bounds.height * _zoom < room.height ? Offset(middle.dx, edge - bounds.top * _zoom) : middle;
-  }
-
-  void _zoomAt(Offset at, double factor) {
-    final next = (_zoom * factor).clamp(_smallest, _biggest).toDouble();
-    if (next == _zoom) return;
-    setState(() {
-      // The place under the pointer stays under it.
-      _pan = at - (at - _pan) * (next / _zoom);
-      _zoom = next;
-    });
+    go(bounds.height * zoom < room.height ? Offset(middle.dx, edge - bounds.top * zoom) : middle, zoom);
   }
 
   void _scrolled(PointerSignalEvent event) {
-    if (event is PointerScrollEvent) {
-      final keys = HardwareKeyboard.instance;
-      if (keys.isControlPressed || keys.isMetaPressed) {
-        _zoomAt(event.localPosition, math.exp(-event.scrollDelta.dy / 300));
-      } else {
-        setState(() => _pan -= event.scrollDelta);
-      }
-    } else if (event is PointerScaleEvent) {
-      _zoomAt(event.localPosition, event.scale);
+    switch (event) {
+      // A finger back on the trackpad stops the coast.
+      case PointerScrollInertiaCancelEvent():
+        _motion.stop();
+      case PointerScrollEvent():
+        final keys = HardwareKeyboard.instance;
+        if (keys.isControlPressed || keys.isMetaPressed) {
+          _motion.zoomBy(event.localPosition, math.exp(-event.scrollDelta.dy / 300));
+        } else {
+          _motion.wheelPan(event.scrollDelta);
+        }
+      case PointerScaleEvent():
+        _motion.zoomBy(event.localPosition, event.scale);
+      default:
+        break;
     }
   }
 
@@ -158,7 +172,7 @@ class FlowCanvasState extends State<FlowCanvas> {
         final size = box.biggest;
         if (size != _size) {
           // The middle stays in the middle when the room changes.
-          if (!_size.isEmpty && !_fitSoon) _pan += Offset((size.width - _size.width) / 2, 0);
+          if (!_size.isEmpty && !_fitSoon) _camera.pan += Offset((size.width - _size.width) / 2, 0);
           _size = size;
         }
         if (_fitSoon && !size.isEmpty) {
@@ -172,18 +186,17 @@ class FlowCanvasState extends State<FlowCanvas> {
             final run = edit.shownRun;
             final lines = _lines(flow);
             final over = _pull == null ? null : _stepUnder(_pull!.at);
+            final area = _area(flow);
             return Focus(
               focusNode: _focus,
               onKeyEvent: _key,
               child: Listener(
+                // A click stops a coast or glide where it is.
+                onPointerDown: (_) => _motion.stop(),
                 onPointerSignal: _scrolled,
-                onPointerPanZoomStart: (_) => _lastScale = 1,
-                onPointerPanZoomUpdate: (event) {
-                  final factor = event.scale / _lastScale;
-                  _lastScale = event.scale;
-                  if ((factor - 1).abs() > .0005) _zoomAt(event.localPosition, factor);
-                  if (event.localPanDelta != Offset.zero) setState(() => _pan += event.localPanDelta);
-                },
+                onPointerPanZoomStart: _motion.pinchStart,
+                onPointerPanZoomUpdate: _motion.pinchUpdate,
+                onPointerPanZoomEnd: _motion.pinchEnd,
                 child: ClipRect(
                   child: Stack(
                     key: _box,
@@ -195,11 +208,10 @@ class FlowCanvasState extends State<FlowCanvas> {
                             _focus.requestFocus();
                             edit.pick(const PickedNothing());
                           },
-                          onPanUpdate: (details) => setState(() => _pan += details.delta),
+                          onPanUpdate: (details) => _camera.place(_camera.pan + details.delta, _camera.zoom),
                           child: CustomPaint(
                             painter: _Ground(
-                              pan: _pan,
-                              zoom: _zoom,
+                              camera: _camera,
                               dots: t.f3,
                               lines: lines,
                               line: t.t3,
@@ -209,10 +221,25 @@ class FlowCanvasState extends State<FlowCanvas> {
                           ),
                         ),
                       ),
-                      for (final line in lines) _chip(context, line),
-                      for (final node in flow.nodes)
-                        _card(context, node as Map<String, dynamic>, run?.step(node['id'] as String), skippedRun: run != null, target: over == node['id']),
-                      for (final node in flow.nodes) ..._ports(context, node as Map<String, dynamic>),
+                      Positioned.fill(
+                        child: CameraPlane(
+                          camera: _camera,
+                          area: area,
+                          children: [
+                            for (final line in lines) _chip(context, line, area.topLeft),
+                            for (final node in flow.nodes)
+                              _card(
+                                context,
+                                node as Map<String, dynamic>,
+                                area.topLeft,
+                                run?.step(node['id'] as String),
+                                skippedRun: run != null,
+                                target: over == node['id'],
+                              ),
+                            for (final node in flow.nodes) ..._ports(context, node as Map<String, dynamic>, area.topLeft),
+                          ],
+                        ),
+                      ),
                       if (flow.nodes.isEmpty)
                         Positioned.fill(
                           child: IgnorePointer(
@@ -232,16 +259,27 @@ class FlowCanvasState extends State<FlowCanvas> {
     );
   }
 
+  /// Where a pulled line starts, on the flow.
   Offset _pullFrom(FlowDoc flow) {
     final pull = _pull!;
     final node = flow.node(pull.from);
-    if (node == null) return pull.at;
+    if (node == null) return toFlow(pull.at);
     final ports = automations.ports(node['type'] as String?);
     final index = math.max(0, ports.indexOf(pull.port));
-    return toView(stepAt(node) + _portAt(ports.length, index));
+    return stepAt(node) + _portAt(ports.length, index);
   }
 
-  /// Every line, with where it starts and ends in the view.
+  /// The part of the flow the cards, dots and line marks sit in.
+  Rect _area(FlowDoc flow) {
+    Rect? box;
+    for (final node in flow.nodes) {
+      final card = stepAt(node as Map<String, dynamic>) & const Size(stepWidth, stepHeight);
+      box = box == null ? card : box.expandToInclude(card);
+    }
+    return (box ?? Rect.zero).inflate(160);
+  }
+
+  /// Every line, with where it starts and ends on the flow.
   List<_Line> _lines(FlowDoc flow) {
     final found = <_Line>[];
     for (final (index, edge) in flow.edges.indexed) {
@@ -254,8 +292,8 @@ class FlowCanvasState extends State<FlowCanvas> {
       found.add(
         _Line(
           index: index,
-          a: toView(stepAt(from) + _portAt(ports.length, at)),
-          b: toView(stepAt(to) + const Offset(stepWidth / 2, 0)),
+          a: stepAt(from) + _portAt(ports.length, at),
+          b: stepAt(to) + const Offset(stepWidth / 2, 0),
           port: ports.length > 1 ? port : null,
           picked: edit.picked == PickedLine(index),
         ),
@@ -266,9 +304,9 @@ class FlowCanvasState extends State<FlowCanvas> {
 
   /// The mark in the middle of a line: its way out's name, and the way to
   /// pick the line.
-  Widget _chip(BuildContext context, _Line line) {
+  Widget _chip(BuildContext context, _Line line, Offset origin) {
     final t = context.tk;
-    final mid = (line.a + line.b) / 2;
+    final mid = (line.a + line.b) / 2 - origin;
     final label = line.port;
     return Positioned(
       key: ValueKey('line-${line.index}'),
@@ -329,59 +367,55 @@ class FlowCanvasState extends State<FlowCanvas> {
     );
   }
 
-  Widget _card(BuildContext context, Map<String, dynamic> node, StepRun? step, {required bool skippedRun, required bool target}) {
+  Widget _card(BuildContext context, Map<String, dynamic> node, Offset origin, StepRun? step, {required bool skippedRun, required bool target}) {
     final id = node['id'] as String;
-    final at = toView(stepAt(node));
+    final at = stepAt(node) - origin;
     final picked = edit.picked == PickedStep(id);
     return Positioned(
       key: ValueKey('card-$id'),
       left: at.dx,
       top: at.dy,
-      child: Transform.scale(
-        scale: _zoom,
-        alignment: Alignment.topLeft,
-        child: GestureDetector(
-          onTap: () {
-            _focus.requestFocus();
-            edit.pick(PickedStep(id));
-            // A click on a step shows its form, not the chat. A drag only moves it.
-            if (edit.tab == 2) edit.showTab(0);
-          },
-          onPanStart: (details) {
-            _focus.requestFocus();
-            _held = details.globalPosition;
-            edit.pick(PickedStep(id));
-          },
-          onPanUpdate: (details) {
-            final held = _held;
-            if (held == null) return;
-            final moved = (details.globalPosition - held) / _zoom;
-            _held = details.globalPosition;
-            final was = stepAt(node);
-            node['at'] = [was.dx + moved.dx, was.dy + moved.dy];
-            edit.touch();
-          },
-          onPanEnd: (_) {
-            _held = null;
-            // Whole numbers keep the saved flow short.
-            final was = stepAt(node);
-            node['at'] = [was.dx.roundToDouble(), was.dy.roundToDouble()];
-            edit.changed();
-          },
-          child: StepCard(node: node, step: step, picked: picked, target: target, dim: skippedRun && step == null),
-        ),
+      child: GestureDetector(
+        onTap: () {
+          _focus.requestFocus();
+          edit.pick(PickedStep(id));
+          // A click on a step shows its form, not the chat. A drag only moves it.
+          if (edit.tab == 2) edit.showTab(0);
+        },
+        onPanStart: (details) {
+          _focus.requestFocus();
+          _held = details.globalPosition;
+          edit.pick(PickedStep(id));
+        },
+        onPanUpdate: (details) {
+          final held = _held;
+          if (held == null) return;
+          final moved = (details.globalPosition - held) / _camera.zoom;
+          _held = details.globalPosition;
+          final was = stepAt(node);
+          node['at'] = [was.dx + moved.dx, was.dy + moved.dy];
+          edit.touch();
+        },
+        onPanEnd: (_) {
+          _held = null;
+          // Whole numbers keep the saved flow short.
+          final was = stepAt(node);
+          node['at'] = [was.dx.roundToDouble(), was.dy.roundToDouble()];
+          edit.changed();
+        },
+        child: StepCard(node: node, step: step, picked: picked, target: target, dim: skippedRun && step == null),
       ),
     );
   }
 
   /// The dots lines leave from and arrive at.
-  List<Widget> _ports(BuildContext context, Map<String, dynamic> node) {
+  List<Widget> _ports(BuildContext context, Map<String, dynamic> node, Offset origin) {
     final t = context.tk;
     final id = node['id'] as String;
     final ports = automations.ports(node['type'] as String?);
-    final size = 12.0 * _zoom.clamp(.6, 1.4);
+    const size = 12.0;
     Widget dot(Offset flowAt, {String? port}) {
-      final at = toView(flowAt);
+      final at = flowAt - origin;
       final mark = Pressable(
         radius: size,
         label: port == null ? 'Lines come in here' : 'Drag to another step to join them',
@@ -437,17 +471,20 @@ class FlowCanvasState extends State<FlowCanvas> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          WIconButton(icon: LucideIcons300.minus, label: 'Zoom out', size: 24, iconSize: 13, onTap: () => _zoomAt(_size.center(Offset.zero), 1 / 1.2)),
+          WIconButton(icon: LucideIcons300.minus, label: 'Zoom out', size: 24, iconSize: 13, onTap: () => _motion.zoomBy(_size.center(Offset.zero), 1 / 1.2)),
           SizedBox(
             width: 40,
-            child: Text(
-              '${(_zoom * 100).round()}%',
-              textAlign: TextAlign.center,
-              style: t.caption.copyWith(color: t.t2),
+            child: ListenableBuilder(
+              listenable: _camera,
+              builder: (context, _) => Text(
+                '${(_camera.zoom * 100).round()}%',
+                textAlign: TextAlign.center,
+                style: t.caption.copyWith(color: t.t2),
+              ),
             ),
           ),
-          WIconButton(icon: LucideIcons300.plus, label: 'Zoom in', size: 24, iconSize: 13, onTap: () => _zoomAt(_size.center(Offset.zero), 1.2)),
-          WIconButton(icon: LucideIcons300.maximize, label: 'Show every step', size: 24, iconSize: 13, onTap: () => setState(fit)),
+          WIconButton(icon: LucideIcons300.plus, label: 'Zoom in', size: 24, iconSize: 13, onTap: () => _motion.zoomBy(_size.center(Offset.zero), 1.2)),
+          WIconButton(icon: LucideIcons300.maximize, label: 'Show every step', size: 24, iconSize: 13, onTap: () => fit(glide: true)),
         ],
       ),
     );
@@ -464,13 +501,16 @@ class _Line {
   final bool picked;
 }
 
-/// The dotted ground and the lines between steps.
+/// The dotted ground and the lines between steps. It follows the camera
+/// on its own: lines are kept on the flow and drawn in view points, so they
+/// stay thin at any size.
 class _Ground extends CustomPainter {
-  const _Ground({required this.pan, required this.zoom, required this.dots, required this.lines, required this.line, required this.picked, this.pull});
-  final Offset pan;
-  final double zoom;
+  _Ground({required this.camera, required this.dots, required this.lines, required this.line, required this.picked, this.pull}) : super(repaint: camera);
+  final CanvasCamera camera;
   final Color dots, line, picked;
   final List<_Line> lines;
+
+  /// A line being pulled: from a dot on the flow to the pointer in the view.
   final (Offset, Offset)? pull;
 
   static Path _wire(Offset a, Offset b, double zoom) {
@@ -482,18 +522,30 @@ class _Ground extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // Dots every 24 at 100%, thinned out when small.
+    final zoom = camera.zoom, pan = camera.pan;
+    // Dots every 24 at 100%, thinned out when small, drawn in one go.
     var gap = 24 * zoom;
     while (gap < 14) {
       gap *= 2;
     }
-    final dot = Paint()..color = dots;
-    final radius = (zoom.clamp(.6, 1.2)) * .9;
-    for (var x = pan.dx % gap; x < size.width; x += gap) {
-      for (var y = pan.dy % gap; y < size.height; y += gap) {
-        canvas.drawCircle(Offset(x, y), radius, dot);
+    final start = Offset(pan.dx % gap, pan.dy % gap);
+    final cols = ((size.width - start.dx) / gap).ceil().clamp(0, 4000), rows = ((size.height - start.dy) / gap).ceil().clamp(0, 4000);
+    final points = Float32List(cols * rows * 2);
+    var i = 0;
+    for (var c = 0; c < cols; c++) {
+      for (var r = 0; r < rows; r++) {
+        points[i++] = start.dx + c * gap;
+        points[i++] = start.dy + r * gap;
       }
     }
+    canvas.drawRawPoints(
+      ui.PointMode.points,
+      points,
+      Paint()
+        ..color = dots
+        ..strokeWidth = zoom.clamp(.6, 1.2) * 1.8
+        ..strokeCap = StrokeCap.round,
+    );
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round;
@@ -501,14 +553,14 @@ class _Ground extends CustomPainter {
       stroke
         ..color = one.picked ? picked : line
         ..strokeWidth = (one.picked ? 2 : 1.5) * zoom.clamp(.7, 1.3);
-      canvas.drawPath(_wire(one.a, one.b, zoom), stroke);
+      canvas.drawPath(_wire(camera.toView(one.a), camera.toView(one.b), zoom), stroke);
     }
     final pull = this.pull;
     if (pull != null) {
       stroke
         ..color = picked
         ..strokeWidth = 2 * zoom.clamp(.7, 1.3);
-      canvas.drawPath(_wire(pull.$1, pull.$2, zoom), stroke);
+      canvas.drawPath(_wire(camera.toView(pull.$1), pull.$2, zoom), stroke);
     }
   }
 

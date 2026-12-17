@@ -24,6 +24,23 @@ use log::{Record, ScriptLog};
 pub use log::{GuardNote, HostRef, Run, RunEnd};
 pub use server::explain;
 
+/// Agent connections the user said Always to, by connection and where the
+/// secrets come from.
+static TRUSTED: Mutex<Vec<(String, String)>> = Mutex::new(Vec::new());
+
+/// The user said Always: the agent's connection gets secrets from there
+/// without asking again, until it closes or Somme quits.
+pub fn trust_secrets(trust: (String, String)) {
+    let mut trusted = TRUSTED.lock();
+    if !trusted.contains(&trust) {
+        trusted.push(trust);
+    }
+}
+
+pub fn trusts_secrets(trust: &(String, String)) -> bool {
+    TRUSTED.lock().contains(trust)
+}
+
 use crate::ai::GuardAsk;
 use crate::runtime;
 use crate::services::Services;

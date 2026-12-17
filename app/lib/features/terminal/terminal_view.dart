@@ -9,6 +9,10 @@ import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons_300.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../notes/note_sheet.dart';
+import '../notes/notes_model.dart';
+import '../secrets/secrets_model.dart';
+import '../secrets/term_secrets.dart';
 import '../../core/core.dart';
 import '../../platform/platform_info.dart' as os;
 import '../../src/rust/api/terminal.dart' as rs;
@@ -1077,6 +1081,8 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     }
     final before = _boxText;
     _boxText = text;
+    // A paste into the box: a token in it may be worth keeping.
+    if (text.length - before.length >= 16) unawaited(secretStore.spot(term, text));
     _boxRound++;
     _ghost = '';
     // Typing ends a walk through the past commands.
@@ -1271,6 +1277,7 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
     final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
     if (text == null || text.isEmpty || !mounted) return;
     _insertText(text);
+    unawaited(secretStore.spot(term, text));
   }
 
   /// Puts text where typing goes: the command box at a prompt, the running
@@ -1550,6 +1557,21 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
           hint: os.shortcutLabel('A', shift: !os.isMac),
           onTap: _selectAll,
         ),
+        if (hasSelection) ...[
+          MenuEntry.divider,
+          MenuEntry(
+            'Add to New Note',
+            icon: LucideIcons300.stickyNote,
+            hint: quickNoteLabel,
+            onTap: () => quickNote(quote: rs.termSelectionText(id: id)),
+          ),
+          // The notes in sight here: floating, or on this server or folder.
+          for (final note in stickies.near(stickies.placeOf(term)).take(3))
+            MenuEntry('Add to "${note.line}"', onTap: () {
+              final picked = rs.termSelectionText(id: id);
+              if (picked != null) stickies.addQuote(note, picked);
+            }),
+        ],
         if (b != null && !b.startup) ...[
           MenuEntry.divider,
           MenuEntry('Copy command', onTap: () => _copyText(b.command, 'Command copied')),
@@ -2123,7 +2145,14 @@ class _TerminalViewState extends State<TerminalView> with TextInputClient {
                 bottom: 76,
                 child: Align(
                   alignment: Alignment.bottomRight,
-                  child: _PaneNotes(term: term),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      SpotBanner(term: term),
+                      _PaneNotes(term: term),
+                    ],
+                  ),
                 ),
               ),
             ],

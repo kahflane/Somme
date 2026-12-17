@@ -17,6 +17,7 @@ import '../../core/core.dart';
 import '../../platform/native.dart';
 import '../../platform/platform_info.dart' as os;
 import '../../theme/tokens.dart';
+import '../../widgets/canvas_camera.dart';
 import '../../widgets/menu.dart';
 import '../../widgets/surfaces.dart';
 import 'board_ai.dart';
@@ -41,8 +42,13 @@ class BoardView extends StatefulWidget {
   State<BoardView> createState() => BoardViewState();
 }
 
-class BoardViewState extends State<BoardView> {
+class BoardViewState extends State<BoardView> with SingleTickerProviderStateMixin {
   Board get board => widget.tab.board;
+  late final _motion = CanvasMotion(board.camera, this);
+
+  /// The part of the board whose things are built. Panning inside it
+  /// builds nothing; past it, the things around are built anew.
+  Rect? _kept;
   final _focus = FocusNode(debugLabel: 'board');
   Size _size = Size.zero;
 
@@ -57,7 +63,6 @@ class BoardViewState extends State<BoardView> {
   bool _arrowEndIsFrom = false;
   String? _hover;
   bool _space = false;
-  double _pinchZoom = 1;
   DateTime _lastDown = DateTime(0);
   Offset _lastDownAt = Offset.zero;
   String? _lastDownId;
@@ -93,6 +98,7 @@ class BoardViewState extends State<BoardView> {
   void initState() {
     super.initState();
     board.addListener(_changed);
+    board.camera.addListener(_cameraMoved);
     widget.tab.aiAsk.addListener(_askFromBar);
     _seen = board.items.length;
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -111,9 +117,18 @@ class BoardViewState extends State<BoardView> {
   @override
   void dispose() {
     board.removeListener(_changed);
+    board.camera.removeListener(_cameraMoved);
     widget.tab.aiAsk.removeListener(_askFromBar);
+    _motion.dispose();
     _focus.dispose();
     super.dispose();
+  }
+
+  void _cameraMoved() {
+    final kept = _kept;
+    if (kept == null || _size.isEmpty) return;
+    final seen = board.camera.seen(_size);
+    if (!kept.contains(seen.topLeft) || !kept.contains(seen.bottomRight)) setState(() {});
   }
 
   void _changed() {
@@ -137,28 +152,36 @@ class BoardViewState extends State<BoardView> {
   Rect rectToLocal(Rect r) => Rect.fromPoints(toLocal(r.topLeft), toLocal(r.bottomRight));
   Offset get _centre => toBoard(Offset(_size.width / 2, _size.height / 2));
 
+  /// Zooms to [zoom] at once, with the board point under [local] kept.
   void zoomAt(Offset local, double zoom) {
-    final z = zoom.clamp(Board.minZoom, Board.maxZoom);
-    final before = toBoard(local);
-    board.zoom = z;
-    board.view = before - local / z;
-    board.touch();
+    _motion.stop();
+    board.camera.zoomAt(local, zoom);
   }
+
+  /// Glides to [zoom], or by [by] when steps come quickly.
+  void _zoomTo(double zoom) => _motion.zoomTo(_size.center(Offset.zero), zoom);
+  void _zoomBy(double by) => _motion.zoomBy(_size.center(Offset.zero), by);
 
   /// Shows everything, or [only] this box, as big as fits.
   void fit({Rect? only, bool animate = true}) {
     final box = only ?? board.bounds;
     if (box == null || _size.isEmpty) {
-      board.zoom = 1;
-      board.view = Offset(-_size.width / 2, -_size.height / 2);
-      board.touch();
+      _motion.stop();
+      board.camera.place(Offset(_size.width / 2, _size.height / 2), 1);
       return;
     }
     const pad = 80.0;
-    final z = math.min((_size.width - pad * 2) / math.max(box.width, 1), (_size.height - pad * 2 - 60) / math.max(box.height, 1)).clamp(Board.minZoom, 1.5);
-    board.zoom = z;
-    board.view = box.center - Offset(_size.width / 2, _size.height / 2 - 20) / z;
-    board.touch();
+    final z = math
+        .min((_size.width - pad * 2) / math.max(box.width, 1), (_size.height - pad * 2 - 60) / math.max(box.height, 1))
+        .clamp(Board.minZoom, 1.5)
+        .toDouble();
+    final pan = Offset(_size.width / 2, _size.height / 2 - 20) - box.center * z;
+    if (animate) {
+      _motion.flyTo(pan, z, _size);
+    } else {
+      _motion.stop();
+      board.camera.place(pan, z);
+    }
   }
 
   // ------------------------------------------------------------ pointer
@@ -166,6 +189,8 @@ class BoardViewState extends State<BoardView> {
   bool get _panning => _space || board.tool == BoardTool.hand;
 
   void _down(PointerDownEvent e) {
+    // A click stops a coast or glide where it is.
+    _motion.stop();
     _focus.requestFocus();
     final local = e.localPosition;
     final at = toBoard(local);
@@ -260,8 +285,7 @@ class BoardViewState extends State<BoardView> {
     if ((local - _downLocal).distance > 3) _moved = true;
     switch (_drag) {
       case _Drag.pan:
-        board.view -= (local - _lastLocal) / board.zoom;
-        board.touch();
+        board.camera.place(board.camera.pan + (local - _lastLocal), board.zoom);
       case _Drag.move:
         if (_moved) board.moveBy(board.picked, at - _lastBoard);
       case _Drag.marquee:
@@ -336,27 +360,22 @@ class BoardViewState extends State<BoardView> {
   }
 
   void _signal(PointerSignalEvent e) {
-    if (e is PointerScrollEvent) {
-      final keys = HardwareKeyboard.instance;
-      if (keys.isMetaPressed || keys.isControlPressed) {
-        zoomAt(e.localPosition, board.zoom * math.exp(-e.scrollDelta.dy / 300));
-      } else {
-        board.view += e.scrollDelta / board.zoom;
-        board.touch();
-      }
-    } else if (e is PointerScaleEvent) {
-      zoomAt(e.localPosition, board.zoom * e.scale);
+    switch (e) {
+      // A finger back on the trackpad stops the coast.
+      case PointerScrollInertiaCancelEvent():
+        _motion.stop();
+      case PointerScrollEvent():
+        final keys = HardwareKeyboard.instance;
+        if (keys.isMetaPressed || keys.isControlPressed) {
+          _motion.zoomBy(e.localPosition, math.exp(-e.scrollDelta.dy / 300));
+        } else {
+          _motion.wheelPan(e.scrollDelta);
+        }
+      case PointerScaleEvent():
+        _motion.zoomBy(e.localPosition, e.scale);
+      default:
+        break;
     }
-  }
-
-  void _panZoomStart(PointerPanZoomStartEvent e) => _pinchZoom = board.zoom;
-
-  void _panZoom(PointerPanZoomUpdateEvent e) {
-    if (e.scale != 1) {
-      zoomAt(e.localPosition, _pinchZoom * e.scale);
-    }
-    board.view -= e.localPanDelta / board.zoom;
-    board.touch();
   }
 
   void _hoverAt(PointerHoverEvent e) {
@@ -893,9 +912,9 @@ class BoardViewState extends State<BoardView> {
       LogicalKeyboardKey.keyS when cmd => handled(() => unawaited(widget.tab.save(askWhere: shift))),
       LogicalKeyboardKey.keyJ when cmd => handled(openAi),
       LogicalKeyboardKey.keyP when cmd && keys.isAltPressed => handled(present),
-      LogicalKeyboardKey.equal || LogicalKeyboardKey.add when cmd => handled(() => zoomAt(Offset(_size.width / 2, _size.height / 2), board.zoom * 1.25)),
-      LogicalKeyboardKey.minus when cmd => handled(() => zoomAt(Offset(_size.width / 2, _size.height / 2), board.zoom / 1.25)),
-      LogicalKeyboardKey.digit0 when cmd => handled(() => zoomAt(Offset(_size.width / 2, _size.height / 2), 1)),
+      LogicalKeyboardKey.equal || LogicalKeyboardKey.add when cmd => handled(() => _zoomBy(1.25)),
+      LogicalKeyboardKey.minus when cmd => handled(() => _zoomBy(1 / 1.25)),
+      LogicalKeyboardKey.digit0 when cmd => handled(() => _zoomTo(1)),
       LogicalKeyboardKey.digit1 when shift && !cmd => handled(() => fit()),
       LogicalKeyboardKey.digit2 when shift && !cmd => handled(() => fit(only: _pickedBounds)),
       LogicalKeyboardKey.bracketRight when cmd => handled(() => board.reorder(front: true)),
@@ -1285,16 +1304,21 @@ class BoardViewState extends State<BoardView> {
     return LayoutBuilder(
       builder: (context, box) {
         _size = box.biggest;
-        final view = Rect.fromLTWH(board.view.dx, board.view.dy, _size.width / board.zoom, _size.height / board.zoom).inflate(200);
-        final frames = <Widget>[], rest = <Widget>[];
+        // Things sit on one layer the camera moves. A board of a few hundred
+        // things is built whole; a bigger one around what is seen, so it is
+        // built again only after a pan of a screen or so.
+        final seen = board.camera.seen(_size);
+        final kept = _kept = board.items.length <= 400 || _size.isEmpty ? Rect.largest : seen.inflate(math.max(seen.width, seen.height));
+        final area = (board.bounds ?? Rect.zero).inflate(240);
+        final frames = <Widget>[], rest = <Widget>[], named = <BoardItem>[];
         final now = DateTime.now().millisecondsSinceEpoch;
         _fresh.removeWhere((_, at) => now - at > 1500);
         for (final item in board.items) {
           if (item.kind == ItemKind.arrow || board.hiddenInMind(item)) continue;
-          if (!view.overlaps(item.rect.inflate(30))) continue;
-          final placed = _place(item, look, fresh: _fresh.containsKey(item.id));
+          if (!kept.overlaps(item.rect.inflate(30))) continue;
+          final placed = _place(item, look, area.topLeft, fresh: _fresh.containsKey(item.id));
           (item.kind == ItemKind.frame ? frames : rest).add(placed);
-          if (item.kind == ItemKind.frame) frames.add(_frameName(item, look));
+          if (item.kind == ItemKind.frame) named.add(item);
         }
         return Focus(
           focusNode: _focus,
@@ -1321,59 +1345,83 @@ class BoardViewState extends State<BoardView> {
                       onPointerUp: _up,
                       onPointerCancel: (_) => _drag = _Drag.none,
                       onPointerSignal: _signal,
-                      onPointerPanZoomStart: _panZoomStart,
-                      onPointerPanZoomUpdate: _panZoom,
-                      child: ClipRect(
-                        child: Stack(
-                          children: [
-                            Positioned.fill(
-                              child: CustomPaint(
-                                painter: GridPainter(view: board.view, zoom: board.zoom, color: look.faint),
-                              ),
-                            ),
-                            ...frames,
-                            Positioned.fill(
-                              child: IgnorePointer(
+                      onPointerPanZoomStart: _motion.pinchStart,
+                      onPointerPanZoomUpdate: _motion.pinchUpdate,
+                      onPointerPanZoomEnd: _motion.pinchEnd,
+                      child: RepaintBoundary(
+                        child: ClipRect(
+                          child: Stack(
+                            children: [
+                              Positioned.fill(
                                 child: CustomPaint(
-                                  painter: _InBoard(
-                                    view: board.view,
-                                    zoom: board.zoom,
-                                    inner: LinesPainter(
-                                      board: board,
-                                      ink: look.line,
-                                      accent: t.accent,
-                                      revision: 0,
-                                      preview: _drag == _Drag.arrow && _arrowFrom != null && _arrowTo != null ? (_arrowStart(), _arrowTo!) : null,
+                                  painter: GridPainter(camera: board.camera, color: look.faint),
+                                ),
+                              ),
+                              if (named.isNotEmpty)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: ListenableBuilder(
+                                      listenable: board.camera,
+                                      builder: (context, _) => Stack(clipBehavior: Clip.none, children: [for (final frame in named) _frameName(frame, look)]),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            ...rest,
-                            Positioned.fill(
-                              child: IgnorePointer(
-                                child: CustomPaint(
-                                  painter: _Overlay(state: this, accent: t.accent, card: look.card, ink: look.ink),
+                              Positioned.fill(
+                                child: CameraPlane(
+                                  camera: board.camera,
+                                  area: area,
+                                  children: [
+                                    ...frames,
+                                    Positioned(
+                                      left: 0,
+                                      top: 0,
+                                      width: area.width,
+                                      height: area.height,
+                                      child: IgnorePointer(
+                                        child: CustomPaint(
+                                          painter: _InBoard(
+                                            view: area.topLeft,
+                                            zoom: 1,
+                                            inner: LinesPainter(
+                                              board: board,
+                                              ink: look.line,
+                                              accent: t.accent,
+                                              revision: 0,
+                                              preview: _drag == _Drag.arrow && _arrowFrom != null && _arrowTo != null ? (_arrowStart(), _arrowTo!) : null,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    ...rest,
+                                  ],
                                 ),
                               ),
-                            ),
-                            // Files over the board: where they will go.
-                            if (_dropOver)
                               Positioned.fill(
                                 child: IgnorePointer(
-                                  child: Container(
-                                    margin: const EdgeInsets.all(6),
-                                    decoration: BoxDecoration(
-                                      color: t.accent.withValues(alpha: .06),
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: t.accent.withValues(alpha: .6), width: 2),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: Text('Drop pictures to put them on the board', style: t.bodyStrong.copyWith(color: t.accentText)),
+                                  child: CustomPaint(
+                                    painter: _Overlay(state: this, accent: t.accent, card: look.card, ink: look.ink),
                                   ),
                                 ),
                               ),
-                          ],
+                              // Files over the board: where they will go.
+                              if (_dropOver)
+                                Positioned.fill(
+                                  child: IgnorePointer(
+                                    child: Container(
+                                      margin: const EdgeInsets.all(6),
+                                      decoration: BoxDecoration(
+                                        color: t.accent.withValues(alpha: .06),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: t.accent.withValues(alpha: .6), width: 2),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Text('Drop pictures to put them on the board', style: t.bodyStrong.copyWith(color: t.accentText)),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -1430,27 +1478,29 @@ class BoardViewState extends State<BoardView> {
                       opacity: v,
                       child: Transform.translate(offset: Offset(0, Motion.reduce ? 0 : 6 * (1 - v)), child: c),
                     ),
-                    child: MiniMap(
-                      board: board,
-                      look: look,
-                      seen: Rect.fromLTWH(board.view.dx, board.view.dy, _size.width / board.zoom, _size.height / board.zoom),
-                      onJump: (at) {
-                        board.view = at - Offset(_size.width / 2, _size.height / 2) / board.zoom;
-                        board.touch();
-                      },
+                    child: RepaintBoundary(
+                      child: ListenableBuilder(
+                        listenable: board.camera,
+                        builder: (context, _) => MiniMap(
+                          board: board,
+                          look: look,
+                          seen: board.camera.seen(_size),
+                          onJump: (at) {
+                            _motion.stop();
+                            board.camera.place(_size.center(Offset.zero) - at * board.zoom, board.zoom);
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 ),
               Positioned(
                 right: 14,
                 bottom: 14,
-                child: ZoomControl(
-                  mapOn: _mapOn,
-                  onMap: _toggleMap,
-                  zoom: board.zoom,
-                  onZoom: (z) => zoomAt(Offset(_size.width / 2, _size.height / 2), z),
-                  onFit: fit,
-                  onActual: () => zoomAt(Offset(_size.width / 2, _size.height / 2), 1),
+                child: ListenableBuilder(
+                  listenable: board.camera,
+                  builder: (context, _) =>
+                      ZoomControl(mapOn: _mapOn, onMap: _toggleMap, zoom: board.zoom, onZoom: _zoomTo, onFit: fit, onActual: () => _zoomTo(1)),
                 ),
               ),
               ?_aiBox(),
@@ -1475,14 +1525,10 @@ class BoardViewState extends State<BoardView> {
     return SystemMouseCursors.basic;
   }
 
-  /// A thing at its place on the view, drawn at its board size and scaled.
-  Widget _place(BoardItem item, BoardLook look, {required bool fresh}) {
-    final r = rectToLocal(item.rect);
-    Widget child = SizedBox(
-      width: item.w,
-      height: item.h,
-      child: ItemView(board: board, item: item, look: look, onEditEnd: _editDone),
-    );
+  /// A thing at its place on the layer the camera moves, from the
+  /// layer's top left at [origin], in board points.
+  Widget _place(BoardItem item, BoardLook look, Offset origin, {required bool fresh}) {
+    Widget child = ItemView(board: board, item: item, look: look, onEditEnd: _editDone);
     if (fresh) {
       child = TweenAnimationBuilder<double>(
         key: ValueKey('in-${item.id}'),
@@ -1496,21 +1542,7 @@ class BoardViewState extends State<BoardView> {
         child: child,
       );
     }
-    return Positioned(
-      key: ValueKey(item.id),
-      left: r.left,
-      top: r.top,
-      width: r.width,
-      height: r.height,
-      child: OverflowBox(
-        alignment: Alignment.topLeft,
-        minWidth: item.w,
-        maxWidth: item.w,
-        minHeight: item.h,
-        maxHeight: item.h,
-        child: Transform.scale(scale: board.zoom, alignment: Alignment.topLeft, child: child),
-      ),
-    );
+    return Positioned(key: ValueKey(item.id), left: item.x - origin.dx, top: item.y - origin.dy, width: item.w, height: item.h, child: child);
   }
 
   Widget _frameName(BoardItem frame, BoardLook look) {
@@ -1536,14 +1568,18 @@ class BoardViewState extends State<BoardView> {
   Widget? _aiBox() {
     final at = _aiAt;
     if (at == null) return null;
-    final p = toLocal(at);
     const w = 400.0;
-    final left = p.dx.clamp(10.0, math.max(10.0, _size.width - w - 10)).toDouble();
-    final top = p.dy.clamp(10.0, math.max(10.0, _size.height - 260)).toDouble();
-    return Positioned(
+    return ListenableBuilder(
       key: ValueKey('ai-$at'),
-      left: left,
-      top: top,
+      listenable: board.camera,
+      builder: (context, child) {
+        final p = toLocal(at);
+        return Positioned(
+          left: p.dx.clamp(10.0, math.max(10.0, _size.width - w - 10)).toDouble(),
+          top: p.dy.clamp(10.0, math.max(10.0, _size.height - 260)).toDouble(),
+          child: child!,
+        );
+      },
       child: TweenAnimationBuilder<double>(
         tween: Tween(begin: 0, end: 1),
         duration: Motion.medium,
@@ -1579,7 +1615,7 @@ class BoardViewState extends State<BoardView> {
       box = box == null ? r : box.expandToInclude(r);
     }
     if (box == null) return null;
-    final r = rectToLocal(box);
+    final around = box;
     final kinds = {for (final i in items) i.kind};
     final one = items.length == 1 ? items.first : null;
     final buttons = <Widget>[];
@@ -1848,12 +1884,17 @@ class BoardViewState extends State<BoardView> {
       ..add(BarButton(icon: LucideIcons300.trash2, label: 'Delete  (⌫)', size: 30, iconSize: 15, onTap: board.removePicked));
 
     final width = buttons.length * 31.0 + 12;
-    final left = (r.center.dx - width / 2).clamp(8.0, math.max(8.0, _size.width - width - 8)).toDouble();
-    final above = r.top - 54 > 8;
-    final top = (above ? r.top - 52 : math.min(r.bottom + 14, _size.height - 120)).toDouble();
-    return Positioned(
-      left: left,
-      top: top,
+    return ListenableBuilder(
+      listenable: board.camera,
+      builder: (context, child) {
+        final r = rectToLocal(around);
+        final above = r.top - 54 > 8;
+        return Positioned(
+          left: (r.center.dx - width / 2).clamp(8.0, math.max(8.0, _size.width - width - 8)).toDouble(),
+          top: (above ? r.top - 52 : math.min(r.bottom + 14, _size.height - 120)).toDouble(),
+          child: child!,
+        );
+      },
       child: GlassPanel(
         radius: 11,
         solid: true,
@@ -1976,7 +2017,7 @@ class _InBoard extends CustomPainter {
 
 /// What is picked, its handles, and what the pointer is over.
 class _Overlay extends CustomPainter {
-  _Overlay({required this.state, required this.accent, required this.card, required this.ink});
+  _Overlay({required this.state, required this.accent, required this.card, required this.ink}) : super(repaint: state.board.camera);
   final BoardViewState state;
   final Color accent, card, ink;
 

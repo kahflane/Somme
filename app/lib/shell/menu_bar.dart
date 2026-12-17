@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../features/notes/note_sheet.dart';
 import '../core/core.dart';
 import '../features/board/board_tab.dart';
 import '../features/editor/big_model.dart';
@@ -149,6 +150,7 @@ class AppMenuBar extends StatelessWidget {
                     item('New Tab', when(open, work.openLocal), key: cmd(LogicalKeyboardKey.keyT)),
                     item('New Text Editor', when(open, work.newEditor), key: cmd(LogicalKeyboardKey.keyN)),
                     item('New Board', when(open, work.newBoard), key: cmd(LogicalKeyboardKey.keyN, shift: true)),
+                    item('New Note', when(open, quickNote), key: cmd(LogicalKeyboardKey.keyN, alt: true)),
                     item('Open File…', when(open, work.pickFiles), key: cmd(LogicalKeyboardKey.keyO)),
                   ],
                 ),
@@ -333,6 +335,8 @@ class AppMenuBar extends StatelessWidget {
                     item('Port Forwarding', when(open, () => go(Section.forwards))),
                     item('Known Hosts', when(open, () => go(Section.knownHosts))),
                     item('Automations', when(open, () => go(Section.automations)), key: cmd(LogicalKeyboardKey.digit3, alt: true)),
+                    item('Notes', when(open, () => go(Section.notes)), key: cmd(LogicalKeyboardKey.digit4, alt: true)),
+                    item('Secrets', when(open, () => go(Section.secrets)), key: cmd(LogicalKeyboardKey.digit5, alt: true)),
                   ],
                 ),
                 PlatformMenuItemGroup(

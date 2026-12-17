@@ -1,6 +1,10 @@
 import 'dart:math' as math;
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+
+import '../../widgets/canvas_camera.dart';
 
 import 'board_formula.dart';
 import 'board_model.dart';
@@ -413,32 +417,43 @@ class PenPainter extends CustomPainter {
 
 // ------------------------------------------------------------------ grid
 
-/// Soft dots that move and scale with the board, so panning shows.
+/// Soft dots that move and scale with the board, so panning shows. They
+/// follow the camera on their own, drawn in one go.
 class GridPainter extends CustomPainter {
-  GridPainter({required this.view, required this.zoom, required this.color});
-  final Offset view;
-  final double zoom;
+  GridPainter({required this.camera, required this.color}) : super(repaint: camera);
+  final CanvasCamera camera;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
+    final zoom = camera.zoom, pan = camera.pan;
     var step = 24.0;
     while (step * zoom < 14) {
       step *= 2;
     }
     final gap = step * zoom;
-    final start = Offset(-(view.dx * zoom) % gap, -(view.dy * zoom) % gap);
-    final paint = Paint()..color = color;
-    final r = zoom < .5 ? .9 : 1.1;
-    for (var x = start.dx; x < size.width; x += gap) {
-      for (var y = start.dy; y < size.height; y += gap) {
-        canvas.drawCircle(Offset(x, y), r, paint);
+    final start = Offset(pan.dx % gap, pan.dy % gap);
+    final cols = ((size.width - start.dx) / gap).ceil().clamp(0, 4000), rows = ((size.height - start.dy) / gap).ceil().clamp(0, 4000);
+    final points = Float32List(cols * rows * 2);
+    var i = 0;
+    for (var c = 0; c < cols; c++) {
+      for (var r = 0; r < rows; r++) {
+        points[i++] = start.dx + c * gap;
+        points[i++] = start.dy + r * gap;
       }
     }
+    canvas.drawRawPoints(
+      ui.PointMode.points,
+      points,
+      Paint()
+        ..color = color
+        ..strokeWidth = zoom < .5 ? 1.8 : 2.2
+        ..strokeCap = StrokeCap.round,
+    );
   }
 
   @override
-  bool shouldRepaint(GridPainter old) => old.view != view || old.zoom != zoom || old.color != color;
+  bool shouldRepaint(GridPainter old) => old.camera != camera || old.color != color;
 }
 
 // ------------------------------------------------------------------ charts

@@ -50,6 +50,38 @@ static SHAPES: LazyLock<Vec<Shape>> = LazyLock::new(|| {
     ]
 });
 
+/// A token known by its shape, found in pasted text: what it is, a name
+/// to keep it under, and the token.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Spotted {
+    pub kind: &'static str,
+    pub name: &'static str,
+    pub value: String,
+}
+
+static KNOWN: LazyLock<Vec<(Regex, &'static str, &'static str)>> = LazyLock::new(|| {
+    let known = |pattern: &str, kind: &'static str, name: &'static str| (Regex::new(pattern).expect("token pattern"), kind, name);
+    vec![
+        known(r"\bgh[pousr]_[A-Za-z0-9]{20,}", "a GitHub token", "GITHUB_TOKEN"),
+        known(r"\bgithub_pat_[A-Za-z0-9_]{20,}", "a GitHub token", "GITHUB_TOKEN"),
+        known(r"\bglpat-[A-Za-z0-9\-_]{20,}", "a GitLab token", "GITLAB_TOKEN"),
+        known(r"\bxox[abprs]-[A-Za-z0-9\-]{10,}", "a Slack token", "SLACK_TOKEN"),
+        known(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b", "an AWS access key", "AWS_ACCESS_KEY_ID"),
+        known(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}", "a Stripe key", "STRIPE_SECRET_KEY"),
+        known(r"\bsk-ant-[A-Za-z0-9_\-]{20,}", "an Anthropic key", "ANTHROPIC_API_KEY"),
+        known(r"\bsk-[A-Za-z0-9_\-]{20,}", "an OpenAI key", "OPENAI_API_KEY"),
+        known(r"\bAIza[0-9A-Za-z\-_]{35}", "a Google API key", "GOOGLE_API_KEY"),
+        known(r"\bnpm_[A-Za-z0-9]{36}", "an npm token", "NPM_TOKEN"),
+        known(r"\beyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}", "a JSON web token", "JWT"),
+        known(r"(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----", "a private key", "PRIVATE_KEY"),
+    ]
+});
+
+/// The first token in `text` known by its shape.
+pub fn spot(text: &str) -> Option<Spotted> {
+    KNOWN.iter().find_map(|(regex, kind, name)| regex.find(text).map(|m| Spotted { kind, name, value: m.as_str().to_owned() }))
+}
+
 /// Cleans text. Holds the user's saved secrets to match them exactly.
 #[derive(Clone, Debug, Default)]
 pub struct Cleaner {
@@ -165,5 +197,20 @@ mod tests {
         let cleaned = Cleaner::default().clean_json(&value);
         assert_eq!(cleaned["command"], "TOKEN=[hidden] run");
         assert_eq!(cleaned["n"], 3);
+    }
+}
+
+#[cfg(test)]
+mod spot_tests {
+    use super::spot;
+
+    #[test]
+    fn known_tokens_are_spotted_with_a_name() {
+        let found = spot("export GH_TOKEN=ghp_abcdefghijklmnopqrstuvwxyz0123456789").unwrap();
+        assert_eq!((found.kind, found.name), ("a GitHub token", "GITHUB_TOKEN"));
+        assert_eq!(found.value, "ghp_abcdefghijklmnopqrstuvwxyz0123456789");
+        assert_eq!(spot("sk-ant-api03-abcdefghijklmnopqrstuvwxyz").unwrap().name, "ANTHROPIC_API_KEY");
+        assert_eq!(spot("key AKIAABCDEFGHIJKLMNOP here").unwrap().name, "AWS_ACCESS_KEY_ID");
+        assert!(spot("git push origin main").is_none());
     }
 }

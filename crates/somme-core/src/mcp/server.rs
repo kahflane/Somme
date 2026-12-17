@@ -21,8 +21,11 @@ use tokio::task::JoinSet;
 
 use super::AgentEvent;
 use super::log::{GuardNote, HostRef, Record, ScriptLog, kept};
-use crate::ai::{self, Outcome};
-use super::protocol::{self, AutomationInfo, Backend, HostInfo, ScriptRun, Session};
+use crate::ai::{self, GuardAsk, Outcome, SecretAsk};
+use futures::channel::oneshot;
+use somme_application::services::ENVIRONMENTS;
+use zeroize::Zeroizing;
+use super::protocol::{self, AutomationInfo, Backend, HostInfo, ScriptRun, SecretInfo, SecretWant, Session};
 use crate::automations::runner;
 use crate::settings::Settings;
 use super::transport::{Listener, Mark, Stream};
@@ -40,6 +43,7 @@ const AGENTS_OFF: &str = "Agents are turned off in Somme. Ask the user to turn o
 const STEP_OUTPUT: usize = 4000;
 const NO_ANSWER: &str = "The user's guard rules say to ask first, and the user did not answer in Somme within 5 minutes, so the script did not run. Ask the user, then try again.";
 const NO_ONE_TO_ASK: &str = "The user's guard rules say to ask first, and Somme is not open to ask them, so the script did not run. Ask the user to open Somme, then try again.";
+const NO_ONE_FOR_SECRETS: &str = "Somme asks the user before an agent gets secrets, and Somme is not open to ask them, so the script did not run. Ask the user to open Somme, then try again.";
 
 /// What the Somme app sends the background service to take over from it.
 pub const YIELD: &str = r#"{"somme":"yield"}"#;
@@ -216,6 +220,101 @@ impl Shared {
         }
         let _ = self.events.unbounded_send(AgentEvent::Record(record));
     }
+
+    /// The values of the secrets an agent wants for a script, once the user
+    /// lets it have them, or the user said Always before.
+    async fn secret_values(&self, agent: &str, host: &HostInfo, script: &str, want: &SecretWant) -> Result<Vec<(String, Zeroizing<String>)>, String> {
+        let secrets = &self.services.secrets;
+        let failed = |err: AppError| format!("Somme could not read its secrets: {err}");
+        let list = secrets.list().await.map_err(failed)?;
+        let project = match &want.project {
+            None => None,
+            Some(wanted) => Some(
+                list.projects
+                    .iter()
+                    .find(|p| p.id.to_string() == *wanted || p.name.eq_ignore_ascii_case(wanted))
+                    .ok_or(format!("No secrets project is called \"{wanted}\". Call list_secrets to see them."))?,
+            ),
+        };
+        let env = match (&project, &want.environment) {
+            (None, _) => None,
+            (Some(_), None) => return Err("`secrets_environment` is required with `secrets_project`.".into()),
+            (Some(_), Some(env)) => Some(
+                ENVIRONMENTS
+                    .iter()
+                    .find(|e| e.eq_ignore_ascii_case(env.trim()))
+                    .ok_or(format!("\"{env}\" is not an environment. Use development, staging or production."))?
+                    .to_string(),
+            ),
+        };
+        let mut allowed = secrets.for_agents(project.map(|p| p.id), env.as_deref()).await.map_err(failed)?;
+        let from = match (&project, &env) {
+            (Some(p), Some(env)) => format!("{} · {}{}", p.name, env[..1].to_uppercase(), &env[1..]),
+            _ => "Everywhere".to_owned(),
+        };
+        if let Some(missing) = want.names.iter().find(|name| !allowed.iter().any(|(n, _)| n == *name)) {
+            return Err(format!("{missing} is not a secret agents may ask for in {from}. Call list_secrets to see them."));
+        }
+        allowed.retain(|(name, _)| want.names.contains(name));
+        // Always holds for this connection only: an agent's name is its own
+        // to pick, and another program could give the same one.
+        let trust = (format!("{agent}#{}", want.session), project.map_or_else(String::new, |p| p.id.to_string()));
+        if super::trusts_secrets(&trust) {
+            return Ok(allowed);
+        }
+        let (answer, answered) = oneshot::channel();
+        let ask = GuardAsk {
+            who: agent.to_owned(),
+            host: host.name.clone(),
+            script: script.to_owned(),
+            reason: String::new(),
+            question: None,
+            secrets: Some(SecretAsk { names: want.names.clone(), from: from.clone(), project: project.map(|p| p.name.clone()), trust }),
+            answer,
+        };
+        if self.events.unbounded_send(AgentEvent::Ask(ask)).is_err() {
+            return Err(NO_ONE_FOR_SECRETS.to_owned());
+        }
+        match tokio::time::timeout(ai::ASK_TIMEOUT, answered).await {
+            Ok(Ok(true)) => Ok(allowed),
+            Ok(Ok(false)) => Err(format!("The user did not let you have {} from {from}, so the script did not run.", want.names.join(", "))),
+            Ok(Err(_)) => Err(NO_ONE_FOR_SECRETS.to_owned()),
+            Err(_) => Err("Somme asked the user for the secrets, and no answer came within 5 minutes, so the script did not run.".to_owned()),
+        }
+    }
+}
+
+/// Sets secrets for a script: `export NAME='value'` lines first.
+fn with_secrets(secrets: &[(String, Zeroizing<String>)], script: &str) -> Zeroizing<String> {
+    let mut text = Zeroizing::new(String::new());
+    for (name, value) in secrets {
+        let quoted = Zeroizing::new(value.replace('\'', r"'\''"));
+        text.push_str("export ");
+        text.push_str(name);
+        text.push_str("='");
+        text.push_str(&quoted);
+        text.push_str("'\n");
+    }
+    text.push_str(script);
+    text
+}
+
+/// Each secret's value in `text`, as it is or quoted, shown as ‹NAME›.
+fn hide_secrets(secrets: &[(String, Zeroizing<String>)], text: &str) -> String {
+    let mut pairs: Vec<(String, &str)> = secrets
+        .iter()
+        .filter(|(_, value)| value.len() >= 4)
+        .flat_map(|(name, value)| somme_ai::clean::with_quoted(value).into_iter().map(move |v| (v, name.as_str())))
+        .collect();
+    // Longest first, so a value that holds another goes whole.
+    pairs.sort_by_key(|(value, _)| std::cmp::Reverse(value.len()));
+    let mut text = text.to_owned();
+    for (value, name) in pairs {
+        if text.contains(&value) {
+            text = text.replace(&value, &format!("‹{name}›"));
+        }
+    }
+    text
 }
 
 /// Logs a run's end when it is dropped before it ends, as when agents are
@@ -272,7 +371,25 @@ impl Backend for Shared {
             .collect())
     }
 
-    async fn run(&self, agent: &str, host: &HostInfo, script: &str, timeout: Duration) -> Result<ScriptRun, String> {
+    async fn secrets(&self) -> Result<Vec<SecretInfo>, String> {
+        self.agents_on()?;
+        if !self.unlocked().await {
+            return Err(LOCKED.to_owned());
+        }
+        let list = self.services.secrets.list().await.map_err(|err| format!("Somme could not read its secrets: {err}"))?;
+        Ok(list
+            .secrets
+            .into_iter()
+            .filter(|s| s.agents)
+            .map(|s| SecretInfo {
+                project: s.project.and_then(|id| list.projects.iter().find(|p| p.id == id)).map(|p| p.name.clone()),
+                name: s.name,
+                environments: s.envs,
+            })
+            .collect())
+    }
+
+    async fn run(&self, agent: &str, host: &HostInfo, script: &str, timeout: Duration, secrets: Option<&SecretWant>) -> Result<ScriptRun, String> {
         self.agents_on()?;
         if !self.unlocked().await {
             return Err(LOCKED.to_owned());
@@ -283,6 +400,7 @@ impl Backend for Shared {
         // The background service has no one to send it to.
         let checked = ai::check(&self.services, action, &host.name, |ask| self.events.unbounded_send(AgentEvent::Ask(ask)).is_ok()).await;
         let (verdict, answer) = (&checked.verdict, checked.answer());
+        let mut values_for_run: Vec<(String, Zeroizing<String>)> = Vec::new();
         let refused = match checked.outcome {
             Outcome::Run | Outcome::Allowed => None,
             Outcome::Blocked => Some(guard::refusal(verdict, false)),
@@ -306,6 +424,18 @@ impl Backend for Shared {
             script: script.to_owned(),
             timeout_seconds: timeout.as_secs(),
             guard: GuardNote::from(verdict, answer),
+        };
+        // The guard has passed it: now the user says whether the agent may
+        // have the secrets it named.
+        let refused = match (refused, secrets) {
+            (None, Some(want)) => match self.secret_values(agent, host, script, want).await {
+                Ok(values) => {
+                    values_for_run = values;
+                    None
+                }
+                Err(refused) => Some(refused),
+            },
+            (refused, _) => refused,
         };
         if let Some(refused) = refused {
             self.record(start);
@@ -332,7 +462,11 @@ impl Backend for Shared {
         };
 
         let began = Instant::now();
-        let result = self.services.scripts.run(host_id, script, timeout, OUTPUT_LIMIT).await;
+        let result = if values_for_run.is_empty() {
+            self.services.scripts.run(host_id, script, timeout, OUTPUT_LIMIT).await
+        } else {
+            self.services.scripts.run(host_id, &with_secrets(&values_for_run, script), timeout, OUTPUT_LIMIT).await
+        };
         let seconds = began.elapsed().as_secs_f64();
         unfinished.id = None;
         let (end, answer) = match result {
@@ -341,8 +475,8 @@ impl Backend for Shared {
                     exit_status: out.exit_status,
                     exit_signal: out.exit_signal,
                     timed_out: out.timed_out,
-                    stdout: String::from_utf8_lossy(&out.stdout).into_owned(),
-                    stderr: String::from_utf8_lossy(&out.stderr).into_owned(),
+                    stdout: hide_secrets(&values_for_run, &String::from_utf8_lossy(&out.stdout)),
+                    stderr: hide_secrets(&values_for_run, &String::from_utf8_lossy(&out.stderr)),
                     seconds,
                 };
                 let end = Record::End {
@@ -466,4 +600,17 @@ pub fn explain(err: &AppError, host: &str) -> String {
 
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
+}
+
+#[cfg(test)]
+mod secret_tests {
+    use super::*;
+
+    #[test]
+    fn secrets_go_in_quoted_and_come_out_as_names() {
+        let secrets = vec![("KEY".to_owned(), Zeroizing::new("it's-s3cret".to_owned()))];
+        let script = with_secrets(&secrets, "echo \"$KEY\"");
+        assert_eq!(script.as_str(), "export KEY='it'\\''s-s3cret'\necho \"$KEY\"");
+        assert_eq!(hide_secrets(&secrets, "got it's-s3cret and 'it'\\''s-s3cret'"), "got ‹KEY› and '‹KEY›'");
+    }
 }

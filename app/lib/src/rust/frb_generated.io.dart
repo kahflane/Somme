@@ -18,8 +18,10 @@ import 'api/files.dart';
 import 'api/git.dart';
 import 'api/github.dart';
 import 'api/lsp.dart';
+import 'api/notes.dart';
 import 'api/open_with.dart';
 import 'api/search.dart';
+import 'api/secrets.dart';
 import 'api/settings.dart';
 import 'api/terminal.dart';
 import 'api/update.dart';
@@ -259,10 +261,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto dco_decode_box_autoadd_link_dto(dynamic raw);
 
   @protected
+  LoadedSecretsDto dco_decode_box_autoadd_loaded_secrets_dto(dynamic raw);
+
+  @protected
   LspStatus dco_decode_box_autoadd_lsp_status(dynamic raw);
 
   @protected
   MdImage dco_decode_box_autoadd_md_image(dynamic raw);
+
+  @protected
+  NoteDto dco_decode_box_autoadd_note_dto(dynamic raw);
 
   @protected
   PickAsk dco_decode_box_autoadd_pick_ask(dynamic raw);
@@ -286,13 +294,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchPlace dco_decode_box_autoadd_search_place(dynamic raw);
 
   @protected
+  SecretAskDto dco_decode_box_autoadd_secret_ask_dto(dynamic raw);
+
+  @protected
   SecretChange dco_decode_box_autoadd_secret_change(dynamic raw);
+
+  @protected
+  SecretDto dco_decode_box_autoadd_secret_dto(dynamic raw);
+
+  @protected
+  SecretProjectDto dco_decode_box_autoadd_secret_project_dto(dynamic raw);
 
   @protected
   SelectionView dco_decode_box_autoadd_selection_view(dynamic raw);
 
   @protected
   SendFile dco_decode_box_autoadd_send_file(dynamic raw);
+
+  @protected
+  SpottedDto dco_decode_box_autoadd_spotted_dto(dynamic raw);
 
   @protected
   SyncStatusDto dco_decode_box_autoadd_sync_status_dto(dynamic raw);
@@ -520,6 +540,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto dco_decode_link_dto(dynamic raw);
 
   @protected
+  List<int> dco_decode_list_CastedPrimitive_u_64(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
@@ -664,6 +687,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Lane> dco_decode_list_lane(dynamic raw);
 
   @protected
+  List<LoadedSecretsDto> dco_decode_list_loaded_secrets_dto(dynamic raw);
+
+  @protected
   List<LogDto> dco_decode_list_log_dto(dynamic raw);
 
   @protected
@@ -680,6 +706,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MdBlock> dco_decode_list_md_block(dynamic raw);
+
+  @protected
+  List<NoteDto> dco_decode_list_note_dto(dynamic raw);
 
   @protected
   List<OpenEntry> dco_decode_list_open_entry(dynamic raw);
@@ -721,6 +750,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SearchHit> dco_decode_list_search_hit(dynamic raw);
 
   @protected
+  List<SecretDto> dco_decode_list_secret_dto(dynamic raw);
+
+  @protected
+  List<SecretProjectDto> dco_decode_list_secret_project_dto(dynamic raw);
+
+  @protected
   List<SnippetDto> dco_decode_list_snippet_dto(dynamic raw);
 
   @protected
@@ -737,6 +772,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<VoiceLanguage> dco_decode_list_voice_language(dynamic raw);
+
+  @protected
+  LoadedSecretsDto dco_decode_loaded_secrets_dto(dynamic raw);
 
   @protected
   LogDto dco_decode_log_dto(dynamic raw);
@@ -799,6 +837,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MouseKind dco_decode_mouse_kind(dynamic raw);
 
   @protected
+  NoteDto dco_decode_note_dto(dynamic raw);
+
+  @protected
   OpenEntry dco_decode_open_entry(dynamic raw);
 
   @protected
@@ -859,6 +900,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto? dco_decode_opt_box_autoadd_link_dto(dynamic raw);
 
   @protected
+  LoadedSecretsDto? dco_decode_opt_box_autoadd_loaded_secrets_dto(dynamic raw);
+
+  @protected
   LspStatus? dco_decode_opt_box_autoadd_lsp_status(dynamic raw);
 
   @protected
@@ -874,7 +918,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickTarget? dco_decode_opt_box_autoadd_quick_target(dynamic raw);
 
   @protected
+  SecretAskDto? dco_decode_opt_box_autoadd_secret_ask_dto(dynamic raw);
+
+  @protected
   SelectionView? dco_decode_opt_box_autoadd_selection_view(dynamic raw);
+
+  @protected
+  SpottedDto? dco_decode_opt_box_autoadd_spotted_dto(dynamic raw);
 
   @protected
   int? dco_decode_opt_box_autoadd_u_16(dynamic raw);
@@ -964,7 +1014,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchPlace dco_decode_search_place(dynamic raw);
 
   @protected
+  SecretAskDto dco_decode_secret_ask_dto(dynamic raw);
+
+  @protected
   SecretChange dco_decode_secret_change(dynamic raw);
+
+  @protected
+  SecretDto dco_decode_secret_dto(dynamic raw);
+
+  @protected
+  SecretProjectDto dco_decode_secret_project_dto(dynamic raw);
+
+  @protected
+  SecretsDto dco_decode_secrets_dto(dynamic raw);
 
   @protected
   SelectKind dco_decode_select_kind(dynamic raw);
@@ -980,6 +1042,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SnippetDto dco_decode_snippet_dto(dynamic raw);
+
+  @protected
+  SpottedDto dco_decode_spotted_dto(dynamic raw);
 
   @protected
   StartInfo dco_decode_start_info(dynamic raw);
@@ -1279,10 +1344,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto sse_decode_box_autoadd_link_dto(SseDeserializer deserializer);
 
   @protected
+  LoadedSecretsDto sse_decode_box_autoadd_loaded_secrets_dto(SseDeserializer deserializer);
+
+  @protected
   LspStatus sse_decode_box_autoadd_lsp_status(SseDeserializer deserializer);
 
   @protected
   MdImage sse_decode_box_autoadd_md_image(SseDeserializer deserializer);
+
+  @protected
+  NoteDto sse_decode_box_autoadd_note_dto(SseDeserializer deserializer);
 
   @protected
   PickAsk sse_decode_box_autoadd_pick_ask(SseDeserializer deserializer);
@@ -1306,13 +1377,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchPlace sse_decode_box_autoadd_search_place(SseDeserializer deserializer);
 
   @protected
+  SecretAskDto sse_decode_box_autoadd_secret_ask_dto(SseDeserializer deserializer);
+
+  @protected
   SecretChange sse_decode_box_autoadd_secret_change(SseDeserializer deserializer);
+
+  @protected
+  SecretDto sse_decode_box_autoadd_secret_dto(SseDeserializer deserializer);
+
+  @protected
+  SecretProjectDto sse_decode_box_autoadd_secret_project_dto(SseDeserializer deserializer);
 
   @protected
   SelectionView sse_decode_box_autoadd_selection_view(SseDeserializer deserializer);
 
   @protected
   SendFile sse_decode_box_autoadd_send_file(SseDeserializer deserializer);
+
+  @protected
+  SpottedDto sse_decode_box_autoadd_spotted_dto(SseDeserializer deserializer);
 
   @protected
   SyncStatusDto sse_decode_box_autoadd_sync_status_dto(SseDeserializer deserializer);
@@ -1540,6 +1623,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto sse_decode_link_dto(SseDeserializer deserializer);
 
   @protected
+  List<int> sse_decode_list_CastedPrimitive_u_64(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
@@ -1684,6 +1770,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<Lane> sse_decode_list_lane(SseDeserializer deserializer);
 
   @protected
+  List<LoadedSecretsDto> sse_decode_list_loaded_secrets_dto(SseDeserializer deserializer);
+
+  @protected
   List<LogDto> sse_decode_list_log_dto(SseDeserializer deserializer);
 
   @protected
@@ -1700,6 +1789,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<MdBlock> sse_decode_list_md_block(SseDeserializer deserializer);
+
+  @protected
+  List<NoteDto> sse_decode_list_note_dto(SseDeserializer deserializer);
 
   @protected
   List<OpenEntry> sse_decode_list_open_entry(SseDeserializer deserializer);
@@ -1741,6 +1833,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<SearchHit> sse_decode_list_search_hit(SseDeserializer deserializer);
 
   @protected
+  List<SecretDto> sse_decode_list_secret_dto(SseDeserializer deserializer);
+
+  @protected
+  List<SecretProjectDto> sse_decode_list_secret_project_dto(SseDeserializer deserializer);
+
+  @protected
   List<SnippetDto> sse_decode_list_snippet_dto(SseDeserializer deserializer);
 
   @protected
@@ -1757,6 +1855,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<VoiceLanguage> sse_decode_list_voice_language(SseDeserializer deserializer);
+
+  @protected
+  LoadedSecretsDto sse_decode_loaded_secrets_dto(SseDeserializer deserializer);
 
   @protected
   LogDto sse_decode_log_dto(SseDeserializer deserializer);
@@ -1819,6 +1920,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   MouseKind sse_decode_mouse_kind(SseDeserializer deserializer);
 
   @protected
+  NoteDto sse_decode_note_dto(SseDeserializer deserializer);
+
+  @protected
   OpenEntry sse_decode_open_entry(SseDeserializer deserializer);
 
   @protected
@@ -1879,6 +1983,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   LinkDto? sse_decode_opt_box_autoadd_link_dto(SseDeserializer deserializer);
 
   @protected
+  LoadedSecretsDto? sse_decode_opt_box_autoadd_loaded_secrets_dto(SseDeserializer deserializer);
+
+  @protected
   LspStatus? sse_decode_opt_box_autoadd_lsp_status(SseDeserializer deserializer);
 
   @protected
@@ -1894,7 +2001,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   QuickTarget? sse_decode_opt_box_autoadd_quick_target(SseDeserializer deserializer);
 
   @protected
+  SecretAskDto? sse_decode_opt_box_autoadd_secret_ask_dto(SseDeserializer deserializer);
+
+  @protected
   SelectionView? sse_decode_opt_box_autoadd_selection_view(SseDeserializer deserializer);
+
+  @protected
+  SpottedDto? sse_decode_opt_box_autoadd_spotted_dto(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer);
@@ -1984,7 +2097,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   SearchPlace sse_decode_search_place(SseDeserializer deserializer);
 
   @protected
+  SecretAskDto sse_decode_secret_ask_dto(SseDeserializer deserializer);
+
+  @protected
   SecretChange sse_decode_secret_change(SseDeserializer deserializer);
+
+  @protected
+  SecretDto sse_decode_secret_dto(SseDeserializer deserializer);
+
+  @protected
+  SecretProjectDto sse_decode_secret_project_dto(SseDeserializer deserializer);
+
+  @protected
+  SecretsDto sse_decode_secrets_dto(SseDeserializer deserializer);
 
   @protected
   SelectKind sse_decode_select_kind(SseDeserializer deserializer);
@@ -2000,6 +2125,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   SnippetDto sse_decode_snippet_dto(SseDeserializer deserializer);
+
+  @protected
+  SpottedDto sse_decode_spotted_dto(SseDeserializer deserializer);
 
   @protected
   StartInfo sse_decode_start_info(SseDeserializer deserializer);
@@ -2299,10 +2427,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_link_dto(LinkDto self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_loaded_secrets_dto(LoadedSecretsDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_lsp_status(LspStatus self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_md_image(MdImage self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_note_dto(NoteDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_pick_ask(PickAsk self, SseSerializer serializer);
@@ -2326,13 +2460,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_search_place(SearchPlace self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_secret_ask_dto(SecretAskDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_secret_change(SecretChange self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_secret_dto(SecretDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_secret_project_dto(SecretProjectDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_selection_view(SelectionView self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_send_file(SendFile self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_spotted_dto(SpottedDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_box_autoadd_sync_status_dto(SyncStatusDto self, SseSerializer serializer);
@@ -2560,6 +2706,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_link_dto(LinkDto self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_CastedPrimitive_u_64(List<int> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
@@ -2704,6 +2853,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_lane(List<Lane> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_loaded_secrets_dto(List<LoadedSecretsDto> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_log_dto(List<LogDto> self, SseSerializer serializer);
 
   @protected
@@ -2720,6 +2872,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_md_block(List<MdBlock> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_note_dto(List<NoteDto> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_open_entry(List<OpenEntry> self, SseSerializer serializer);
@@ -2761,6 +2916,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_list_search_hit(List<SearchHit> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_secret_dto(List<SecretDto> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_secret_project_dto(List<SecretProjectDto> self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_snippet_dto(List<SnippetDto> self, SseSerializer serializer);
 
   @protected
@@ -2777,6 +2938,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_list_voice_language(List<VoiceLanguage> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_loaded_secrets_dto(LoadedSecretsDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_log_dto(LogDto self, SseSerializer serializer);
@@ -2839,6 +3003,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_mouse_kind(MouseKind self, SseSerializer serializer);
 
   @protected
+  void sse_encode_note_dto(NoteDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_open_entry(OpenEntry self, SseSerializer serializer);
 
   @protected
@@ -2899,6 +3066,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_link_dto(LinkDto? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_loaded_secrets_dto(LoadedSecretsDto? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_lsp_status(LspStatus? self, SseSerializer serializer);
 
   @protected
@@ -2914,7 +3084,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_box_autoadd_quick_target(QuickTarget? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_secret_ask_dto(SecretAskDto? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_box_autoadd_selection_view(SelectionView? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_spotted_dto(SpottedDto? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer);
@@ -3004,7 +3180,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_search_place(SearchPlace self, SseSerializer serializer);
 
   @protected
+  void sse_encode_secret_ask_dto(SecretAskDto self, SseSerializer serializer);
+
+  @protected
   void sse_encode_secret_change(SecretChange self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_secret_dto(SecretDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_secret_project_dto(SecretProjectDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_secrets_dto(SecretsDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_select_kind(SelectKind self, SseSerializer serializer);
@@ -3020,6 +3208,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_snippet_dto(SnippetDto self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_spotted_dto(SpottedDto self, SseSerializer serializer);
 
   @protected
   void sse_encode_start_info(StartInfo self, SseSerializer serializer);

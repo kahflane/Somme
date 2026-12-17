@@ -191,7 +191,7 @@ impl VaultRepository for SqlRepository {
 mod tests {
     use super::*;
     use crate::db::store::Backend;
-    use somme_domain::{Automation, Host, Protocol, Snippet, new_id, now};
+    use somme_domain::{Automation, Host, Note, Protocol, Snippet, new_id, now};
 
     async fn repo() -> (tempfile::TempDir, SqlRepository) {
         let dir = tempfile::tempdir().unwrap();
@@ -219,6 +219,34 @@ mod tests {
         Repository::<Snippet>::delete(&repo, snippet.id).await.unwrap();
         let none: Option<Snippet> = repo.get(snippet.id).await.unwrap();
         assert!(none.is_none());
+    }
+
+    #[tokio::test]
+    async fn a_note_keeps_its_flags_hosts_and_folder() {
+        let (_dir, repo) = repo().await;
+        let mut note = Note {
+            id: new_id(),
+            title: "prod-db".into(),
+            body: "- [ ] check backups\n`systemctl status pgbackrest`".into(),
+            color: "yellow".into(),
+            pinned: true,
+            floating: false,
+            folded: true,
+            archived: false,
+            hosts: vec![new_id(), new_id()],
+            folder: Some("~/work/app".into()),
+            created_at: 1,
+            updated_at: 2,
+        };
+        Repository::<Note>::save(&repo, &note).await.unwrap();
+        let loaded: Option<Note> = repo.get(note.id).await.unwrap();
+        assert_eq!(loaded.unwrap(), note);
+        note.floating = true;
+        note.hosts.clear();
+        note.folder = None;
+        Repository::<Note>::save(&repo, &note).await.unwrap();
+        let all: Vec<Note> = repo.list().await.unwrap();
+        assert_eq!(all, vec![note]);
     }
 
     #[tokio::test]

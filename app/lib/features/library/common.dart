@@ -145,9 +145,13 @@ class SheetBody extends StatelessWidget {
     this.error,
     this.busy = false,
     this.text,
+    this.leading,
   });
   final String title;
   final String? text;
+
+  /// At the left of the buttons, like a link to another way to do it.
+  final Widget? leading;
   final List<Widget> children;
   final String action;
   final VoidCallback? onAction;
@@ -185,6 +189,7 @@ class SheetBody extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              if (leading != null) ...[Expanded(child: Align(alignment: Alignment.centerLeft, child: leading)), const SizedBox(width: 8)],
               WButton(label: 'Cancel', height: 28, onTap: () => Navigator.of(context).pop()),
               const SizedBox(width: 8),
               WButton(label: action, height: 28, primary: true, onTap: busy ? null : onAction),

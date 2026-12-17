@@ -35,6 +35,12 @@ import '../features/settings/settings_page.dart';
 import '../features/terminal/side_panel.dart';
 import '../features/terminal/tab_view.dart';
 import '../features/automations/automations_page.dart';
+import '../features/notes/floating_notes.dart';
+import '../features/notes/note_sheet.dart';
+import '../features/notes/notes_model.dart';
+import '../features/notes/notes_page.dart';
+import '../features/secrets/secrets_page.dart';
+import '../features/secrets/term_secrets.dart';
 import '../features/terminal/term_tab.dart';
 import '../features/update/update.dart';
 import '../features/vault/vault_screen.dart';
@@ -61,6 +67,8 @@ extension SectionLook on Section {
     Section.knownHosts => 'Known Hosts',
     Section.computers => 'Your computers',
     Section.automations => 'Automations',
+    Section.notes => 'Notes',
+    Section.secrets => 'Secrets',
     Section.settings => 'Settings',
   };
 
@@ -73,6 +81,8 @@ extension SectionLook on Section {
     Section.knownHosts => LucideIcons300.fingerprint,
     Section.computers => LucideIcons300.laptop,
     Section.automations => LucideIcons300.workflow,
+    Section.notes => LucideIcons300.stickyNote,
+    Section.secrets => LucideIcons300.keyRound,
     Section.settings => LucideIcons300.settings,
   };
 }
@@ -90,6 +100,7 @@ class AppShell extends StatelessWidget {
         os.appShortcutMore(LogicalKeyboardKey.keyU): () => work.go(Section.automations),
         os.appShortcut(LogicalKeyboardKey.keyN): work.newEditor,
         os.appShortcutMore(LogicalKeyboardKey.keyN): work.newBoard,
+        quickNoteKey: quickNote,
         os.appShortcut(LogicalKeyboardKey.keyO): work.pickFiles,
         // Closes the pane with the keyboard, and the tab with its last pane.
         os.appShortcut(LogicalKeyboardKey.keyW): () => closeFront(context),
@@ -109,6 +120,8 @@ class AppShell extends StatelessWidget {
         os.appShortcut(LogicalKeyboardKey.digit1, alt: true): showTerminals,
         os.appShortcut(LogicalKeyboardKey.digit2, alt: true): showSsh,
         os.appShortcut(LogicalKeyboardKey.digit3, alt: true): () => work.go(Section.automations),
+        os.appShortcut(LogicalKeyboardKey.digit4, alt: true): () => work.go(Section.notes),
+        os.appShortcut(LogicalKeyboardKey.digit5, alt: true): () => work.go(Section.secrets),
         // Show Sidebar: ⌃⌘S on the Mac, Ctrl+Shift+B elsewhere.
         if (os.isMac) const SingleActivator(LogicalKeyboardKey.keyS, meta: true, control: true): toggleSideList,
         if (!os.isMac) os.appShortcut(LogicalKeyboardKey.keyB): toggleSideList,
@@ -197,6 +210,8 @@ class AppShell extends StatelessWidget {
                                         ),
                                       ),
                                     ),
+                                  // Notes float over every tab, under the app's sheets.
+                                  const FloatingNotes(),
                                 ],
                               ),
                             ),
@@ -226,6 +241,9 @@ class AppShell extends StatelessWidget {
     // The list of computers opens only with the master password.
     Section.computers => const VaultGate(child: ComputersPage()),
     Section.automations => const VaultGate(child: AutomationsPage()),
+    // Notes are not secret: they open with the vault locked.
+    Section.notes => const NotesPage(),
+    Section.secrets => const VaultGate(child: SecretsPage()),
     Section.settings => const SettingsPage(),
   };
 }
@@ -417,6 +435,24 @@ class _Sidebar extends StatelessWidget {
                             shortcut: os.appShortcutLabel('3', alt: true),
                             selected: page && work.section == Section.automations,
                             onTap: () => work.go(Section.automations),
+                          ),
+                          const SizedBox(height: 2),
+                          SidebarRow(
+                            icon: Section.notes.icon,
+                            label: 'Notes',
+                            hint: 'Checklists, commands and what to know about a server. Notes can float over your terminals.',
+                            shortcut: os.appShortcutLabel('4', alt: true),
+                            selected: page && work.section == Section.notes,
+                            onTap: () => work.go(Section.notes),
+                          ),
+                          const SizedBox(height: 2),
+                          SidebarRow(
+                            icon: Section.secrets.icon,
+                            label: 'Secrets',
+                            hint: 'API keys, tokens and passwords, locked. Load them into a terminal without them showing.',
+                            shortcut: os.appShortcutLabel('5', alt: true),
+                            selected: page && work.section == Section.secrets,
+                            onTap: () => work.go(Section.secrets),
                           ),
                           const Spacer(),
                           const _VisitRows(),
@@ -1361,7 +1397,12 @@ class _TabStripState extends State<_TabStrip> {
                               );
                             },
                           ),
-                          if (work.termTab case final terms?) ...[_GitHubButtons(tab: terms), _GraphButton(tab: terms), const _PanesButton()],
+                          if (work.termTab case final terms?) ...[
+                            _GitHubButtons(tab: terms),
+                            _GraphButton(tab: terms),
+                            TermSecretsButton(tab: terms),
+                            const _PanesButton(),
+                          ],
                           // A board: AI, then Present, the main thing, last.
                           if (work.active case final BoardTab board) ...[
                             WIconButton(

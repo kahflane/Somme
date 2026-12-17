@@ -9,54 +9,8 @@ import 'board_paint.dart';
 
 /// Opens a small panel by [anchor] (in global points), above it when there
 /// is no room below. Closes on a click outside or Esc.
-Future<T?> showBoardPopover<T>(BuildContext context, {required Rect anchor, required WidgetBuilder builder, double width = 260}) {
-  final at = inPopupSpace(context, anchor);
-  return Navigator.of(context, rootNavigator: true).push(_PopoverRoute<T>(anchor: at, builder: builder, width: width));
-}
-
-class _PopoverRoute<T> extends PopupRoute<T> {
-  _PopoverRoute({required this.anchor, required this.builder, required this.width});
-  final Rect anchor;
-  final WidgetBuilder builder;
-  final double width;
-
-  @override
-  Color? get barrierColor => null;
-  @override
-  bool get barrierDismissible => true;
-  @override
-  String? get barrierLabel => 'Close';
-  @override
-  Duration get transitionDuration => Motion.fast;
-
-  @override
-  Widget buildPage(BuildContext context, Animation<double> animation, Animation<double> secondaryAnimation) {
-    final screen = MediaQuery.sizeOf(context);
-    final below = screen.height - anchor.bottom > 330;
-    final left = (anchor.center.dx - width / 2).clamp(8.0, screen.width - width - 8);
-    return Stack(
-      children: [
-        Positioned(
-          left: left,
-          top: below ? anchor.bottom + 8 : null,
-          bottom: below ? null : screen.height - anchor.top + 8,
-          width: width,
-          child: FadeTransition(
-            opacity: CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit),
-            child: ScaleTransition(
-              alignment: below ? Alignment.topCenter : Alignment.bottomCenter,
-              scale: Tween(
-                begin: Motion.reduce ? 1.0 : .96,
-                end: 1.0,
-              ).animate(CurvedAnimation(parent: animation, curve: Motion.smooth, reverseCurve: Motion.exit)),
-              child: Material(type: MaterialType.transparency, child: builder(context)),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
+Future<T?> showBoardPopover<T>(BuildContext context, {required Rect anchor, required WidgetBuilder builder, double width = 260}) =>
+    showPopover<T>(context, anchor: anchor, builder: builder, width: width);
 
 /// What a colour goes to.
 enum Paint3 { fill, line, text }

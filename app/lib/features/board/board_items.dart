@@ -54,8 +54,16 @@ class ItemView extends StatelessWidget {
 
   bool get editing => board.editing == item.id;
 
+  /// How many times things were built, in debug builds: tests check that a
+  /// pan or pinch builds none.
+  static int builds = 0;
+
   @override
   Widget build(BuildContext context) {
+    assert(() {
+      builds++;
+      return true;
+    }());
     return switch (item.kind) {
       ItemKind.sticky => _sticky(),
       ItemKind.text => _text(),

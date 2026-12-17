@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use somme_domain::{
-    Automation, Group, Host, Id, Identity, KnownHost, PortForward, Repository, Sealed, Snippet,
+    Automation, Group, Host, Id, Identity, KnownHost, Note, PortForward, Repository, Sealed, Secret, Snippet,
     SshKey, VaultRepository,
 };
 use tokio::sync::oneshot;
@@ -220,6 +220,17 @@ impl SyncService {
             }
         })
         .await?;
+        added += copy_missing(old, new, |s: &Secret| s.id, |mut s: Secret| match reseal(&s.document) {
+            Some(document) => {
+                s.document = document;
+                Some(s)
+            }
+            None => {
+                lost += 1;
+                None
+            }
+        })
+        .await?;
         added += copy_missing(old, new, |h: &Host| h.id, |mut h: Host| {
             if let Some(password) = h.password.take() {
                 h.password = reseal(&password);
@@ -229,6 +240,8 @@ impl SyncService {
         })
         .await?;
         added += copy_missing(old, new, |f: &PortForward| f.id, Some).await?;
+        // Notes are not sealed: they come over as they are.
+        added += copy_missing(old, new, |n: &Note| n.id, Some).await?;
         for known in Repository::<KnownHost>::list(old).await? {
             if new.find(&known.host, known.port).await?.is_none() {
                 Repository::<KnownHost>::save(new, &known).await?;

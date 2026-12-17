@@ -22,6 +22,10 @@ Stream<AgentsEvent> agentsEvents() => RustLib.instance.api.crateApiAgentsAgentsE
 /// The user's answer to a question from the guard.
 void guardAnswer({required int id, required bool allow}) => RustLib.instance.api.crateApiAgentsGuardAnswer(id: id, allow: allow);
 
+/// The user said Always to an agent asking for secrets: it gets them from
+/// there without asking again, until Somme quits. Allows this one.
+void guardAnswerAlways({required int id}) => RustLib.instance.api.crateApiAgentsGuardAnswerAlways(id: id);
+
 AgentsStateDto agentsState() => RustLib.instance.api.crateApiAgentsAgentsState();
 
 /// The scripts agents ran, newest first.
@@ -234,10 +238,13 @@ class GuardAskDto {
   /// A step's own question, asked in place of "Allow this command?".
   final String? question;
 
-  const GuardAskDto({required this.id, required this.who, required this.host, required this.script, required this.reason, this.question});
+  /// The secrets an agent asks for, when it asks for some.
+  final SecretAskDto? secrets;
+
+  const GuardAskDto({required this.id, required this.who, required this.host, required this.script, required this.reason, this.question, this.secrets});
 
   @override
-  int get hashCode => id.hashCode ^ who.hashCode ^ host.hashCode ^ script.hashCode ^ reason.hashCode ^ question.hashCode;
+  int get hashCode => id.hashCode ^ who.hashCode ^ host.hashCode ^ script.hashCode ^ reason.hashCode ^ question.hashCode ^ secrets.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -249,7 +256,8 @@ class GuardAskDto {
           host == other.host &&
           script == other.script &&
           reason == other.reason &&
-          question == other.question;
+          question == other.question &&
+          secrets == other.secrets;
 }
 
 /// One guard rule, in the user's own words.
@@ -306,4 +314,25 @@ enum RunOutcome {
   /// It ended with an error.
   error,
   ok,
+}
+
+/// An agent asks for secrets to put in a script.
+class SecretAskDto {
+  final List<String> names;
+
+  /// Like "wren · Production", or "Everywhere".
+  final String from;
+
+  /// The project's name, for "Always for wren". None for Everywhere.
+  final String? project;
+
+  const SecretAskDto({required this.names, required this.from, this.project});
+
+  @override
+  int get hashCode => names.hashCode ^ from.hashCode ^ project.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SecretAskDto && runtimeType == other.runtimeType && names == other.names && from == other.from && project == other.project;
 }
