@@ -435,6 +435,15 @@ pub const LOCAL_ONLY: &[&str] = &[
     "autoUpdate",
     // A model downloaded to this computer.
     "voiceModel",
+    // Safety settings. Whoever can write to the account must not be able to
+    // weaken them on every computer, nor point an AI key, which the account
+    // holds sealed, at a server of their own.
+    "ai",
+    "guardRules",
+    "guardStrictness",
+    "autoLockMinutes",
+    "remoteClipboardWrite",
+    "logSessions",
 ];
 
 /// The settings that follow the account, by name, as JSON.

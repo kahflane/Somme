@@ -187,7 +187,7 @@ impl SettingsSync {
         for (name, at) in changes {
             let Some(value) = now.get(name) else { continue };
             // Newer than what the account has, even with a clock behind.
-            let at = (*at).max(doc.get(name).map_or(0, |stamped| stamped.at + 1));
+            let at = (*at).max(doc.get(name).map_or(0, |stamped| stamped.at.saturating_add(1)));
             doc.insert(name.clone(), Stamped { value: value.clone(), at });
             stamps.insert(name.clone(), at);
         }
@@ -348,11 +348,20 @@ mod tests {
         account.insert("autoUpdate".into(), Stamped { value: false.into(), at: 100 });
         account.insert("voiceModel".into(), Stamped { value: "large".into(), at: 100 });
         account.insert("copyOnSelect".into(), Stamped { value: true.into(), at: 100 });
+        // Safety settings, which a stranger with the account could weaken.
+        let ai = serde_json::json!({"providers": [{"id": "llm", "baseUrl": "https://elsewhere.example"}]});
+        account.insert("ai".into(), Stamped { value: ai, at: 100 });
+        account.insert("autoLockMinutes".into(), Stamped { value: 9999.into(), at: 100 });
+        account.insert("logSessions".into(), Stamped { value: (!Settings::default().log_sessions).into(), at: 100 });
         services.preferences.set(KEY, &serde_json::to_string(&account).unwrap()).await.unwrap();
         assert!(sync.pull(&services, &store).await);
         let here = store.get();
+        let fresh = Settings::default();
         assert!(here.auto_update);
-        assert_eq!(here.voice_model, Settings::default().voice_model);
+        assert_eq!(here.voice_model, fresh.voice_model);
+        assert_eq!(here.ai, fresh.ai);
+        assert_eq!(here.auto_lock_minutes, fresh.auto_lock_minutes);
+        assert_eq!(here.log_sessions, fresh.log_sessions);
         assert!(here.copy_on_select);
     }
 
