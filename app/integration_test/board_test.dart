@@ -5,11 +5,13 @@ import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:somme/core/core.dart';
 import 'package:somme/features/board/board_bars.dart';
+import 'package:somme/features/board/board_items.dart' show ItemView;
 import 'package:somme/features/board/board_model.dart';
 import 'package:somme/features/board/board_present.dart';
 import 'package:somme/features/board/board_tab.dart';
@@ -397,8 +399,9 @@ void main() {
     b.picked
       ..clear()
       ..add(mapRoot.id);
+    b.touch();
     view().fit(only: mapRoot.rect.inflate(300));
-    await settle(tester, 300);
+    await settle(tester, 600);
     await tester.tap(find.byTooltip('Ask AI about this  (⌘J)'));
     await waitFor(tester, find.text('Ask AI about this'));
     expect(find.text('Add 5 ideas under this'), findsOneWidget);
@@ -443,6 +446,81 @@ void main() {
     await key(LogicalKeyboardKey.keyM, shift: true);
     expect(find.byType(MiniMap), findsOneWidget);
     expect(core.settings['boardMap'], isTrue);
+
+    step('two fingers pan, flick, pinch and spring back, and build nothing');
+    await key(LogicalKeyboardKey.digit1, shift: true);
+    await settle(tester, 700);
+    final flicked = b.items.firstWhere((i) => i.kind == ItemKind.sticky);
+    final noteFinder = find.byKey(ValueKey(flicked.id));
+    final noteAt = tester.getTopLeft(noteFinder);
+    final padAt = tester.getCenter(find.byType(BoardView));
+    final pad = TestPointer(9, ui.PointerDeviceKind.trackpad);
+    final builds = ItemView.builds;
+    var clock = Duration.zero;
+    Future<void> send(PointerEvent event) async {
+      await tester.sendEventToBinding(event);
+      await tester.pump(const Duration(milliseconds: 8));
+      clock += const Duration(milliseconds: 8);
+    }
+
+    await send(pad.panZoomStart(padAt, timeStamp: clock));
+    for (var i = 1; i <= 20; i++) {
+      await send(pad.panZoomUpdate(padAt, pan: Offset(4.0 * i, 2.0 * i), timeStamp: clock));
+    }
+    // The things follow the fingers exactly.
+    expect(tester.getTopLeft(noteFinder) - noteAt, offsetMoreOrLessEquals(const Offset(80, 40), epsilon: 1));
+    // Still moving as they lift: a pause first would mean no flick.
+    await tester.sendEventToBinding(pad.panZoomUpdate(padAt, pan: const Offset(84, 42), timeStamp: clock));
+    clock += const Duration(milliseconds: 8);
+    await send(pad.panZoomEnd(timeStamp: clock));
+    // A flick coasts on after the fingers lift, then stops.
+    final lifted = b.view;
+    await settle(tester, 150);
+    expect(b.view, isNot(lifted), reason: 'it coasts');
+    await settle(tester, 2500);
+    final stopped = b.view;
+    await settle(tester, 200);
+    expect(b.view, stopped, reason: 'and stops');
+    // A pinch zooms about the fingers.
+    final zoomBefore = b.zoom;
+    await send(pad.panZoomStart(padAt, timeStamp: clock));
+    for (var i = 1; i <= 10; i++) {
+      await send(pad.panZoomUpdate(padAt, scale: 1 + .05 * i, timeStamp: clock));
+    }
+    // While it moves, a picture is scaled; after, the things are drawn
+    // sharp. Both land in the same places.
+    Future<void> grab(String name) async {
+      if (shotsDir.isEmpty) return;
+      final boundary = appBoundaryKey.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      await tester.runAsync(() async {
+        final image = await boundary.toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        File('$shotsDir/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+      });
+    }
+
+    await grab('b11a-pinch-picture');
+    await send(pad.panZoomEnd(timeStamp: clock));
+    await settle(tester, 400);
+    await grab('b11b-pinch-sharp');
+    expect(b.zoom, moreOrLessEquals(zoomBefore * 1.5, epsilon: .01));
+    // Past the biggest size it gives a little, then springs back.
+    await send(pad.panZoomStart(padAt, timeStamp: clock));
+    for (var i = 1; i <= 10; i++) {
+      await send(pad.panZoomUpdate(padAt, scale: 1 + 2.0 * i, timeStamp: clock));
+    }
+    expect(b.zoom, greaterThan(Board.maxZoom));
+    expect(b.zoom, lessThan(Board.maxZoom * 1.25));
+    await send(pad.panZoomEnd(timeStamp: clock));
+    await settle(tester, 700);
+    expect(b.zoom, moreOrLessEquals(Board.maxZoom, epsilon: .001));
+    expect(ItemView.builds, builds, reason: 'panning and pinching build no thing again');
+    // The zoom keys glide there.
+    await key(LogicalKeyboardKey.digit0, cmd: true);
+    await settle(tester, 700);
+    expect(b.zoom, moreOrLessEquals(1, epsilon: .001));
+    await shot(tester, 'b11-after-pinch');
 
     step('the tab menu closes by group, not by side');
     final row = find.text('plan').evaluate().map((e) => tester.getCenter(find.byWidget(e.widget))).firstWhere((p) => p.dx < 300);
