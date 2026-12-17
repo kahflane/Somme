@@ -363,6 +363,12 @@ impl Services {
         self.sync_gateway.waiting()
     }
 
+    /// The database in use now: the synced one, or the local one without an
+    /// account.
+    pub fn database_path(&self) -> PathBuf {
+        self.sync_gateway.store().backend().path().to_owned()
+    }
+
     pub async fn shutdown(&self) {
         self.sessions.close_all().await;
         self.forwards.stop_all().await;

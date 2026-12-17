@@ -28,25 +28,43 @@ pub fn settings_patch(patch: String) -> Result<String, ApiError> {
     let app = state::app()?;
     let patch: serde_json::Value =
         serde_json::from_str(&patch).map_err(|err| ApiError::new("validation", format!("Bad settings: {err}")))?;
-    let mut value = serde_json::to_value(app.settings.get()).map_err(|err| ApiError::new("failed", err.to_string()))?;
-    merge(&mut value, patch);
-    let mut settings: Settings =
-        serde_json::from_value(value).map_err(|err| ApiError::new("validation", format!("Bad settings: {err}")))?;
-    // A patch can only add to a map: an empty name takes a group's name away.
-    settings.group_names.retain(|_, name| !name.trim().is_empty());
-    app.settings.replace(settings.clone());
+    // In one step with the settings locked, so a change that came from the
+    // account at the same moment is not undone by this one.
+    let mut failed = None;
+    let settings = app.settings.update(|settings| {
+        let patched = serde_json::to_value(&*settings).map_err(|err| err.to_string()).and_then(|mut value| {
+            merge(&mut value, patch);
+            serde_json::from_value::<Settings>(value).map_err(|err| format!("Bad settings: {err}"))
+        });
+        match patched {
+            Ok(mut patched) => {
+                // A patch can only add to a map: an empty name takes a group's name away.
+                patched.group_names.retain(|_, name| !name.trim().is_empty());
+                *settings = patched;
+            }
+            Err(err) => failed = Some(err),
+        }
+    });
+    if let Some(err) = failed {
+        return Err(ApiError::new("validation", err));
+    }
     // The agents' server and the background service follow the settings.
     super::agents::settings_changed();
-    // Themes and fonts follow the account. A test's folder syncs with no one.
-    if !state::test_mode() {
-        let saved = settings.clone();
-        somme_core::runtime::handle().spawn(async move {
-            if let Ok(app) = state::app() {
-                app.look.save(&app.services, &saved).await;
-            }
-        });
-    }
     serde_json::to_string(&settings).map_err(|err| ApiError::new("failed", err.to_string()))
+}
+
+/// Sends each settings change to the account as it happens. A test's folder
+/// syncs with no one.
+pub(crate) fn start(app: &'static state::App) {
+    if state::test_mode() {
+        return;
+    }
+    somme_core::runtime::handle().spawn(async move {
+        loop {
+            app.settings.changed().await;
+            app.settings_sync.push(&app.services, &app.settings).await;
+        }
+    });
 }
 
 fn merge(into: &mut serde_json::Value, patch: serde_json::Value) {
@@ -60,15 +78,15 @@ fn merge(into: &mut serde_json::Value, patch: serde_json::Value) {
     }
 }
 
-/// Reads the themes and fonts the account has and uses them here. Call at
-/// start and when synced data arrives. True when the settings changed, so
-/// the app reads them again.
-pub async fn look_pull() -> bool {
+/// Reads the settings the account has and uses them here. Call at start and
+/// when synced data arrives. True when the settings changed, so the app
+/// reads them again.
+pub async fn settings_pull() -> bool {
     let Ok(app) = state::app() else { return false };
     if state::test_mode() {
         return false;
     }
-    run(async move { app.look.pull(&app.services, &app.settings).await }).await
+    run(async move { app.settings_sync.pull(&app.services, &app.settings).await }).await
 }
 
 /// The fixed-width fonts on this computer, by name, for the font list.

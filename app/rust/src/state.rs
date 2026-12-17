@@ -47,8 +47,8 @@ impl EventHub {
 pub struct App {
     pub services: Arc<Services>,
     pub settings: Arc<SettingsStore>,
-    /// Keeps themes and fonts the same on every device of the account.
-    pub look: somme_core::look::LookSync,
+    /// Keeps the settings the same on every device of the account.
+    pub settings_sync: somme_core::settings_sync::SettingsSync,
     /// Which system each host runs, for its logo.
     pub systems: HostSystems,
     pub prompts: Mutex<HashMap<u64, oneshot::Sender<PromptAnswer>>>,
@@ -60,7 +60,7 @@ impl App {
     pub fn new(services: Arc<Services>, settings: Arc<SettingsStore>) -> Self {
         Self {
             systems: HostSystems::load(&services.data_dir),
-            look: somme_core::look::LookSync::new(&settings.get()),
+            settings_sync: somme_core::settings_sync::SettingsSync::new(),
             services,
             settings,
             prompts: Mutex::new(HashMap::new()),

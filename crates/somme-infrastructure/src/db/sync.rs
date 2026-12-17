@@ -10,8 +10,13 @@ use crate::db::config::{DataPaths, SyncConfig};
 use crate::db::migrations::holds_vault_items;
 use crate::db::repository::SqlRepository;
 use crate::db::store::{Backend, Store, StoreError, TokenSource};
-const PULL_INTERVAL: Duration = Duration::from_secs(30);
-const PUSH_DEBOUNCE: Duration = Duration::from_millis(1500);
+/// How often to look for changes from other devices. Short, so a setting
+/// changed on one shows on the others within seconds. A look that finds
+/// nothing new is one small request.
+const PULL_INTERVAL: Duration = Duration::from_secs(3);
+/// How long to wait after a change here before sending it, so a few in a
+/// row go together.
+const PUSH_DEBOUNCE: Duration = Duration::from_millis(300);
 /// How often to try again while the synced database won't open.
 const RETRY_INTERVAL: Duration = Duration::from_secs(10);
 

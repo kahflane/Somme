@@ -1,6 +1,7 @@
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use parking_lot::RwLock;
+use parking_lot::{Mutex, RwLock};
 use serde::{Deserialize, Serialize};
 use somme_ai::guard::{Rule, Strictness};
 
@@ -417,16 +418,55 @@ impl Settings {
     }
 }
 
+/// Settings that stay on one computer, by their name in the settings file.
+/// Every other setting follows the account (see `settings_sync`).
+pub const LOCAL_ONLY: &[&str] = &[
+    // Folders and paths of this computer.
+    "groupNames",
+    "trustedFolders",
+    "openWith",
+    // What runs on this computer, and its updates.
+    "agentAccess",
+    "agentService",
+    "automationService",
+    "automationServiceAsked",
+    "checkUpdates",
+    "updateLater",
+    "autoUpdate",
+    // A model downloaded to this computer.
+    "voiceModel",
+];
+
+/// The settings that follow the account, by name, as JSON.
+pub fn synced_values(settings: &Settings) -> serde_json::Map<String, serde_json::Value> {
+    let mut values = match serde_json::to_value(settings) {
+        Ok(serde_json::Value::Object(values)) => values,
+        _ => serde_json::Map::new(),
+    };
+    values.retain(|name, _| !LOCAL_ONLY.contains(&name.as_str()));
+    values
+}
+
 /// The settings in use, shared by every part of the app. A change is saved
-/// to the settings file right away.
+/// to the settings file right away, and a change to one that follows the
+/// account is noted until `settings_sync` puts it there.
 pub struct SettingsStore {
     dir: PathBuf,
     value: RwLock<Settings>,
+    /// Synced settings changed here and not yet on the account: name, and
+    /// when (ms).
+    changes: Mutex<BTreeMap<String, i64>>,
+    changed: tokio::sync::Notify,
 }
 
 impl SettingsStore {
     pub fn load(dir: &Path) -> Self {
-        Self { dir: dir.to_owned(), value: RwLock::new(Settings::load(dir)) }
+        Self {
+            dir: dir.to_owned(),
+            value: RwLock::new(Settings::load(dir)),
+            changes: Mutex::new(BTreeMap::new()),
+            changed: tokio::sync::Notify::new(),
+        }
     }
 
     /// A copy of the settings as they are now.
@@ -442,7 +482,9 @@ impl SettingsStore {
     /// Changes settings and saves them.
     pub fn update(&self, change: impl FnOnce(&mut Settings)) -> Settings {
         let mut value = self.value.write();
+        let before = synced_values(&value);
         change(&mut value);
+        self.note(&before, &value);
         value.save(&self.dir);
         value.clone()
     }
@@ -450,8 +492,105 @@ impl SettingsStore {
     /// Puts whole new settings in place and saves them.
     pub fn replace(&self, settings: Settings) {
         let mut value = self.value.write();
+        let before = synced_values(&value);
+        *value = settings;
+        self.note(&before, &value);
+        value.save(&self.dir);
+    }
+
+    /// Notes the synced settings that differ from `before`. Call holding the
+    /// write lock, so the note and the change are one step.
+    fn note(&self, before: &serde_json::Map<String, serde_json::Value>, after: &Settings) {
+        let after = synced_values(after);
+        let at = somme_domain::now();
+        let mut changes = self.changes.lock();
+        let mut any = false;
+        for (name, value) in &after {
+            if before.get(name) != Some(value) {
+                changes.insert(name.clone(), at);
+                any = true;
+            }
+        }
+        drop(changes);
+        if any {
+            self.changed.notify_one();
+        }
+    }
+
+    /// Waits for a synced setting to change here.
+    pub async fn changed(&self) {
+        self.changed.notified().await;
+    }
+
+    /// Takes the noted changes, to put them on the account.
+    pub fn take_changes(&self) -> BTreeMap<String, i64> {
+        std::mem::take(&mut *self.changes.lock())
+    }
+
+    /// Gives back changes that could not be put on the account, for the next
+    /// try. A newer note of the same setting stays.
+    pub fn put_back(&self, changes: BTreeMap<String, i64>) {
+        let mut noted = self.changes.lock();
+        for (name, at) in changes {
+            noted.entry(name).or_insert(at);
+        }
+    }
+
+    /// Notes the synced settings here that differ from a new install's, so
+    /// they go to the account. Skips `except`.
+    pub fn note_chosen(&self, except: &BTreeMap<String, serde_json::Value>) {
+        let here = synced_values(&self.value.read());
+        let fresh = synced_values(&Settings::default());
+        let at = somme_domain::now();
+        let mut changes = self.changes.lock();
+        for (name, value) in here {
+            if fresh.get(&name) != Some(&value) && !except.contains_key(&name) {
+                changes.entry(name).or_insert(at);
+            }
+        }
+    }
+
+    /// Uses settings that came from the account. Leaves out the ones stay on
+    /// this computer, ones changed here and not yet sent (those are newer),
+    /// and any this version cannot read. True when something changed.
+    pub fn apply_synced(&self, incoming: BTreeMap<String, serde_json::Value>) -> bool {
+        let mut value = self.value.write();
+        let changes = self.changes.lock();
+        let Ok(mut current) = serde_json::to_value(&*value) else { return false };
+        let mut any = false;
+        for (name, incoming) in incoming {
+            if LOCAL_ONLY.contains(&name.as_str()) || changes.contains_key(&name) {
+                continue;
+            }
+            let Some(fields) = current.as_object_mut() else { return false };
+            if fields.get(&name) == Some(&incoming) {
+                continue;
+            }
+            let old = fields.insert(name.clone(), incoming);
+            // One a newer version wrote in a shape this one cannot read
+            // stays as it is here.
+            if serde_json::from_value::<Settings>(current.clone()).is_ok() {
+                any = true;
+            } else if let Some(fields) = current.as_object_mut() {
+                match old {
+                    Some(old) => fields.insert(name, old),
+                    None => fields.remove(&name),
+                };
+            }
+        }
+        drop(changes);
+        if !any {
+            return false;
+        }
+        let Ok(mut settings) = serde_json::from_value::<Settings>(current) else { return false };
+        // Another device may still have a theme this version dropped.
+        settings.replace_retired_themes();
+        if *value == settings {
+            return false;
+        }
         *value = settings;
         value.save(&self.dir);
+        true
     }
 }
 

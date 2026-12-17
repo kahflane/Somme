@@ -127,7 +127,7 @@ class Core {
     unawaited(_peekAccount());
     // Snippets are not secret. Terminals use them with the vault still shut.
     unawaited(library.reload());
-    unawaited(pullLook());
+    unawaited(pullSettings());
     HardwareKeyboard.instance.addHandler((_) {
       touched();
       return false;
@@ -167,8 +167,8 @@ class Core {
       case api.AppEvent_DataChanged():
         vault.recheck();
         library.reload();
-        // Themes and fonts can arrive from another device too.
-        unawaited(pullLook());
+        // Settings can arrive from another device too.
+        unawaited(pullSettings());
         // So can other computers. Writes this one only when it is missing.
         unawaited(devices.refresh());
       case api.AppEvent_SyncStatus(:final field0):
@@ -233,12 +233,12 @@ class Core {
     }
   }
 
-  /// Uses the themes and fonts the account has, when they differ from here.
-  Future<void> pullLook() async {
+  /// Uses the settings the account has, when they differ from here.
+  Future<void> pullSettings() async {
     try {
-      if (await rs.lookPull()) settings.load();
+      if (await rs.settingsPull()) settings.load();
     } on Object {
-      // The look here stays.
+      // The settings here stay.
     }
   }
 
@@ -249,8 +249,8 @@ class Core {
     unawaited(automations.reload());
     // Pinned tabs name saved hosts, so those open once the hosts are read.
     work.openWaitingPins();
-    // The account's themes and fonts may be readable only now.
-    unawaited(pullLook());
+    // The account's settings may be readable only now.
+    unawaited(pullSettings());
     // The other computers are known only with the vault open.
     unawaited(devices.refresh());
   }

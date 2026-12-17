@@ -14,7 +14,7 @@ pub mod fonts;
 pub mod git;
 pub mod github;
 pub mod host_os;
-pub mod look;
+pub mod settings_sync;
 pub mod mcp;
 pub mod no_window;
 pub mod open_with;

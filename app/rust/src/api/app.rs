@@ -189,6 +189,7 @@ pub async fn start(test_dir: Option<String>) -> Result<StartInfo, ApiError> {
                 super::automations::start(app);
                 super::update::start(app);
                 super::voice::start(app);
+                super::settings::start(app);
             }
             // The background service kept the database: take it over once
             // it lets go, so sync and the schedules start here then.

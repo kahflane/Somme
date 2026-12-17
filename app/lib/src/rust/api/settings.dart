@@ -7,7 +7,7 @@ import '../frb_generated.dart';
 import 'app.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `merge`
+// These functions are ignored because they are not marked as `pub`: `merge`, `start`
 
 /// All settings, as JSON.
 String settingsGet() => RustLib.instance.api.crateApiSettingsSettingsGet();
@@ -20,10 +20,10 @@ String settingsDefaults() => RustLib.instance.api.crateApiSettingsSettingsDefaul
 /// settings back. A nested object changes only the fields it names.
 String settingsPatch({required String patch}) => RustLib.instance.api.crateApiSettingsSettingsPatch(patch: patch);
 
-/// Reads the themes and fonts the account has and uses them here. Call at
-/// start and when synced data arrives. True when the settings changed, so
-/// the app reads them again.
-Future<bool> lookPull() => RustLib.instance.api.crateApiSettingsLookPull();
+/// Reads the settings the account has and uses them here. Call at start and
+/// when synced data arrives. True when the settings changed, so the app
+/// reads them again.
+Future<bool> settingsPull() => RustLib.instance.api.crateApiSettingsSettingsPull();
 
 /// The fixed-width fonts on this computer, by name, for the font list.
 Future<List<String>> fontsList() => RustLib.instance.api.crateApiSettingsFontsList();
