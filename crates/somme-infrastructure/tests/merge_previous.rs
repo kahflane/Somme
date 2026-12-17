@@ -7,7 +7,9 @@ use somme_application::ports::{
     MasterKey, SecretStore, SessionStore, SyncCredentials, SyncState,
 };
 use somme_application::services::{SyncService, VaultService};
-use somme_domain::{Host, Id, Protocol, Repository, Snippet, SshKey, new_id, now};
+use somme_application::dto::SecretInput;
+use somme_application::services::SecretService;
+use somme_domain::{Host, Id, Note, Protocol, Repository, Snippet, SshKey, new_id, now};
 use somme_infrastructure::crypto::XChaChaVaultCrypto;
 use somme_infrastructure::db::{Backend, DataPaths, SqlRepository, StaticToken, Store, SyncConfig, TursoSync};
 
@@ -103,10 +105,11 @@ fn vault(repo: Arc<SqlRepository>) -> VaultService {
     VaultService::new(repo, Arc::new(XChaChaVaultCrypto), Arc::new(MemoryKeys::default()))
 }
 
-/// Fills a device's own vault with a host password, a key and a snippet.
-async fn old_device(path: &Path, password: &str) -> (Host, SshKey, Snippet) {
+/// Fills a device's own vault with a host password, a key, a snippet, a
+/// note and a kept secret.
+async fn old_device(path: &Path, password: &str) -> (Host, SshKey, Snippet, Note) {
     let repo = Arc::new(SqlRepository::new(Arc::new(Store::new(Backend::open_local(path).await.unwrap()))));
-    let vault = vault(repo.clone());
+    let vault = Arc::new(vault(repo.clone()));
     vault.setup(password, false).await.unwrap();
     let host = Host {
         id: new_id(),
@@ -148,7 +151,33 @@ async fn old_device(path: &Path, password: &str) -> (Host, SshKey, Snippet) {
     repo.save(&host).await.unwrap();
     repo.save(&key).await.unwrap();
     repo.save(&snippet).await.unwrap();
-    (host, key, snippet)
+    let note = Note {
+        id: new_id(),
+        title: "release".into(),
+        body: "- [ ] tag it".into(),
+        color: String::new(),
+        pinned: false,
+        floating: false,
+        folded: false,
+        archived: false,
+        hosts: vec![],
+        folder: None,
+        created_at: now(),
+        updated_at: now(),
+    };
+    repo.save(&note).await.unwrap();
+    let input = SecretInput {
+        id: None,
+        name: "API_TOKEN".into(),
+        value: Some("kept secret value".into()),
+        project: None,
+        envs: vec![],
+        note: String::new(),
+        remind_at: None,
+        agents: false,
+    };
+    SecretService::new(repo.clone(), vault.clone()).save(input).await.unwrap();
+    (host, key, snippet, note)
 }
 
 /// A device that joined an account whose vault uses `account_password`.
@@ -182,11 +211,16 @@ async fn joined(dir: &Path, old_db: &Path, account_password: &str) -> (Arc<SqlRe
 async fn same_master_password_moves_secrets_into_the_account_vault() {
     let dir = tempfile::tempdir().unwrap();
     let old_db = dir.path().join("old.db");
-    let (host, key, snippet) = old_device(&old_db, "same master password").await;
+    let (host, key, snippet, note) = old_device(&old_db, "same master password").await;
     let (repo, vault, sync) = joined(dir.path(), &old_db, "same master password").await;
 
     let report = sync.merge_previous("same master password").await.unwrap();
-    assert_eq!((report.added, report.secrets_lost), (3, 0));
+    assert_eq!((report.added, report.secrets_lost), (5, 0));
+    assert_eq!(Repository::<Note>::get(&*repo, note.id).await.unwrap().unwrap().body, "- [ ] tag it");
+    let secrets = SecretService::new(repo.clone(), vault.clone());
+    let kept = secrets.list().await.unwrap().secrets;
+    assert_eq!(kept[0].name, "API_TOKEN");
+    assert_eq!(secrets.value(kept[0].id).await.unwrap().as_str(), "kept secret value");
 
     let moved: Host = repo.get(host.id).await.unwrap().unwrap();
     assert_eq!(vault.open(moved.password.as_ref().unwrap()).unwrap().as_str(), "host secret");
@@ -203,11 +237,13 @@ async fn same_master_password_moves_secrets_into_the_account_vault() {
 async fn other_master_password_keeps_secrets_out() {
     let dir = tempfile::tempdir().unwrap();
     let old_db = dir.path().join("old.db");
-    let (host, key, snippet) = old_device(&old_db, "this device password").await;
+    let (host, key, snippet, note) = old_device(&old_db, "this device password").await;
     let (repo, _vault, sync) = joined(dir.path(), &old_db, "the account password").await;
 
     let report = sync.merge_previous("the account password").await.unwrap();
-    assert_eq!((report.added, report.secrets_lost), (2, 2));
+    // The key and the kept secret can't be opened with the account's vault.
+    assert_eq!((report.added, report.secrets_lost), (3, 3));
+    assert!(Repository::<Note>::get(&*repo, note.id).await.unwrap().is_some());
     let moved: Host = repo.get(host.id).await.unwrap().unwrap();
     assert!(moved.password.is_none());
     assert!(Repository::<SshKey>::get(&*repo, key.id).await.unwrap().is_none());
