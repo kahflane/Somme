@@ -12,6 +12,7 @@ pub const DATA_TABLES: &[&str] = &[
     "preferences",
     "automations",
     "notes",
+    "secrets",
 ];
 
 const VAULT_TABLES: &[&str] = &[
@@ -23,6 +24,7 @@ const VAULT_TABLES: &[&str] = &[
     "port_forwards",
     "known_hosts",
     "automations",
+    "secrets",
 ];
 
 const SCHEMA: &str = r"
@@ -60,6 +62,12 @@ CREATE TABLE IF NOT EXISTS identities (
     updated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS automations (
+    id TEXT PRIMARY KEY NOT NULL,
+    document TEXT NOT NULL,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS secrets (
     id TEXT PRIMARY KEY NOT NULL,
     document TEXT NOT NULL,
     created_at INTEGER NOT NULL,

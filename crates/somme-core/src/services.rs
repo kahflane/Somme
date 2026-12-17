@@ -11,7 +11,7 @@ use somme_application::ports::{
 };
 use somme_application::services::{
     AutomationService, ConnectionPlanner, ForwardService, GroupService, HostService, IdentityService, ImportService, KeyService,
-    KnownHostService, KnownHostsVerifier, Links, NoteService, PreferenceService, ScriptService, SessionService, SftpService, SnippetService,
+    KnownHostService, KnownHostsVerifier, Links, NoteService, PreferenceService, SecretService, ScriptService, SessionService, SftpService, SnippetService,
     SyncService, VaultService,
 };
 use somme_domain::Id;
@@ -172,6 +172,7 @@ pub struct Services {
     pub keys: Arc<KeyService>,
     pub snippets: Arc<SnippetService>,
     pub notes: Arc<NoteService>,
+    pub secrets: Arc<SecretService>,
     pub automations: Arc<AutomationService>,
     pub forwards: Arc<ForwardService>,
     pub known_hosts: Arc<KnownHostService>,
@@ -330,6 +331,7 @@ impl Services {
             devices,
             automations: Arc::new(AutomationService::new(repo.clone(), vault.clone())),
             notes: Arc::new(NoteService::new(repo.clone())),
+            secrets: Arc::new(SecretService::new(repo.clone(), vault.clone())),
             scripts: Arc::new(ScriptService::new(planner.clone(), ssh.clone(), repo.clone())),
             known_hosts: Arc::new(KnownHostService::new(repo)),
             sftp: Arc::new(SftpService::new(planner, ssh, Arc::new(somme_infrastructure::ftp::FtpConnector), ctx)),

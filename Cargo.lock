@@ -7588,6 +7588,7 @@ dependencies = [
  "async-trait",
  "dashmap 6.2.1",
  "serde",
+ "serde_json",
  "somme-domain",
  "thiserror 2.0.21",
  "tokio",

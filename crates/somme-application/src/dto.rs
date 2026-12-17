@@ -214,6 +214,65 @@ pub struct AutomationInput {
     pub document: String,
 }
 
+/// A project of secrets: a name, the folder it is for, and the environment
+/// a terminal there loads by itself.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretProjectView {
+    pub id: Id,
+    pub name: String,
+    pub folder: Option<String>,
+    pub auto: Option<String>,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretProjectInput {
+    pub id: Option<Id>,
+    pub name: String,
+    pub folder: Option<String>,
+    pub auto: Option<String>,
+}
+
+/// A secret without its value.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretView {
+    pub id: Id,
+    pub name: String,
+    /// None: Everywhere.
+    pub project: Option<Id>,
+    pub envs: Vec<String>,
+    pub note: String,
+    pub remind_at: Option<i64>,
+    pub agents: bool,
+    pub created_at: i64,
+    pub updated_at: i64,
+}
+
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretsView {
+    pub projects: Vec<SecretProjectView>,
+    pub secrets: Vec<SecretView>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SecretInput {
+    pub id: Option<Id>,
+    pub name: String,
+    /// None keeps the value it has.
+    pub value: Option<String>,
+    pub project: Option<Id>,
+    pub envs: Vec<String>,
+    pub note: String,
+    pub remind_at: Option<i64>,
+    pub agents: bool,
+}
+
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SnippetView {

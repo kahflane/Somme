@@ -2,7 +2,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use somme_domain::{
-    Automation, Group, Host, Id, Identity, KnownHost, PortForward, Repository, Sealed, Snippet,
+    Automation, Group, Host, Id, Identity, KnownHost, PortForward, Repository, Sealed, Secret, Snippet,
     SshKey, VaultRepository,
 };
 use tokio::sync::oneshot;
@@ -213,6 +213,17 @@ impl SyncService {
             Some(document) => {
                 a.document = document;
                 Some(a)
+            }
+            None => {
+                lost += 1;
+                None
+            }
+        })
+        .await?;
+        added += copy_missing(old, new, |s: &Secret| s.id, |mut s: Secret| match reseal(&s.document) {
+            Some(document) => {
+                s.document = document;
+                Some(s)
             }
             None => {
                 lost += 1;
