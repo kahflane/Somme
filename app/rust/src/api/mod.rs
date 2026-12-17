@@ -14,6 +14,7 @@ pub mod github;
 pub mod lsp;
 pub mod notes;
 pub mod search;
+pub mod secrets;
 pub mod files;
 pub mod settings;
 pub mod terminal;

@@ -273,6 +273,19 @@ impl SecretService {
         Err(AppError::NotFound("secret"))
     }
 
+    /// Every value kept, to take out of text sent to AI.
+    pub async fn every_value(&self) -> AppResult<Vec<Zeroizing<String>>> {
+        Ok(self
+            .rows()
+            .await?
+            .iter()
+            .filter_map(|r| match &r.doc {
+                Document::Secret { value, .. } => Some(Zeroizing::new(value.clone())),
+                Document::Project { .. } => None,
+            })
+            .collect())
+    }
+
     /// What a terminal loads for a project's environment, by name: the
     /// secrets kept Everywhere, then the project's, which win.
     pub async fn values_for(&self, project: Option<Id>, env: Option<&str>) -> AppResult<Vec<(String, Zeroizing<String>)>> {

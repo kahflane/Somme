@@ -239,6 +239,9 @@ async fn saved_secrets(services: &Services, keys: &Keys) -> Vec<String> {
     if let Ok(values) = crate::automations::vault::load(services).await {
         secrets.extend(values.into_values());
     }
+    if let Ok(values) = services.secrets.every_value().await {
+        secrets.extend(values.iter().map(|value| value.to_string()));
+    }
     secrets
 }
 
