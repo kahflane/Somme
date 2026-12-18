@@ -8,6 +8,7 @@ use somme_domain::{
 use turso::Value;
 
 use crate::db::Store;
+use crate::db::store::patiently;
 use crate::db::records::{RowReader, SqlEntity};
 
 const VAULT_ROW_ID: &str = "vault";
@@ -32,17 +33,49 @@ impl SqlRepository {
         params: Vec<Value>,
     ) -> Result<Vec<T>, RepositoryError> {
         let sql = format!("SELECT {} FROM {} {clause}", T::COLUMNS.join(", "), T::TABLE);
-        let conn = self.store.conn().await;
-        let mut rows = conn.query(sql, params).await.map_err(storage)?;
-        let mut items = Vec::new();
-        while let Some(row) = rows.next().await.map_err(storage)? {
-            items.push(T::from_row(&RowReader::new(T::TABLE, &row))?);
-        }
-        Ok(items)
+        let rows = self.rows(&sql, &params).await?;
+        rows.iter().map(|row| T::from_row(&RowReader::new(T::TABLE, row))).collect()
+    }
+
+    /// Reads every row, waiting out a sync that holds the database.
+    async fn rows(&self, sql: &str, params: &[Value]) -> Result<Vec<turso::Row>, RepositoryError> {
+        patiently(|| async {
+            let conn = self.store.conn().await;
+            let mut rows = conn.query(sql, params.to_vec()).await?;
+            let mut all = Vec::new();
+            while let Some(row) = rows.next().await? {
+                all.push(row);
+            }
+            Ok(all)
+        })
+        .await
+        .map_err(storage)
+    }
+
+    /// Runs one write, waiting out a sync that holds the database, and
+    /// says how many rows it touched.
+    async fn write(&self, sql: &str, params: &[Value]) -> Result<u64, RepositoryError> {
+        patiently(|| async { self.store.conn().await.execute(sql, params.to_vec()).await })
+            .await
+            .map_err(storage)
+    }
+
+    /// Updates the row, or adds it when there is none. A retry after a sync
+    /// held the database runs both again, which comes to the same.
+    async fn update_or_insert(&self, update: &str, insert: &str, params: &[Value]) -> Result<(), RepositoryError> {
+        patiently(|| async {
+            let conn = self.store.conn().await;
+            if conn.execute(update, params.to_vec()).await? == 0 {
+                conn.execute(insert, params.to_vec()).await?;
+            }
+            Ok(())
+        })
+        .await
+        .map_err(storage)
     }
 
     async fn execute(&self, sql: &str, params: Vec<Value>) -> Result<(), RepositoryError> {
-        self.store.conn().await.execute(sql, params).await.map_err(storage)?;
+        self.write(sql, &params).await?;
         self.store.mark_changed();
         Ok(())
     }
@@ -86,13 +119,7 @@ impl<T: SqlEntity> Repository<T> for SqlRepository {
     /// hosts ("TEXT value contains invalid UTF-8", "Payload too small for
     /// indicated header size") while a plain UPDATE of the same row worked.
     async fn save(&self, item: &T) -> Result<(), RepositoryError> {
-        let values = item.values();
-        {
-            let conn = self.store.conn().await;
-            if conn.execute(update_sql::<T>(), values.clone()).await.map_err(storage)? == 0 {
-                conn.execute(insert_sql::<T>(), values).await.map_err(storage)?;
-            }
-        }
+        self.update_or_insert(&update_sql::<T>(), &insert_sql::<T>(), &item.values()).await?;
         self.store.mark_changed();
         Ok(())
     }
@@ -120,13 +147,9 @@ impl KnownHostRepository for SqlRepository {
 #[async_trait]
 impl PreferenceRepository for SqlRepository {
     async fn preference(&self, key: &str) -> Result<Option<String>, RepositoryError> {
-        let conn = self.store.conn().await;
-        let mut rows = conn
-            .query("SELECT value FROM preferences WHERE id = ?", vec![Value::Text(key.into())])
-            .await
-            .map_err(storage)?;
-        match rows.next().await.map_err(storage)? {
-            Some(row) => Ok(Some(RowReader::new("preferences", &row).text(0)?)),
+        let rows = self.rows("SELECT value FROM preferences WHERE id = ?", &[Value::Text(key.into())]).await?;
+        match rows.first() {
+            Some(row) => Ok(Some(RowReader::new("preferences", row).text(0)?)),
             None => Ok(None),
         }
     }
@@ -136,19 +159,12 @@ impl PreferenceRepository for SqlRepository {
     /// some values ("Payload too small for indicated header size"), and the
     /// settings sync then tried again without end.
     async fn set_preference(&self, key: &str, value: &str) -> Result<(), RepositoryError> {
-        let values = vec![Value::Text(key.into()), Value::Text(value.into()), Value::Integer(now())];
-        {
-            let conn = self.store.conn().await;
-            let updated = conn
-                .execute("UPDATE preferences SET value = ?2, updated_at = ?3 WHERE id = ?1", values.clone())
-                .await
-                .map_err(storage)?;
-            if updated == 0 {
-                conn.execute("INSERT INTO preferences (id, value, updated_at) VALUES (?1, ?2, ?3)", values)
-                    .await
-                    .map_err(storage)?;
-            }
-        }
+        self.update_or_insert(
+            "UPDATE preferences SET value = ?2, updated_at = ?3 WHERE id = ?1",
+            "INSERT INTO preferences (id, value, updated_at) VALUES (?1, ?2, ?3)",
+            &[Value::Text(key.into()), Value::Text(value.into()), Value::Integer(now())],
+        )
+        .await?;
         self.store.mark_changed();
         Ok(())
     }
@@ -157,18 +173,16 @@ impl PreferenceRepository for SqlRepository {
 #[async_trait]
 impl VaultRepository for SqlRepository {
     async fn load(&self) -> Result<Option<VaultMeta>, RepositoryError> {
-        let conn = self.store.conn().await;
-        let mut rows = conn
-            .query(
+        let rows = self
+            .rows(
                 "SELECT salt, check_blob, created_at FROM vault_meta WHERE id = ?",
-                vec![Value::Text(VAULT_ROW_ID.into())],
+                &[Value::Text(VAULT_ROW_ID.into())],
             )
-            .await
-            .map_err(storage)?;
-        let Some(row) = rows.next().await.map_err(storage)? else {
+            .await?;
+        let Some(row) = rows.first() else {
             return Ok(None);
         };
-        let r = RowReader::new("vault_meta", &row);
+        let r = RowReader::new("vault_meta", row);
         Ok(Some(VaultMeta {
             salt: r.text(0)?,
             check: Sealed::new(r.text(1)?),
@@ -178,21 +192,17 @@ impl VaultRepository for SqlRepository {
 
     async fn create(&self, meta: &VaultMeta) -> Result<bool, RepositoryError> {
         let added = self
-            .store
-            .conn()
-            .await
-            .execute(
+            .write(
                 "INSERT OR IGNORE INTO vault_meta (id, salt, check_blob, created_at) \
                  SELECT ?, ?, ?, ? WHERE NOT EXISTS (SELECT 1 FROM vault_meta)",
-                vec![
+                &[
                     Value::Text(VAULT_ROW_ID.into()),
                     Value::Text(meta.salt.clone()),
                     Value::Text(meta.check.as_str().to_owned()),
                     Value::Integer(meta.created_at),
                 ],
             )
-            .await
-            .map_err(storage)?;
+            .await?;
         if added > 0 {
             self.store.mark_changed();
         }

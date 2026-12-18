@@ -96,6 +96,10 @@ class Core {
     // Quitting lets go of everything first: terminals, port forwards and
     // the speech model, which must be off the graphics card by then. A test
     // is ended by what runs it.
+    // Sync looks for changes from other computers every few seconds while
+    // Somme is in front, and at once when it comes back.
+    // The binding keeps the listener for as long as the app runs.
+    AppLifecycleListener(onResume: () => _inFront(true), onInactive: () => _inFront(false));
     if (!testing) {
       _quitting = AppLifecycleListener(
         onExitRequested: () async {
@@ -139,6 +143,14 @@ class Core {
       return false;
     });
     Timer.periodic(const Duration(seconds: 15), (_) => _lockWhenIdle());
+  }
+
+  void _inFront(bool yes) {
+    try {
+      data.syncInFront(yes: yes);
+    } on Object {
+      // Not started yet: sync starts as if in front.
+    }
   }
 
   DateTime _lastUse = DateTime.now();

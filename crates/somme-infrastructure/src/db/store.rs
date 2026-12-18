@@ -1,7 +1,7 @@
 use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use arc_swap::ArcSwap;
 use async_trait::async_trait;
@@ -11,6 +11,38 @@ use turso::{Connection, Value};
 use crate::db::migrations::{DATA_TABLES, migrate};
 
 const OPEN_TIMEOUT: Duration = Duration::from_secs(30);
+/// How long a query waits for turso to finish bringing in changes from
+/// another device, or folding in its write log.
+const BUSY_WAIT: Duration = Duration::from_secs(15);
+
+/// While turso brings in changes from another device, or folds in its write
+/// log, it fails the app's queries at once with "database is locked" rather
+/// than making them wait. This waits and tries again, so a save is not lost
+/// to a sync. Each try takes the connection itself, and lets go of it
+/// between tries.
+pub(crate) async fn patiently<T, F>(attempt: impl FnMut() -> F) -> turso::Result<T>
+where
+    F: Future<Output = turso::Result<T>>,
+{
+    patiently_for(BUSY_WAIT, attempt).await
+}
+
+async fn patiently_for<T, F>(limit: Duration, mut attempt: impl FnMut() -> F) -> turso::Result<T>
+where
+    F: Future<Output = turso::Result<T>>,
+{
+    let started = Instant::now();
+    let mut pause = Duration::from_millis(5);
+    loop {
+        match attempt().await {
+            Err(turso::Error::Busy(_)) if started.elapsed() < limit => {
+                tokio::time::sleep(pause).await;
+                pause = (pause * 2).min(Duration::from_millis(100));
+            }
+            done => return done,
+        }
+    }
+}
 
 #[derive(Debug, thiserror::Error)]
 pub enum StoreError {
@@ -255,6 +287,33 @@ impl Store {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn a_query_waits_out_a_sync_then_gives_up() {
+        let mut tries = 0;
+        let done = patiently(|| {
+            tries += 1;
+            let busy = tries < 4;
+            async move { if busy { Err(turso::Error::Busy("database is locked".into())) } else { Ok(tries) } }
+        })
+        .await;
+        assert_eq!(done.unwrap(), 4, "tried again until the sync let go");
+
+        let limit = Duration::from_millis(50);
+        let started = Instant::now();
+        let stuck = patiently_for(limit, || async { Err::<(), _>(turso::Error::Busy("database is locked".into())) }).await;
+        assert!(matches!(stuck, Err(turso::Error::Busy(_))), "gives up in the end");
+        assert!(started.elapsed() >= limit);
+
+        let mut tries = 0;
+        let other = patiently(|| {
+            tries += 1;
+            async { Err::<(), _>(turso::Error::Misuse("bad".into())) }
+        })
+        .await;
+        assert!(other.is_err());
+        assert_eq!(tries, 1, "only a busy database is worth waiting for");
+    }
 
     async fn database(dir: &Path, name: &str, salt: &str) -> Backend {
         let db = Backend::open_local(&dir.join(name)).await.unwrap();

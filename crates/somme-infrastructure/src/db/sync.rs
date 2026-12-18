@@ -1,5 +1,6 @@
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use somme_application::ports::{EventPublisher, GatewayError, SyncGateway, SyncOutcome, SyncState, VaultData};
@@ -10,10 +11,28 @@ use crate::db::config::{DataPaths, SyncConfig};
 use crate::db::migrations::holds_vault_items;
 use crate::db::repository::SqlRepository;
 use crate::db::store::{Backend, Store, StoreError, TokenSource};
-/// How often to look for changes from other devices. Short, so a setting
-/// changed on one shows on the others within seconds. A look that finds
-/// nothing new is one small request.
+/// How often to look for changes from other devices while Somme is in
+/// front, or was busy a moment ago. Short, so a setting changed on one shows
+/// on the others within seconds. A look that finds nothing new is one small
+/// request, and shows nothing on screen.
+///
+/// Not turso's long poll: its sync library sends one request at a time, so
+/// while a pull waits on the server for changes, a change made here could
+/// not go out until the wait ends.
 const PULL_INTERVAL: Duration = Duration::from_secs(3);
+/// How often to look while Somme sits behind other windows and nothing has
+/// changed for a while. Coming to the front looks at once.
+const IDLE_PULL_INTERVAL: Duration = Duration::from_secs(60);
+/// How long after the last change, made here or arriving, to keep looking
+/// often.
+const BUSY_FOR: Duration = Duration::from_secs(120);
+/// How often a look that changed nothing still tells the app when it last
+/// looked, for "Last synced".
+const QUIET_REPORT: Duration = Duration::from_secs(60);
+/// turso turns off its own checkpoints for a synced database, so its write
+/// log only grows until Somme folds it in. Each saved setting added about
+/// 0.4 MB, and a looping device grew it past 800 MB.
+const FOLD_LOG_AT: u64 = 32 * 1024 * 1024;
 /// How long to wait after a change here before sending it, so a few in a
 /// row go together.
 const PUSH_DEBOUNCE: Duration = Duration::from_millis(300);
@@ -22,6 +41,31 @@ const RETRY_INTERVAL: Duration = Duration::from_secs(10);
 
 fn gateway_error(err: impl std::fmt::Display) -> GatewayError {
     GatewayError::Connection(err.to_string())
+}
+
+/// How long to wait before looking for changes again.
+fn pull_interval(in_front: bool, since_change: Duration) -> Duration {
+    if in_front || since_change < BUSY_FOR {
+        PULL_INTERVAL
+    } else {
+        IDLE_PULL_INTERVAL
+    }
+}
+
+/// What started a sync, which says how much of it shows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Run {
+    /// The user asked, or signed in: "Syncing…" shows.
+    Shown,
+    /// Something changed here and goes out: "Syncing…" shows.
+    Sent,
+    /// A look for changes from other devices: quiet unless it finds some.
+    Look,
+}
+
+/// Whether a sync that went well tells the app.
+fn tell_after(run: Run, changed: bool, had_error: bool, since_told: Duration) -> bool {
+    run != Run::Look || changed || had_error || since_told >= QUIET_REPORT
 }
 
 pub struct TursoSync {
@@ -34,6 +78,16 @@ pub struct TursoSync {
     events: OnceLock<Arc<dyn EventPublisher>>,
     /// Wakes the background loop to try now.
     retry: Notify,
+    /// Somme's window is in front.
+    in_front: AtomicBool,
+    /// When something last changed, here or from another device.
+    busy_at: Mutex<Instant>,
+    /// When the app was last told the sync state.
+    told_at: Mutex<Instant>,
+}
+
+fn lock<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
 }
 
 /// What the user reads when the synced database won't open.
@@ -124,7 +178,28 @@ impl TursoSync {
             running: AsyncMutex::new(()),
             events: OnceLock::new(),
             retry: Notify::new(),
+            in_front: AtomicBool::new(true),
+            busy_at: Mutex::new(Instant::now()),
+            told_at: Mutex::new(Instant::now()),
         }))
+    }
+
+    /// Somme's window came to the front, or went behind other windows.
+    /// Coming to the front looks for changes at once; behind, and with
+    /// nothing changing, it looks less often.
+    pub fn set_in_front(&self, yes: bool) {
+        let was = self.in_front.swap(yes, Ordering::Relaxed);
+        if yes && !was {
+            self.retry.notify_one();
+        }
+    }
+
+    fn pull_interval(&self) -> Duration {
+        pull_interval(self.in_front.load(Ordering::Relaxed), lock(&self.busy_at).elapsed())
+    }
+
+    fn busy(&self) {
+        *lock(&self.busy_at) = Instant::now();
     }
 
     /// Whether sync is set up here but its database did not open, so the
@@ -151,21 +226,25 @@ impl TursoSync {
         let this = Arc::clone(self);
         tokio::spawn(async move {
             loop {
-                let wait = if this.waiting() { RETRY_INTERVAL } else { PULL_INTERVAL };
-                tokio::select! {
-                    () = tokio::time::sleep(wait) => {}
-                    () = this.store.changed() => tokio::time::sleep(PUSH_DEBOUNCE).await,
-                    () = this.retry.notified() => {}
-                }
+                let wait = if this.waiting() { RETRY_INTERVAL } else { this.pull_interval() };
+                let run = tokio::select! {
+                    () = tokio::time::sleep(wait) => Run::Look,
+                    () = this.store.changed() => {
+                        tokio::time::sleep(PUSH_DEBOUNCE).await;
+                        this.busy();
+                        Run::Sent
+                    }
+                    () = this.retry.notified() => Run::Look,
+                };
                 if this.state().enabled
-                    && let Err(err) = this.run().await {
-                        tracing::warn!(%err, "background sync failed");
+                    && let Err(err) = this.run(run).await {
+                        tracing::debug!(%err, "background sync failed");
                     }
             }
         });
     }
 
-    async fn run(&self) -> Result<(), GatewayError> {
+    async fn run(&self, run: Run) -> Result<(), GatewayError> {
         let _guard = self.running.lock().await;
         let reopened = self.waiting();
         if reopened && let Err(err) = self.open_again().await {
@@ -179,7 +258,9 @@ impl TursoSync {
         let Some(db) = backend.synced() else {
             return Err(GatewayError::Connection("sync is not configured".into()));
         };
-        self.update(|s| s.syncing = true);
+        if run != Run::Look {
+            self.update(|s| s.syncing = true);
+        }
         let result = async {
             db.push().await?;
             db.pull().await
@@ -187,24 +268,60 @@ impl TursoSync {
         .await;
         match result {
             Ok(changed) => {
-                self.update(|s| {
-                    s.syncing = false;
-                    s.last_sync_at = Some(now());
-                    s.last_error = None;
-                });
+                if changed {
+                    self.busy();
+                }
+                let had_error = self.state().last_error.is_some();
+                let tell = reopened || tell_after(run, changed, had_error, lock(&self.told_at).elapsed());
+                self.set(
+                    |s| {
+                        s.syncing = false;
+                        s.last_sync_at = Some(now());
+                        s.last_error = None;
+                    },
+                    tell,
+                );
                 if (changed || reopened)
                     && let Some(events) = self.events.get() {
                         events.data_changed();
                     }
+                self.fold_log(db).await;
                 Ok(())
             }
             Err(err) => {
-                self.update(|s| {
-                    s.syncing = false;
-                    s.last_error = Some(err.to_string());
-                });
-                Err(gateway_error(err))
+                let err = err.to_string();
+                // Offline, each look fails the same way: said once.
+                let tell = run != Run::Look || self.state().last_error.as_deref() != Some(err.as_str());
+                self.set(
+                    |s| {
+                        s.syncing = false;
+                        s.last_error = Some(err.clone());
+                    },
+                    tell,
+                );
+                Err(GatewayError::Connection(err))
             }
+        }
+    }
+
+    /// Folds turso's write log into the database once it has grown. The
+    /// app's queries wait meanwhile: a synced connection fails rather than
+    /// waits while turso checkpoints. Call holding `running`.
+    async fn fold_log(&self, db: &turso::sync::Database) {
+        let size = match db.stats().await {
+            Ok(stats) => stats.main_wal_size,
+            Err(err) => {
+                tracing::warn!(%err, "could not read the sync log's size");
+                return;
+            }
+        };
+        if size < FOLD_LOG_AT {
+            return;
+        }
+        let _turn = self.store.conn().await;
+        match db.checkpoint().await {
+            Ok(()) => tracing::info!(size, "folded the sync log into the database"),
+            Err(err) => tracing::warn!(%err, size, "could not fold the sync log into the database"),
         }
     }
 
@@ -233,12 +350,18 @@ impl TursoSync {
     }
 
     fn update(&self, change: impl FnOnce(&mut SyncState)) {
+        self.set(change, true);
+    }
+
+    /// Changes the sync state, and tells the app when `tell`.
+    fn set(&self, change: impl FnOnce(&mut SyncState), tell: bool) {
         let snapshot = {
-            let mut state = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut state = lock(&self.state);
             change(&mut state);
             state.clone()
         };
-        if let Some(events) = self.events.get() {
+        if tell && let Some(events) = self.events.get() {
+            *lock(&self.told_at) = Instant::now();
             events.sync_status(snapshot);
         }
     }
@@ -308,7 +431,7 @@ impl SyncGateway for TursoSync {
             s.last_error = None;
         });
         drop(guard);
-        self.run().await?;
+        self.run(Run::Shown).await?;
         Ok(outcome)
     }
 
@@ -329,7 +452,7 @@ impl SyncGateway for TursoSync {
         if !self.state().enabled {
             return Err(GatewayError::Connection("sync is not enabled".into()));
         }
-        self.run().await
+        self.run(Run::Shown).await
     }
 
     async fn previous_data(&self) -> Result<Option<Arc<dyn VaultData>>, GatewayError> {
@@ -352,6 +475,24 @@ impl SyncGateway for TursoSync {
 mod tests {
     use super::*;
     use crate::db::store::StaticToken;
+
+    #[test]
+    fn looks_often_in_front_or_just_after_a_change_else_seldom() {
+        assert_eq!(pull_interval(true, Duration::from_secs(3600)), PULL_INTERVAL);
+        assert_eq!(pull_interval(false, Duration::from_secs(10)), PULL_INTERVAL);
+        assert_eq!(pull_interval(false, BUSY_FOR), IDLE_PULL_INTERVAL);
+    }
+
+    #[test]
+    fn a_look_that_finds_nothing_stays_quiet() {
+        let soon = Duration::from_secs(3);
+        assert!(!tell_after(Run::Look, false, false, soon), "a look every 3 s must not flash Syncing");
+        assert!(tell_after(Run::Look, true, false, soon), "changes from another device show");
+        assert!(tell_after(Run::Look, false, true, soon), "a problem that went away shows");
+        assert!(tell_after(Run::Look, false, false, QUIET_REPORT), "Last synced stays roughly right");
+        assert!(tell_after(Run::Sent, false, false, soon));
+        assert!(tell_after(Run::Shown, false, false, soon));
+    }
 
     #[tokio::test]
     async fn sync_stays_on_and_says_why_while_its_database_will_not_open() {

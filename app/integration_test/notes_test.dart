@@ -47,7 +47,7 @@ void main() {
 
     step('a blank card goes with Esc, and with its ×');
     await tester.tap(find.text('New Note').first);
-    await waitFor(tester, typing);
+    await waitFor(tester, typing, why: 'the note being typed in');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await settle(tester, 300);
     expect(stickies.draft, isNull, reason: 'Esc on a blank card puts it away');
@@ -104,7 +104,7 @@ void main() {
 
     step('the new-note keys over a terminal: a blank note, typed in at once');
     quickNote();
-    await waitFor(tester, typing);
+    await waitFor(tester, typing, why: 'the note being typed in');
     await tester.enterText(typing, 'Renew the certificate');
     await waitUntil(tester, () => stickies.all.length == 2, why: 'the quick note to keep itself');
     final quick = stickies.all.firstWhere((n) => n.body == 'Renew the certificate');
@@ -117,7 +117,7 @@ void main() {
 
     step('a new note never typed in goes when closed');
     quickNote();
-    await waitFor(tester, typing);
+    await waitFor(tester, typing, why: 'the note being typed in');
     await tester.tap(find.byTooltip('Close Note').first);
     await settle(tester, 400);
     expect(stickies.draft, isNull);
@@ -127,7 +127,7 @@ void main() {
     await stickies.save(stickies.byId(quick.id)!.copyWith(floating: true));
     await waitFor(tester, find.text('Renew the certificate'));
     await tester.tap(find.text('Renew the certificate'));
-    await waitFor(tester, typing);
+    await waitFor(tester, typing, why: 'the note being typed in');
     await tester.enterText(typing, '');
     await tester.sendKeyEvent(LogicalKeyboardKey.escape);
     await waitUntil(tester, () => stickies.byId(quick.id) == null, why: 'the empty note to go');
@@ -147,7 +147,7 @@ void main() {
 
     step('a note from picked text: the caret above it');
     quickNote(quote: 'Seq Scan on orders');
-    await waitFor(tester, typing);
+    await waitFor(tester, typing, why: 'the note being typed in');
     await waitUntil(tester, () => stickies.all.length == 3, why: 'picked text to keep at once');
     final field = tester.widget<EditableText>(typing);
     expect(field.controller.selection.baseOffset, 0);

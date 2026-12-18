@@ -361,6 +361,12 @@ impl Services {
         self.sync_gateway.retry_soon();
     }
 
+    /// Somme's window came to the front, or went behind other windows:
+    /// sync looks for changes often only while it is in front or busy.
+    pub fn sync_in_front(&self, yes: bool) {
+        self.sync_gateway.set_in_front(yes);
+    }
+
     /// Whether sync is set up but its database did not open, as when another
     /// Somme has it.
     pub fn sync_waiting(&self) -> bool {

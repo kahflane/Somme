@@ -592,6 +592,16 @@ pub async fn sync_status() -> Result<SyncStatusDto, ApiError> {
     })
 }
 
+/// Somme's window came to the front, or went behind other windows. In
+/// front, sync looks for changes every few seconds and at once on coming
+/// back; behind, and with nothing changing, about once a minute.
+#[frb(sync)]
+pub fn sync_in_front(yes: bool) {
+    if let Ok(app) = state::app() {
+        app.services.sync_in_front(yes);
+    }
+}
+
 pub async fn sync_now() -> Result<SyncStatusDto, ApiError> {
     let sync = state::app()?.services.sync.clone();
     let view = run(async move { sync.sync_now().await }).await?;

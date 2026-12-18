@@ -102,6 +102,11 @@ Future<Uint8List?> accountAvatar() => RustLib.instance.api.crateApiDataAccountAv
 
 Future<SyncStatusDto> syncStatus() => RustLib.instance.api.crateApiDataSyncStatus();
 
+/// Somme's window came to the front, or went behind other windows. In
+/// front, sync looks for changes every few seconds and at once on coming
+/// back; behind, and with nothing changing, about once a minute.
+void syncInFront({required bool yes}) => RustLib.instance.api.crateApiDataSyncInFront(yes: yes);
+
 Future<SyncStatusDto> syncNow() => RustLib.instance.api.crateApiDataSyncNow();
 
 Future<List<PinnedTab>> pinnedLoad() => RustLib.instance.api.crateApiDataPinnedLoad();
